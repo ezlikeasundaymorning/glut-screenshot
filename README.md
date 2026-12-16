@@ -1,101 +1,103 @@
-# Glut – Screenshots für Windows 11
+# Glut – Screenshots for Windows 11
 
-**Deutsch** · [English](README.en.md)
+[Deutsch](README.de.md) · **English**
 
-Screenshot-App im dunklen Editor-Look mit eigenen Hotkeys und „An Claude senden“ ohne Zwischenspeichern.
-Open Source unter der [MIT-Lizenz](LICENSE).
+A screenshot app with a dark code-editor look, custom hotkeys and "Send to Claude" without saving a file.
+Open source under the [MIT License](LICENSE).
+
+> **Note:** The app's user interface is currently in German only.
 
 ## Installation
 
-1. Unter [Releases](https://github.com/ezlikeasundaymorning/glut-screenshot/releases/latest) die Datei `Glut-…-win-x64.zip` herunterladen.
-2. In einen beliebigen Ordner entpacken, z. B. `C:\Programme\Glut` oder `C:\Tools\Glut`.
-3. `Glut.exe` starten. Glut läuft danach im Infobereich der Taskleiste (Rechtsklick auf das Symbol = Menü).
+1. Download `Glut-…-win-x64.zip` from [Releases](https://github.com/ezlikeasundaymorning/glut-screenshot/releases/latest).
+2. Extract it to any folder, e.g. `C:\Tools\Glut`.
+3. Run `Glut.exe`. Glut then lives in the notification area of the taskbar (right-click the icon for the menu).
 
-Es wird nichts installiert und kein .NET benötigt. Voraussetzung: Windows 10 (ab 2004) oder Windows 11, 64 Bit.
+Nothing gets installed and no .NET runtime is required. Requirements: Windows 10 (2004 or later) or Windows 11, 64-bit.
 
-**Hinweis zur Windows-Warnung:** Glut ist nicht mit einem kostenpflichtigen Zertifikat signiert. Beim ersten Start kann
-deshalb „Der Computer wurde durch Windows geschützt“ erscheinen. Dann auf **Weitere Informationen → Trotzdem ausführen**
-klicken. Wer sichergehen will, kann Glut auch selbst aus dem Quellcode bauen (siehe unten).
+**About the Windows warning:** Glut is not signed with a paid code-signing certificate. On first launch Windows may show
+"Windows protected your PC". Click **More info → Run anyway**. If you prefer, you can build Glut from source yourself (see below).
 
-**Mit Windows starten:** In den Einstellungen unter „// System“ einschalten.
+**Start with Windows:** enable it in the settings under "// System".
 
-## Standard-Hotkeys (in den Einstellungen änderbar)
+## Default hotkeys (changeable in the settings)
 
-| Aktion | Hotkey |
+| Action | Hotkey |
 |---|---|
-| Bereich aufnehmen | Strg+Umschalt+1 |
-| Aktives Fenster | Strg+Umschalt+2 |
-| Ganzer Bildschirm | Strg+Umschalt+3 |
-| Bereich → direkt an Claude | Strg+Umschalt+C |
-| Bereich → Text erkennen | Strg+Umschalt+T |
-| Verzögerte Aufnahme | Strg+Umschalt+D |
+| Capture region | Ctrl+Shift+1 |
+| Active window | Ctrl+Shift+2 |
+| Full screen | Ctrl+Shift+3 |
+| Region → straight to Claude | Ctrl+Shift+C |
+| Region → recognize text (OCR) | Ctrl+Shift+T |
+| Delayed capture | Ctrl+Shift+D |
 
-Bei der Auswahl: Eingabe = ganzer Monitor, Esc/Rechtsklick = abbrechen.
+While selecting: Enter = whole monitor, Esc/right-click = cancel.
+
+Every hotkey can be set freely. Glut warns you if a combination is used twice or already taken by another app.
 
 ## Editor
 
-Tasten 1–7 = Pfeil, Rechteck, Text, Marker, Verpixeln, Schwärzen, Zuschneiden ·
-Strg+Z rückgängig · Strg+C kopieren · Strg+S speichern · Strg+Eingabe an Claude · Strg+Mausrad Zoom.
+Keys 1–7 = arrow, rectangle, text, highlighter, pixelate, redact, crop ·
+Ctrl+Z undo · Ctrl+C copy · Ctrl+S save · Ctrl+Enter send to Claude · Ctrl+mouse wheel zoom.
 
-## An Claude senden
+## Send to Claude
 
-Das Bild kommt über die Zwischenablage direkt ins Eingabefeld der Claude-Desktop-App.
-Es entsteht keine Datei, und das Bild ist vom Windows-Zwischenablageverlauf (Win+V) ausgenommen. Der vorherige Inhalt
-der Zwischenablage wird danach wiederhergestellt. Prompt-Vorlagen (z. B. „Erkläre diesen Fehler“) lassen sich mitsenden,
-jede auch mit eigenem Hotkey.
+The image goes via the clipboard straight into the input field of the Claude desktop app.
+No file is created, and the image is excluded from the Windows clipboard history (Win+V). Your previous clipboard
+content is restored afterwards. Prompt templates (e.g. "Explain this error") can be sent along, each with its own hotkey.
 
-Vorher prüft Glut per Texterkennung (offline) auf E-Mails, IBANs, Telefonnummern und API-Schlüssel und schlägt Schwärzungen vor.
+Before sending, Glut runs offline text recognition to look for e-mail addresses, IBANs, phone numbers and API keys,
+and suggests redacting them.
 
-## MCP-Server: Claude holt sich den Screenshot selbst
+## MCP server: let Claude fetch the screenshot itself
 
-`publish\GlutMcp.exe` ist ein MCP-Server (stdio). Er fragt die laufende Glut-App über eine lokale Named Pipe,
-die nur für den eigenen Windows-Benutzer erreichbar ist. Es entsteht keine Datei.
+`GlutMcp.exe` (next to `Glut.exe`) is an MCP server (stdio). It talks to the running Glut app through a local named pipe
+that only your own Windows user can access. No file is created.
 
-| Tool | Was es tut |
+| Tool | What it does |
 |---|---|
-| `get_latest_screenshot` | Letzter Screenshot aus Glut (mit Editor-Markierungen) |
-| `capture_screenshot` | Neuer Screenshot: `mode=region` (du ziehst einen Bereich auf, Esc lehnt ab) oder `mode=screen` |
+| `get_latest_screenshot` | Latest screenshot from Glut (including editor annotations) |
+| `capture_screenshot` | New screenshot: `mode=region` (you drag a region, Esc declines) or `mode=screen` |
 
-Bilder werden auf höchstens 1568 px verkleinert. Ist die Prüfung auf sensible Daten aktiv, werden Funde vorher
-automatisch geschwärzt. Abschaltbar in den Einstellungen unter „An Claude senden“.
+Images are scaled down to at most 1568 px. If the sensitive-data check is enabled, findings are redacted automatically
+first. Access can be switched off in the settings under "An Claude senden".
 
-**In Claude Desktop eintragen:** Einstellungen → Entwickler → „Konfiguration bearbeiten“ und ergänzen:
+**Add to Claude Desktop:** Settings → Developer → "Edit Config" and add:
 
 ```json
 {
   "mcpServers": {
     "glut": {
-      "command": "C:\\Pfad\\zu\\Glut\\GlutMcp.exe"
+      "command": "C:\\Path\\to\\Glut\\GlutMcp.exe"
     }
   }
 }
 ```
 
-`C:\Pfad\zu\Glut` durch den Ordner ersetzen, in dem `GlutMcp.exe` liegt (in JSON jeden `\` verdoppeln).
-Danach Claude Desktop neu starten.
+Replace `C:\Path\to\Glut` with the folder containing `GlutMcp.exe` (double every `\` in JSON).
+Then restart Claude Desktop.
 
-**Für Claude Code:**
-`claude mcp add --scope user glut -- "C:\Pfad\zu\Glut\GlutMcp.exe"`
+**For Claude Code:**
+`claude mcp add --scope user glut -- "C:\Path\to\Glut\GlutMcp.exe"`
 
-## Selbst bauen
+## Building from source
 
-Voraussetzung: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (C#, WPF).
+Requirement: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (C#, WPF).
 
 ```
 dotnet build Glut.csproj
-dotnet run --project Glut.csproj -- --selftest <ordner>   # Selbsttest: schreibt bericht.txt + Fensterbilder
+dotnet run --project Glut.csproj -- --selftest <folder>   # self-test: writes bericht.txt + window images
 
-# Release wie im Download (eigenständig, ohne installiertes .NET lauffähig)
+# Release like the download (self-contained, runs without an installed .NET)
 dotnet publish Glut.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
 dotnet publish mcp\GlutMcp.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o publish
 ```
 
-Aufbau: `Core/` (Aufnahme, Hotkeys, Texterkennung, Claude-Anbindung, MCP-Brücke), `Views/` (Fenster),
-`Theme.xaml` (Farbschema „Glut“), `mcp/` (eigenständiger MCP-Server).
+Structure: `Core/` (capture, hotkeys, OCR, Claude integration, MCP bridge), `Views/` (windows),
+`Theme.xaml` ("Glut" color scheme), `mcp/` (standalone MCP server).
 
-Einstellungen liegen in `%APPDATA%\Glut\settings.json`. Screenshots bleiben im Arbeitsspeicher, solange sie nicht
-gespeichert werden.
+Settings are stored in `%APPDATA%\Glut\settings.json`. Screenshots stay in memory unless you save them.
 
-## Lizenz
+## License
 
 [MIT](LICENSE) © 2026 Alexander Janetzke

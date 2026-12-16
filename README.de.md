@@ -1,0 +1,101 @@
+# Glut – Screenshots für Windows 11
+
+**Deutsch** · [English](README.md)
+
+Screenshot-App im dunklen Editor-Look mit eigenen Hotkeys und „An Claude senden“ ohne Zwischenspeichern.
+Open Source unter der [MIT-Lizenz](LICENSE).
+
+## Installation
+
+1. Unter [Releases](https://github.com/ezlikeasundaymorning/glut-screenshot/releases/latest) die Datei `Glut-…-win-x64.zip` herunterladen.
+2. In einen beliebigen Ordner entpacken, z. B. `C:\Programme\Glut` oder `C:\Tools\Glut`.
+3. `Glut.exe` starten. Glut läuft danach im Infobereich der Taskleiste (Rechtsklick auf das Symbol = Menü).
+
+Es wird nichts installiert und kein .NET benötigt. Voraussetzung: Windows 10 (ab 2004) oder Windows 11, 64 Bit.
+
+**Hinweis zur Windows-Warnung:** Glut ist nicht mit einem kostenpflichtigen Zertifikat signiert. Beim ersten Start kann
+deshalb „Der Computer wurde durch Windows geschützt“ erscheinen. Dann auf **Weitere Informationen → Trotzdem ausführen**
+klicken. Wer sichergehen will, kann Glut auch selbst aus dem Quellcode bauen (siehe unten).
+
+**Mit Windows starten:** In den Einstellungen unter „// System“ einschalten.
+
+## Standard-Hotkeys (in den Einstellungen änderbar)
+
+| Aktion | Hotkey |
+|---|---|
+| Bereich aufnehmen | Strg+Umschalt+1 |
+| Aktives Fenster | Strg+Umschalt+2 |
+| Ganzer Bildschirm | Strg+Umschalt+3 |
+| Bereich → direkt an Claude | Strg+Umschalt+C |
+| Bereich → Text erkennen | Strg+Umschalt+T |
+| Verzögerte Aufnahme | Strg+Umschalt+D |
+
+Bei der Auswahl: Eingabe = ganzer Monitor, Esc/Rechtsklick = abbrechen.
+
+## Editor
+
+Tasten 1–7 = Pfeil, Rechteck, Text, Marker, Verpixeln, Schwärzen, Zuschneiden ·
+Strg+Z rückgängig · Strg+C kopieren · Strg+S speichern · Strg+Eingabe an Claude · Strg+Mausrad Zoom.
+
+## An Claude senden
+
+Das Bild kommt über die Zwischenablage direkt ins Eingabefeld der Claude-Desktop-App.
+Es entsteht keine Datei, und das Bild ist vom Windows-Zwischenablageverlauf (Win+V) ausgenommen. Der vorherige Inhalt
+der Zwischenablage wird danach wiederhergestellt. Prompt-Vorlagen (z. B. „Erkläre diesen Fehler“) lassen sich mitsenden,
+jede auch mit eigenem Hotkey.
+
+Vorher prüft Glut per Texterkennung (offline) auf E-Mails, IBANs, Telefonnummern und API-Schlüssel und schlägt Schwärzungen vor.
+
+## MCP-Server: Claude holt sich den Screenshot selbst
+
+`publish\GlutMcp.exe` ist ein MCP-Server (stdio). Er fragt die laufende Glut-App über eine lokale Named Pipe,
+die nur für den eigenen Windows-Benutzer erreichbar ist. Es entsteht keine Datei.
+
+| Tool | Was es tut |
+|---|---|
+| `get_latest_screenshot` | Letzter Screenshot aus Glut (mit Editor-Markierungen) |
+| `capture_screenshot` | Neuer Screenshot: `mode=region` (du ziehst einen Bereich auf, Esc lehnt ab) oder `mode=screen` |
+
+Bilder werden auf höchstens 1568 px verkleinert. Ist die Prüfung auf sensible Daten aktiv, werden Funde vorher
+automatisch geschwärzt. Abschaltbar in den Einstellungen unter „An Claude senden“.
+
+**In Claude Desktop eintragen:** Einstellungen → Entwickler → „Konfiguration bearbeiten“ und ergänzen:
+
+```json
+{
+  "mcpServers": {
+    "glut": {
+      "command": "C:\\Pfad\\zu\\Glut\\GlutMcp.exe"
+    }
+  }
+}
+```
+
+`C:\Pfad\zu\Glut` durch den Ordner ersetzen, in dem `GlutMcp.exe` liegt (in JSON jeden `\` verdoppeln).
+Danach Claude Desktop neu starten.
+
+**Für Claude Code:**
+`claude mcp add --scope user glut -- "C:\Pfad\zu\Glut\GlutMcp.exe"`
+
+## Selbst bauen
+
+Voraussetzung: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (C#, WPF).
+
+```
+dotnet build Glut.csproj
+dotnet run --project Glut.csproj -- --selftest <ordner>   # Selbsttest: schreibt bericht.txt + Fensterbilder
+
+# Release wie im Download (eigenständig, ohne installiertes .NET lauffähig)
+dotnet publish Glut.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
+dotnet publish mcp\GlutMcp.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o publish
+```
+
+Aufbau: `Core/` (Aufnahme, Hotkeys, Texterkennung, Claude-Anbindung, MCP-Brücke), `Views/` (Fenster),
+`Theme.xaml` (Farbschema „Glut“), `mcp/` (eigenständiger MCP-Server).
+
+Einstellungen liegen in `%APPDATA%\Glut\settings.json`. Screenshots bleiben im Arbeitsspeicher, solange sie nicht
+gespeichert werden.
+
+## Lizenz
+
+[MIT](LICENSE) © 2026 Alexander Janetzke
