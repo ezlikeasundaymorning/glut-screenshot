@@ -1,0 +1,120 @@
+<Window x:Class="Glut.Views.EditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Glut" Width="1000" Height="700" MinWidth="720" MinHeight="420"
+        WindowStartupLocation="CenterScreen" Style="{StaticResource GlutWindow}">
+    <Window.Resources>
+        <!-- Farbfeld zur Auswahl der Stiftfarbe -->
+        <Style x:Key="Swatch" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="2,0"/>
+            <Setter Property="GroupName" Value="color"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="o" BorderThickness="1" BorderBrush="Transparent" Padding="2" CornerRadius="2">
+                            <Border Width="14" Height="14" Background="{TemplateBinding Background}" CornerRadius="1"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="o" Property="BorderBrush" Value="{StaticResource Text}"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="o" Property="BorderBrush" Value="{StaticResource Muted}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- Tab-Leiste -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource Bar}">
+            <StackPanel Orientation="Horizontal">
+                <Border Background="{StaticResource Bg}" BorderBrush="{StaticResource Accent}" BorderThickness="0,2,0,0" Padding="16,7">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="TabTitle" FontFamily="{StaticResource Mono}" FontSize="12"/>
+                        <TextBlock x:Name="DirtyMark" Text=" ●" FontSize="12" Foreground="{StaticResource Accent}" Visibility="Collapsed"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <!-- Werkzeugleiste -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,1">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                    <RadioButton x:Name="ColOrange" Style="{StaticResource Swatch}" Background="#F28C28" IsChecked="True" ToolTip="Orange"/>
+                    <RadioButton Style="{StaticResource Swatch}" Background="#E5534B" ToolTip="Rot"/>
+                    <RadioButton Style="{StaticResource Swatch}" Background="#FFD54A" ToolTip="Gelb"/>
+                    <RadioButton Style="{StaticResource Swatch}" Background="#8FBF5A" ToolTip="Grün"/>
+                    <RadioButton Style="{StaticResource Swatch}" Background="#FFFFFF" ToolTip="Weiß"/>
+                </StackPanel>
+                <WrapPanel x:Name="ToolPanel">
+                    <ToggleButton Style="{StaticResource ToolButton}" Tag="arrow" Content="→ pfeil" ToolTip="Pfeil (1)"/>
+                    <ToggleButton Style="{StaticResource ToolButton}" Tag="rect" Content="▭ rechteck" ToolTip="Rechteck (2)"/>
+                    <ToggleButton Style="{StaticResource ToolButton}" Tag="text" Content="T text" ToolTip="Text (3)"/>
+                    <ToggleButton Style="{StaticResource ToolButton}" Tag="marker" Content="▌ marker" ToolTip="Markieren (4)"/>
+                    <ToggleButton Style="{StaticResource ToolButton}" Tag="pixel" Content="▦ verpixeln" ToolTip="Verpixeln (5)"/>
+                    <ToggleButton Style="{StaticResource ToolButton}" Tag="black" Content="■ schwärzen" ToolTip="Schwärzen (6)"/>
+                    <ToggleButton Style="{StaticResource ToolButton}" Tag="crop" Content="⌗ zuschneiden" ToolTip="Zuschneiden (7)"/>
+                    <Rectangle Width="1" Fill="{StaticResource Line}" Margin="6,6"/>
+                    <Button Style="{StaticResource ToolAction}" Content="↶ rückgängig" Click="OnUndo" ToolTip="Strg+Z"/>
+                    <Button Style="{StaticResource ToolAction}" Content="⌕ sensible daten" Click="OnScanSensitive" ToolTip="E-Mail, IBAN, Telefon, API-Schlüssel suchen"/>
+                    <Button Style="{StaticResource ToolAction}" Content="Aa text kopieren" Click="OnOcr" ToolTip="Text im Bild erkennen und kopieren"/>
+                </WrapPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Hinweis: sensible Daten gefunden -->
+        <Border x:Name="Banner" DockPanel.Dock="Top" Visibility="Collapsed" Background="{StaticResource Surface}" BorderBrush="{StaticResource Error}" BorderThickness="3,0,0,1" Padding="14,8">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="BtnRedactSend" Content="Schwärzen &amp; an Claude senden" Style="{StaticResource AccentButton}" Click="OnRedactAndSend" Margin="0,0,6,0"/>
+                    <Button x:Name="BtnRedact" Content="Markierte schwärzen" Click="OnRedact" Margin="0,0,6,0"/>
+                    <Button Content="Ignorieren" Click="OnIgnoreSensitive"/>
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="BannerTitle" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{StaticResource Error}" TextWrapping="Wrap" Margin="0,0,12,2"/>
+                    <TextBlock Text="Klicke eine Markierung an, um sie auszuschließen." Style="{StaticResource MutedText}"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Statusleiste -->
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="12,8">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="Kopieren" Click="OnCopy" ToolTip="Strg+C" Margin="0,0,6,0"/>
+                    <Button Content="Speichern" Click="OnSave" ToolTip="Strg+S" Margin="0,0,6,0"/>
+                    <Button Content="Speichern unter …" Click="OnSaveAs" Margin="0,0,12,0"/>
+                    <Button x:Name="BtnClaude" Content="An Claude" Style="{StaticResource AccentButton}" Click="OnSendClaude" ToolTip="Strg+Eingabe"/>
+                    <Button x:Name="BtnClaudeMenu" Content="▾" Style="{StaticResource AccentButton}" Padding="8,5" Margin="1,0,0,0" Click="OnClaudeMenu" ToolTip="Mit Vorlage senden"/>
+                </StackPanel>
+                <TextBlock x:Name="StatusText" VerticalAlignment="Center" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
+            </DockPanel>
+        </Border>
+
+        <!-- Arbeitsfläche -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="4"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Rectangle Fill="{StaticResource Accent}" Opacity="0.85"/>
+            <ScrollViewer x:Name="Scroller" Grid.Column="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="{StaticResource Bg}">
+                <Border x:Name="Zoomer" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24"
+                        BorderBrush="{StaticResource Line}" BorderThickness="1">
+                    <Border.LayoutTransform>
+                        <ScaleTransform x:Name="Zoom" ScaleX="1" ScaleY="1"/>
+                    </Border.LayoutTransform>
+                    <Canvas x:Name="Board" ClipToBounds="True" Background="Transparent" Cursor="Cross">
+                        <Image x:Name="BaseImage" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                    </Canvas>
+                </Border>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</Window>

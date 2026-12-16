@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- Windows-10-SDK-Ziel, damit die eingebaute Windows-Texterkennung (Windows.Media.Ocr) nutzbar ist -->
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>Glut</AssemblyName>
+    <RootNamespace>Glut</RootNamespace>
+    <Product>Glut</Product>
+    <Version>0.1.0</Version>
+    <!-- WinForms-Hinweis zu DPI-Einstellungen gilt nicht für WPF; das Manifest ist hier richtig -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Der MCP-Server ist ein eigenes Projekt -->
+    <Compile Remove="mcp\**" />
+    <None Remove="mcp\**" />
+    <Page Remove="mcp\**" />
+  </ItemGroup>
+
+</Project>

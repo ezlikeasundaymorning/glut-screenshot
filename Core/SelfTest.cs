@@ -1,0 +1,191 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Glut.Views;
+
+namespace Glut.Core
+{
+    /// <summary>
+    /// Automatischer Selbsttest ohne Nutzereingaben: „Glut.exe --selftest &lt;ordner&gt;“.
+    /// Prüft Kernfunktionen und legt Bilder der Fenster als PNG ab.
+    /// </summary>
+    public static class SelfTest
+    {
+        public static async Task Run(string outDir)
+        {
+            Directory.CreateDirectory(outDir);
+            var log = new StringBuilder();
+            int fails = 0;
+            void Check(string name, bool ok, string detail = "")
+            {
+                log.AppendLine($"{(ok ? "OK  " : "FAIL")}  {name}{(detail.Length > 0 ? "  –  " + detail : "")}");
+                if (!ok) fails++;
+            }
+
+            try
+            {
+                // 1) Einstellungen
+                var s = new AppSettings();
+                var clone = s.Clone();
+                Check("Einstellungen: Standard-Hotkeys", clone.Hotkeys[Actions.Region].ToString() == "Strg+Umschalt+1", clone.Hotkeys[Actions.Region].ToString());
+                Check("Einstellungen: Vorlagen", clone.Templates.Count == 4);
+
+                // 2) Hotkeys
+                using (var hm = new HotkeyManager())
+                {
+                    var test = new HotkeyBinding(Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_SHIFT, 0x7B); // Strg+Alt+Umschalt+F12
+                    Check("Hotkey: freie Kombination erkannt", hm.IsFree(test));
+                    Check("Hotkey: registrieren", hm.Register("x", test));
+                    Check("Hotkey: eigene Belegung wird als belegt erkannt", !hm.IsFree(test));
+                    hm.UnregisterAll();
+                    Check("Hotkey: nach Abmelden wieder frei", hm.IsFree(test));
+                    Check("Hotkey: Anzeige", test.ToString() == "Strg+Umschalt+Alt+F12", test.ToString());
+                }
+
+                // 3) Bildschirmaufnahme
+                var shot = ScreenCapture.CaptureVirtualScreen();
+                Check("Aufnahme: virtueller Bildschirm", shot.Image.PixelWidth > 0 && shot.Image.PixelHeight > 0,
+                    $"{shot.Image.PixelWidth}×{shot.Image.PixelHeight} @ {shot.Left},{shot.Top}");
+                var crop = Img.Crop(shot.Image, new Int32Rect(10, 10, 200, 100));
+                Check("Bild: zuschneiden", crop.PixelWidth == 200 && crop.PixelHeight == 100);
+                var pix = Img.Pixelate(shot.Image, new Int32Rect(0, 0, 120, 60), 12);
+                Check("Bild: verpixeln", pix != null && pix.PixelWidth == 120);
+                Check("Bild: PNG kodieren", Img.Encode(crop, "png").Length > 100);
+                Check("Bild: JPG kodieren", Img.Encode(crop, "jpg").Length > 100);
+
+                // 4) Texterkennung + sensible Daten auf einem erzeugten Testbild
+                var sample = RenderSample();
+                Save(sample, Path.Combine(outDir, "testbild.png"));
+                var lines = await Ocr.RecognizeAsync(sample);
+                var text = Ocr.ToText(lines);
+                log.AppendLine("----- erkannter Text -----").AppendLine(text).AppendLine("--------------------------");
+                Check("OCR: Text erkannt", text.Contains("Kontakt") || text.Contains("Text"));
+                var hits = Ocr.FindSensitive(lines);
+                var kinds = string.Join(", ", hits.Select(h => $"{h.Kind}={h.Value}"));
+                Check("Sensibel: E-Mail", hits.Any(h => h.Kind == "E-Mail"), kinds);
+                Check("Sensibel: IBAN", hits.Any(h => h.Kind == "IBAN"));
+                Check("Sensibel: Telefon", hits.Any(h => h.Kind == "Telefon"));
+                Check("Sensibel: API-Schlüssel", hits.Any(h => h.Kind == "API-Schlüssel"));
+                Check("Sensibel: normaler Text bleibt unmarkiert", !hits.Any(h => h.Value.Contains("Normaler")));
+
+                // 4b) Automatisches Schwärzen und Verkleinern für den MCP-Server
+                var auto = Img.FillBlack(sample, hits.Select(h => h.Box));
+                var hb = hits.First().Box;
+                var ac = PixelAt(auto, (int)(hb.X + hb.Width / 2), (int)(hb.Y + hb.Height / 2));
+                Check("MCP: automatisches Schwärzen", ac.R == 0 && ac.G == 0 && ac.B == 0, ac.ToString());
+                var big = Img.FitWithin(shot.Image, 1568);
+                Check("MCP: Verkleinern auf 1568 px", Math.Max(big.PixelWidth, big.PixelHeight) <= 1568, $"{big.PixelWidth}×{big.PixelHeight}");
+
+                // 5) Editor mit Vorschlägen
+                var editor = new EditorWindow(sample, hits, -1) { ShowActivated = false };
+                editor.Show();
+                await Task.Delay(800);
+                SaveWindow(editor, Path.Combine(outDir, "editor_pruefung.png"));
+                Check("Editor: ohne Markierungen = Originalpixel", ReferenceEquals(editor.Flatten(), sample));
+                editor.Redact();
+                var flat = editor.Flatten();
+                var firstHit = hits.FirstOrDefault();
+                if (firstHit != null)
+                {
+                    var c = PixelAt(flat, (int)(firstHit.Box.X + firstHit.Box.Width / 2), (int)(firstHit.Box.Y + firstHit.Box.Height / 2));
+                    Check("Editor: Schwärzen landet im Bild", c.R < 10 && c.G < 10 && c.B < 10, c.ToString());
+                }
+                Check("Editor: Bildgröße bleibt erhalten", flat.PixelWidth == sample.PixelWidth && flat.PixelHeight == sample.PixelHeight);
+                Save(flat, Path.Combine(outDir, "geschwaerzt.png"));
+                await Task.Delay(300);
+                SaveWindow(editor, Path.Combine(outDir, "editor_nach_schwaerzen.png"));
+                editor.Close();
+
+                // 6) Einstellungen
+                var settings = new SettingsWindow { ShowActivated = false };
+                settings.Show();
+                await Task.Delay(800);
+                SaveWindow(settings, Path.Combine(outDir, "einstellungen.png"));
+                settings.Close();
+
+                // 7) Toast
+                var toast = Toast.Show("An Claude gesendet", "Bild und Text stehen im Eingabefeld. Mit Eingabe abschicken.", ToastKind.Success, 0);
+                await Task.Delay(400);
+                SaveWindow(toast, Path.Combine(outDir, "toast.png"));
+                toast.Close();
+
+                // 8) Claude-Fenster
+                var claude = ClaudeSender.FindClaudeWindow();
+                log.AppendLine($"INFO  Claude-Fenster gefunden: {(claude != IntPtr.Zero ? "ja" : "nein")}");
+            }
+            catch (Exception ex)
+            {
+                fails++;
+                log.AppendLine("FAIL  Ausnahme: " + ex);
+            }
+
+            log.AppendLine($"== {fails} Fehler ==");
+            File.WriteAllText(Path.Combine(outDir, "bericht.txt"), log.ToString(), Encoding.UTF8);
+        }
+
+        private static BitmapSource RenderSample()
+        {
+            string[] rows =
+            {
+                "Kontakt: max.mustermann@example.com",
+                "IBAN: DE89 3704 0044 0532 0130 00",
+                "Telefon: +49 170 1234567",
+                "Key: sk-ant-api03-Xy7Qw2Lp9Zr4Tn8Vb3Mk6Hd",
+                "Normaler Text ohne Daten"
+            };
+            int w = 760, h = 60 + rows.Length * 44;
+            var dv = new DrawingVisual();
+            using (var dc = dv.RenderOpen())
+            {
+                dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, w, h));
+                var tf = new Typeface("Segoe UI");
+                for (int i = 0; i < rows.Length; i++)
+                {
+                    var ft = new FormattedText(rows[i], System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, tf, 24, Brushes.Black, 1.0);
+                    dc.DrawText(ft, new Point(30, 30 + i * 44));
+                }
+            }
+            var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+            rtb.Render(dv);
+            var conv = new FormatConvertedBitmap(rtb, PixelFormats.Bgra32, null, 0);
+            var bmp = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, Img.Pixels(conv), w * 4);
+            bmp.Freeze();
+            return bmp;
+        }
+
+        private static Color PixelAt(BitmapSource b, int x, int y)
+        {
+            var px = new byte[4];
+            b.CopyPixels(new Int32Rect(x, y, 1, 1), px, 4, 0);
+            return Color.FromRgb(px[2], px[1], px[0]);
+        }
+
+        private static void Save(BitmapSource b, string path) => File.WriteAllBytes(path, Img.Encode(b, "png"));
+
+        private static void SaveWindow(Window w, string path)
+        {
+            var root = (FrameworkElement)w.Content;
+            root.UpdateLayout();
+            var dpi = VisualTreeHelper.GetDpi(w);
+            int pw = (int)(root.ActualWidth * dpi.DpiScaleX), ph = (int)(root.ActualHeight * dpi.DpiScaleY);
+            var rtb = new RenderTargetBitmap(pw, ph, 96 * dpi.DpiScaleX, 96 * dpi.DpiScaleY, PixelFormats.Pbgra32);
+            // Hintergrund des Fensters mitzeichnen
+            var dv = new DrawingVisual();
+            using (var dc = dv.RenderOpen())
+            {
+                dc.DrawRectangle(w.Background, null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+                dc.DrawRectangle(new VisualBrush(root) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top }, null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+            }
+            rtb.Render(dv);
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(rtb));
+            using var fs = File.Create(path);
+            enc.Save(fs);
+        }
+    }
+}

@@ -1,0 +1,107 @@
+<Window x:Class="Glut.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Glut – Einstellungen" Width="760" Height="760" MinWidth="620" MinHeight="480"
+        WindowStartupLocation="CenterScreen" Style="{StaticResource GlutWindow}">
+    <DockPanel>
+        <!-- Kopfzeile im Tab-Stil -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
+            <StackPanel Orientation="Horizontal">
+                <Border Background="{StaticResource Bg}" BorderBrush="{StaticResource Accent}" BorderThickness="0,2,0,0" Padding="16,8">
+                    <TextBlock Text="einstellungen.json" FontFamily="{StaticResource Mono}" FontSize="12"/>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <!-- Fußzeile -->
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="16,10">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="Abbrechen" Click="OnCancel" Margin="0,0,8,0"/>
+                    <Button Content="Speichern" Click="OnSave" Style="{StaticResource AccentButton}"/>
+                </StackPanel>
+                <TextBlock x:Name="Status" VerticalAlignment="Center" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+        </Border>
+
+        <!-- Inhalt mit „Zeilennummern“-Rand -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="4"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Rectangle Fill="{StaticResource Accent}" Opacity="0.85"/>
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="24,4,24,24">
+
+                    <TextBlock Style="{StaticResource SectionHeader}" Text="// Hotkeys"/>
+                    <TextBlock Style="{StaticResource MutedText}" Margin="0,0,0,10"
+                               Text="Feld anklicken und die gewünschte Kombination drücken. Rücktaste entfernt den Hotkey, Esc bricht ab. Die Hotkeys gelten systemweit, solange Glut läuft."/>
+                    <Grid x:Name="HotkeyGrid">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="230"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                    </Grid>
+                    <Border x:Name="PrintNotice" Visibility="Collapsed" Background="{StaticResource Surface}" BorderBrush="{StaticResource Accent}" BorderThickness="2,0,0,0" Padding="12,8" Margin="0,10,0,0">
+                        <StackPanel>
+                            <TextBlock TextWrapping="Wrap" FontSize="12"
+                                       Text="Die Druck-Taste öffnet unter Windows 11 normalerweise das Snipping Tool. Damit Glut sie nutzen kann, schalte in Windows „Druck-Taste zum Öffnen der Bildschirmaufnahme verwenden“ aus."/>
+                            <Button Style="{StaticResource LinkButton}" Content="Windows-Einstellung öffnen →" Click="OnOpenPrintSetting" Margin="0,6,0,0" HorizontalAlignment="Left"/>
+                        </StackPanel>
+                    </Border>
+                    <Button Content="Alle Hotkeys auf Standard" Click="OnResetHotkeys" HorizontalAlignment="Left" Margin="0,12,0,0"/>
+
+                    <TextBlock Style="{StaticResource SectionHeader}" Text="// An Claude senden"/>
+                    <CheckBox x:Name="ChkSensitive" Content="Vor dem Senden auf sensible Daten prüfen (E-Mail, IBAN, Telefon, API-Schlüssel …)" Margin="0,0,0,8"/>
+                    <CheckBox x:Name="ChkRestore" Content="Vorherigen Inhalt der Zwischenablage danach wiederherstellen" Margin="0,0,0,8"/>
+                    <CheckBox x:Name="ChkMcp" Content="Claude darf Screenshots abrufen und anfordern (MCP-Server)" Margin="0,0,0,2"/>
+                    <TextBlock Style="{StaticResource MutedText}" Margin="24,0,0,14"
+                               Text="Nur der letzte Screenshot aus dem Arbeitsspeicher. Bei aktiver Prüfung werden sensible Stellen vorher automatisch geschwärzt."/>
+                    <TextBlock x:Name="DefaultTemplateLabel" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                    <WrapPanel x:Name="DefaultTemplatePanel" Margin="0,0,0,16"/>
+
+                    <TextBlock Style="{StaticResource MonoText}" Text="vorlagen" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,0,0,6"/>
+                    <Grid Margin="0,0,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="150"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="36"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Name" Style="{StaticResource MutedText}"/>
+                        <TextBlock Grid.Column="1" Text="Begleittext" Style="{StaticResource MutedText}" Margin="8,0,0,0"/>
+                        <TextBlock Grid.Column="2" Text="Hotkey (optional)" Style="{StaticResource MutedText}" Margin="8,0,0,0"/>
+                    </Grid>
+                    <StackPanel x:Name="TemplateRows"/>
+                    <Button Content="+ Vorlage" Click="OnAddTemplate" HorizontalAlignment="Left" Margin="0,6,0,0"/>
+
+                    <TextBlock Style="{StaticResource SectionHeader}" Text="// Aufnahme"/>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Verzögerung" VerticalAlignment="Center" Width="120"/>
+                        <RadioButton x:Name="Delay3" Style="{StaticResource Segment}" Content="3 s" GroupName="delay"/>
+                        <RadioButton x:Name="Delay5" Style="{StaticResource Segment}" Content="5 s" GroupName="delay"/>
+                        <RadioButton x:Name="Delay10" Style="{StaticResource Segment}" Content="10 s" GroupName="delay"/>
+                    </StackPanel>
+
+                    <TextBlock Style="{StaticResource SectionHeader}" Text="// System"/>
+                    <CheckBox x:Name="ChkAutostart" Content="Glut mit Windows starten"/>
+
+                    <TextBlock Style="{StaticResource SectionHeader}" Text="// Speichern"/>
+                    <DockPanel Margin="0,0,0,10">
+                        <TextBlock Text="Ordner" VerticalAlignment="Center" Width="120"/>
+                        <Button DockPanel.Dock="Right" Content="Ändern …" Click="OnPickFolder" Margin="8,0,0,0"/>
+                        <TextBox x:Name="TxtFolder"/>
+                    </DockPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Format" VerticalAlignment="Center" Width="120"/>
+                        <RadioButton x:Name="FmtPng" Style="{StaticResource Segment}" Content="PNG" GroupName="fmt"/>
+                        <RadioButton x:Name="FmtJpg" Style="{StaticResource Segment}" Content="JPG" GroupName="fmt"/>
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource MutedText}" Margin="120,6,0,0" Text="Dateiname: Glut_JJJJ-MM-TT_HH-mm-ss"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</Window>

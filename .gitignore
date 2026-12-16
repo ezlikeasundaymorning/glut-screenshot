@@ -1,0 +1,16 @@
+# Build-Ergebnisse
+bin/
+obj/
+publish/
+*.pdb
+
+# Visual Studio / Rider / VS Code
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+
+# Windows
+Thumbs.db
+desktop.ini
