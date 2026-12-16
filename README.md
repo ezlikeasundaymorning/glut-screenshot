@@ -1,8 +1,21 @@
 # Glut – Screenshots für Windows 11
 
 Screenshot-App im dunklen Editor-Look mit eigenen Hotkeys und „An Claude senden“ ohne Zwischenspeichern.
+Open Source unter der [MIT-Lizenz](LICENSE).
 
-**Starten:** `publish\Glut.exe` (braucht die .NET 8 Desktop Runtime). Glut läuft im Infobereich der Taskleiste.
+## Installation
+
+1. Unter [Releases](https://github.com/ezlikeasundaymorning/glut-screenshot/releases/latest) die Datei `Glut-…-win-x64.zip` herunterladen.
+2. In einen beliebigen Ordner entpacken, z. B. `C:\Programme\Glut` oder `C:\Tools\Glut`.
+3. `Glut.exe` starten. Glut läuft danach im Infobereich der Taskleiste (Rechtsklick auf das Symbol = Menü).
+
+Es wird nichts installiert und kein .NET benötigt. Voraussetzung: Windows 10 (ab 2004) oder Windows 11, 64 Bit.
+
+**Hinweis zur Windows-Warnung:** Glut ist nicht mit einem kostenpflichtigen Zertifikat signiert. Beim ersten Start kann
+deshalb „Der Computer wurde durch Windows geschützt“ erscheinen. Dann auf **Weitere Informationen → Trotzdem ausführen**
+klicken. Wer sichergehen will, kann Glut auch selbst aus dem Quellcode bauen (siehe unten).
+
+**Mit Windows starten:** In den Einstellungen unter „// System“ einschalten.
 
 ## Standard-Hotkeys (in den Einstellungen änderbar)
 
@@ -59,12 +72,25 @@ Danach Claude Desktop neu starten.
 **Für Claude Code:**
 `claude mcp add --scope user glut -- "C:\Pfad\zu\Glut\GlutMcp.exe"`
 
-## Entwicklung
+## Selbst bauen
+
+Voraussetzung: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (C#, WPF).
 
 ```
-dotnet build
-dotnet run -- --selftest <ordner>   # automatischer Selbsttest, schreibt bericht.txt + Fensterbilder
-dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish
+dotnet build Glut.csproj
+dotnet run --project Glut.csproj -- --selftest <ordner>   # Selbsttest: schreibt bericht.txt + Fensterbilder
+
+# Release wie im Download (eigenständig, ohne installiertes .NET lauffähig)
+dotnet publish Glut.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
+dotnet publish mcp\GlutMcp.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o publish
 ```
 
-Einstellungen liegen in `%APPDATA%\Glut\settings.json`.
+Aufbau: `Core/` (Aufnahme, Hotkeys, Texterkennung, Claude-Anbindung, MCP-Brücke), `Views/` (Fenster),
+`Theme.xaml` (Farbschema „Glut“), `mcp/` (eigenständiger MCP-Server).
+
+Einstellungen liegen in `%APPDATA%\Glut\settings.json`. Screenshots bleiben im Arbeitsspeicher, solange sie nicht
+gespeichert werden.
+
+## Lizenz
+
+[MIT](LICENSE) © 2026 Alexander Janetzke
