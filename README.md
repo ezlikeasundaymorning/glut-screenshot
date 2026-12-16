@@ -40,7 +40,10 @@ Strg+Z rückgängig · Strg+C kopieren · Strg+S speichern · Strg+Eingabe an Cl
 ## An Claude senden
 
 Das Bild kommt über die Zwischenablage direkt ins Eingabefeld der Claude-Desktop-App.
-Es entsteht keine Datei, und das Bild ist vom Windows-Zwischenablageverlauf (Win+V) ausgenommen.
+Es entsteht keine Datei, und das Bild ist vom Windows-Zwischenablageverlauf (Win+V) ausgenommen. Der vorherige Inhalt
+der Zwischenablage wird danach wiederhergestellt. Prompt-Vorlagen (z. B. „Erkläre diesen Fehler“) lassen sich mitsenden,
+jede auch mit eigenem Hotkey.
+
 Vorher prüft Glut per Texterkennung (offline) auf E-Mails, IBANs, Telefonnummern und API-Schlüssel und schlägt Schwärzungen vor.
 
 ## MCP-Server: Claude holt sich den Screenshot selbst
