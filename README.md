@@ -1,5 +1,7 @@
 # Glut – Screenshots für Windows 11
 
+**Deutsch** · [English](README.en.md)
+
 Screenshot-App im dunklen Editor-Look mit eigenen Hotkeys und „An Claude senden“ ohne Zwischenspeichern.
 Open Source unter der [MIT-Lizenz](LICENSE).
 
