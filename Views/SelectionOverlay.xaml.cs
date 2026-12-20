@@ -60,15 +60,18 @@ namespace Glut.Views
                 if (msg == 0x02E0 /* WM_DPICHANGED */) handled = true;
                 return IntPtr.Zero;
             });
-            Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, _shot.Left, _shot.Top,
-                _shot.Image.PixelWidth, _shot.Image.PixelHeight, Native.SWP_SHOWWINDOW);
-
+            // Größen zuerst setzen: SetWindowPos zeigt das Fenster an, und ein Mausereignis
+            // darf dann keine noch ungesetzte Breite (NaN) vorfinden
             _scale = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformToDevice.M11 ?? 1;
+            if (double.IsNaN(_scale) || _scale <= 0) _scale = 1;
             double w = _shot.Image.PixelWidth / _scale, h = _shot.Image.PixelHeight / _scale;
             Shot.Width = w; Shot.Height = h;
             Root.Width = w; Root.Height = h;
             DimAll.Rect = new Rect(0, 0, w, h);
             DimHole.Rect = Rect.Empty;
+
+            Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, _shot.Left, _shot.Top,
+                _shot.Image.PixelWidth, _shot.Image.PixelHeight, Native.SWP_SHOWWINDOW);
 
             // Hinweis mittig oben auf dem Monitor unter dem Mauszeiger
             var mon = ScreenCapture.MonitorUnderCursor();
@@ -109,6 +112,8 @@ namespace Glut.Views
 
         private void UpdateCursor(Point dip)
         {
+            // Vor dem vollständigen Aufbau des Fensters (oder bei ungültiger Mausposition) nichts zeichnen
+            if (double.IsNaN(Root.Width) || double.IsNaN(Root.Height) || double.IsNaN(dip.X) || double.IsNaN(dip.Y)) return;
             var px = ToPx(dip);
             CrossH.X1 = 0; CrossH.X2 = Root.Width; CrossH.Y1 = CrossH.Y2 = dip.Y;
             CrossV.Y1 = 0; CrossV.Y2 = Root.Height; CrossV.X1 = CrossV.X2 = dip.X;
