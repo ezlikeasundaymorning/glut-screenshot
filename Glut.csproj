@@ -13,7 +13,7 @@
     <AssemblyName>Glut</AssemblyName>
     <RootNamespace>Glut</RootNamespace>
     <Product>Glut</Product>
-    <Version>0.1.1</Version>
+    <Version>0.2.0</Version>
     <!-- WinForms-Hinweis zu DPI-Einstellungen gilt nicht für WPF; das Manifest ist hier richtig -->
     <NoWarn>$(NoWarn);WFAC010</NoWarn>
   </PropertyGroup>

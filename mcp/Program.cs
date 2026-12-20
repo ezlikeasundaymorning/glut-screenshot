@@ -16,7 +16,7 @@ namespace GlutMcp
     internal static class Program
     {
         private const string PipeName = "Glut.Screenshot.Mcp";
-        private const string ServerVersion = "0.1.1";
+        private const string ServerVersion = "0.2.0";
         private static readonly string[] KnownProtocols = { "2025-06-18", "2025-03-26", "2024-11-05" };
 
         private static TextWriter _out;
