@@ -69,7 +69,7 @@ namespace Glut
             if (failed.Count > 0)
                 Toast.Show("Hotkey belegt", $"{string.Join(", ", failed)} – bitte in den Einstellungen eine andere Kombination wählen.", ToastKind.Error, 8);
             else
-                Toast.Show("Glut läuft", $"Bereich aufnehmen mit {Settings.Hotkeys[Actions.Region]}, an Claude senden mit {Settings.Hotkeys[Actions.Claude]}.", ToastKind.Info, 5);
+                Toast.Show("Glut läuft", $"Bereich aufnehmen mit {Settings.Hotkeys[Actions.Region]}, an {Ai.Name} senden mit {Settings.Hotkeys[Actions.Claude]}.", ToastKind.Info, 5);
         }
 
         protected override void OnExit(ExitEventArgs e)
@@ -151,7 +151,8 @@ namespace Glut
             foreach (var (id, label) in Actions.All)
             {
                 var hk = Settings.Hotkeys.TryGetValue(id, out var b) ? b : null;
-                var text = id == Actions.Delayed ? $"{label} ({Settings.DelaySeconds} s)" : label;
+                var text = id == Actions.Delayed ? $"{label} ({Settings.DelaySeconds} s)"
+                         : id == Actions.Claude ? $"Bereich → direkt an {Ai.Name}" : label;
                 Add(text, hk?.IsEmpty == false ? hk.ToString() : "", () => _ = RunAction(id));
             }
             if (Settings.Templates.Count > 0)
@@ -161,7 +162,7 @@ namespace Glut
                 {
                     int idx = i;
                     var t = Settings.Templates[i];
-                    Add($"Claude: {t.Name}", t.Hotkey.IsEmpty ? "" : t.Hotkey.ToString(), () => _ = RunAction("tpl:" + idx));
+                    Add($"{Ai.Name}: {t.Name}", t.Hotkey.IsEmpty ? "" : t.Hotkey.ToString(), () => _ = RunAction("tpl:" + idx));
                 }
             }
             menu.Items.Add(new WinForms.ToolStripSeparator());
@@ -240,7 +241,7 @@ namespace Glut
         public async Task<McpReply> HandleMcpRequest(string cmd, string mode)
         {
             if (!Settings.AllowMcp)
-                return McpReply.Fail("Der Zugriff für Claude ist in Glut ausgeschaltet (Einstellungen → An Claude senden).");
+                return McpReply.Fail("Der Zugriff für Claude ist in Glut ausgeschaltet (Einstellungen → An KI senden).");
 
             BitmapSource img;
             DateTime at;
@@ -397,8 +398,8 @@ namespace Glut
         {
             var template = templateIndex >= 0 && templateIndex < Settings.Templates.Count ? Settings.Templates[templateIndex] : null;
             var hint = template == null
-                ? "Bereich für Claude aufziehen  ·  Esc = abbrechen"
-                : $"Bereich für Claude: „{template.Name}“  ·  Esc = abbrechen";
+                ? $"Bereich für {Ai.Name} aufziehen  ·  Esc = abbrechen"
+                : $"Bereich für {Ai.Name}: „{template.Name}“  ·  Esc = abbrechen";
             var img = await SelectRegion(hint);
             if (img == null) return;
 
@@ -417,19 +418,27 @@ namespace Glut
             await SendToClaude(img, template?.Text);
         }
 
+        /// <summary>Die in den Einstellungen gewählte KI.</summary>
+        public AiTarget Ai => AiTargets.Resolve(Settings);
+
         public async Task<SendResult> SendToClaude(BitmapSource img, string prompt)
         {
+            var ai = Ai;
             var result = await ClaudeSender.SendAsync(img, prompt, Settings);
+            string what = "Bild" + (string.IsNullOrWhiteSpace(prompt) ? "" : " und Text");
             switch (result)
             {
                 case SendResult.Pasted:
-                    Toast.Show("An Claude gesendet", "Bild" + (string.IsNullOrWhiteSpace(prompt) ? "" : " und Text") + " stehen im Eingabefeld. Mit Eingabe abschicken.", ToastKind.Success);
+                    Toast.Show($"An {ai.Name} gesendet", $"{what} stehen im Eingabefeld. Mit Eingabe abschicken.", ToastKind.Success);
                     break;
-                case SendResult.ClaudeNotFound:
-                    Toast.Show("Claude nicht gefunden", "Die Claude-App läuft nicht. Das Bild liegt in der Zwischenablage – dort mit Strg+V einfügen.", ToastKind.Error, 7);
+                case SendResult.OpenedInBrowser:
+                    Toast.Show($"{ai.Name} wird geöffnet", "Das Bild liegt in der Zwischenablage – sobald die Seite geladen ist, mit Strg+V einfügen.", ToastKind.Info, 8);
+                    break;
+                case SendResult.NotFound:
+                    Toast.Show($"{ai.Name} nicht gefunden", $"Weder App noch Browser-Tab von {ai.Name} ist offen. Das Bild liegt in der Zwischenablage – dort mit Strg+V einfügen.", ToastKind.Error, 7);
                     break;
                 case SendResult.CouldNotFocus:
-                    Toast.Show("Claude nicht im Vordergrund", "Windows hat den Fensterwechsel blockiert. Das Bild liegt in der Zwischenablage – in Claude mit Strg+V einfügen.", ToastKind.Error, 7);
+                    Toast.Show($"{ai.Name} nicht im Vordergrund", $"Windows hat den Fensterwechsel blockiert. Das Bild liegt in der Zwischenablage – in {ai.Name} mit Strg+V einfügen.", ToastKind.Error, 7);
                     break;
             }
             return result;

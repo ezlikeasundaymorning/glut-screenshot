@@ -30,6 +30,7 @@ namespace Glut.Views
             BuildHotkeyRows();
             BuildTemplateRows();
             BuildDefaultTemplateChoice();
+            BuildAiTargetChoice();
 
             ChkSensitive.IsChecked = _s.CheckSensitiveBeforeSend;
             ChkRestore.IsChecked = _s.RestoreClipboard;
@@ -188,10 +189,40 @@ namespace Glut.Views
             Validate();
         }
 
+        // ================= Ziel-KI =================
+
+        private void BuildAiTargetChoice()
+        {
+            AiTargetPanel.Children.Clear();
+            void Add(string label, string id)
+            {
+                var rb = new RadioButton { Content = label, Style = (Style)FindResource("Segment"), GroupName = "aitarget", IsChecked = _s.AiTargetId == id, Margin = new Thickness(0, 0, 4, 4) };
+                rb.Checked += (_, _) =>
+                {
+                    _s.AiTargetId = id;
+                    CustomAiPanel.Visibility = id == AiTargets.CustomId ? Visibility.Visible : Visibility.Collapsed;
+                    BuildDefaultTemplateChoice();
+                };
+                AiTargetPanel.Children.Add(rb);
+            }
+            foreach (var t in AiTargets.Known) Add(t.Name, t.Id);
+            Add("Eigene …", AiTargets.CustomId);
+
+            TxtAiName.Text = _s.CustomAiName;
+            TxtAiProcess.Text = _s.CustomAiProcess;
+            TxtAiTitle.Text = _s.CustomAiTitle;
+            TxtAiUrl.Text = _s.CustomAiUrl;
+            TxtAiName.TextChanged += (_, _) => { _s.CustomAiName = TxtAiName.Text; BuildDefaultTemplateChoice(); };
+            CustomAiPanel.Visibility = _s.AiTargetId == AiTargets.CustomId ? Visibility.Visible : Visibility.Collapsed;
+        }
+
         private void BuildDefaultTemplateChoice()
         {
             var claudeKey = _actionRows.FirstOrDefault(r => r.Id == Actions.Claude).Box?.Binding;
-            DefaultTemplateLabel.Text = $"Begleittext beim Hotkey „Bereich → direkt an Claude“ ({claudeKey}):";
+            var aiName = _s.AiTargetId == AiTargets.CustomId
+                ? (string.IsNullOrWhiteSpace(_s.CustomAiName) ? "eigene KI" : _s.CustomAiName.Trim())
+                : AiTargets.Resolve(_s).Name;
+            DefaultTemplateLabel.Text = $"Begleittext beim Hotkey „Bereich → direkt an {aiName}“ ({claudeKey}):";
             DefaultTemplatePanel.Children.Clear();
 
             void Add(string label, int idx)
@@ -222,6 +253,25 @@ namespace Glut.Views
                 Status.Foreground = (Brush)FindResource("Error");
                 return;
             }
+
+            _s.CustomAiName = TxtAiName.Text.Trim();
+            _s.CustomAiProcess = TxtAiProcess.Text.Trim();
+            _s.CustomAiTitle = TxtAiTitle.Text.Trim();
+            _s.CustomAiUrl = TxtAiUrl.Text.Trim();
+            if (_s.AiTargetId == AiTargets.CustomId && string.IsNullOrWhiteSpace(_s.CustomAiName))
+            {
+                Status.Text = "✕ Bitte einen Namen für die eigene KI eingeben.";
+                Status.Foreground = (Brush)FindResource("Error");
+                return;
+            }
+            if (_s.AiTargetId == AiTargets.CustomId && _s.CustomAiProcess == "" && _s.CustomAiTitle == "" && _s.CustomAiUrl == "")
+            {
+                Status.Text = "✕ Für die eigene KI mindestens Prozess, Stichwort oder Web-Adresse angeben.";
+                Status.Foreground = (Brush)FindResource("Error");
+                return;
+            }
+            if (_s.CustomAiUrl != "" && !_s.CustomAiUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                _s.CustomAiUrl = "https://" + _s.CustomAiUrl;
 
             foreach (var row in _actionRows) _s.Hotkeys[row.Id] = row.Box.Binding.Clone();
             _s.CheckSensitiveBeforeSend = ChkSensitive.IsChecked == true;

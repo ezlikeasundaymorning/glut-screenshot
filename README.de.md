@@ -2,7 +2,7 @@
 
 **Deutsch** · [English](README.md)
 
-Screenshot-App im dunklen Editor-Look mit eigenen Hotkeys und „An Claude senden“ ohne Zwischenspeichern.
+Screenshot-App im dunklen Editor-Look mit eigenen Hotkeys und „An KI senden“ (Claude, ChatGPT, Gemini, Grok und mehr) ohne Zwischenspeichern.
 Open Source unter der [MIT-Lizenz](LICENSE).
 
 ## Installation
@@ -26,7 +26,7 @@ klicken. Wer sichergehen will, kann Glut auch selbst aus dem Quellcode bauen (si
 | Bereich aufnehmen | Strg+Umschalt+1 |
 | Aktives Fenster | Strg+Umschalt+2 |
 | Ganzer Bildschirm | Strg+Umschalt+3 |
-| Bereich → direkt an Claude | Strg+Umschalt+C |
+| Bereich → direkt an die KI | Strg+Umschalt+C |
 | Bereich → Text erkennen | Strg+Umschalt+T |
 | Verzögerte Aufnahme | Strg+Umschalt+D |
 
@@ -35,11 +35,16 @@ Bei der Auswahl: Eingabe = ganzer Monitor, Esc/Rechtsklick = abbrechen.
 ## Editor
 
 Tasten 1–7 = Pfeil, Rechteck, Text, Marker, Verpixeln, Schwärzen, Zuschneiden ·
-Strg+Z rückgängig · Strg+C kopieren · Strg+S speichern · Strg+Eingabe an Claude · Strg+Mausrad Zoom.
+Strg+Z rückgängig · Strg+C kopieren · Strg+S speichern · Strg+Eingabe an die KI · Strg+Mausrad Zoom.
 
-## An Claude senden
+## An KI senden
 
-Das Bild kommt über die Zwischenablage direkt ins Eingabefeld der Claude-Desktop-App.
+Das Bild kommt über die Zwischenablage direkt ins Eingabefeld der KI, die du in den Einstellungen unter „// An KI senden“
+auswählst: **Claude, ChatGPT, Gemini, Copilot, Grok, Perplexity, Le Chat (Mistral), DeepSeek, Meta AI, Qwen, Kimi, Poe**
+oder ein eigenes Ziel (Prozess der App, Stichwort im Browser-Tab und/oder Web-Adresse).
+
+Glut sucht zuerst die Desktop-App, dann ein Browserfenster, dessen aktiver Tab die KI zeigt. Ist beides nicht offen,
+öffnet Glut die Webseite; das Bild liegt dann in der Zwischenablage und wird mit Strg+V eingefügt.
 Es entsteht keine Datei, und das Bild ist vom Windows-Zwischenablageverlauf (Win+V) ausgenommen. Der vorherige Inhalt
 der Zwischenablage wird danach wiederhergestellt. Prompt-Vorlagen (z. B. „Erkläre diesen Fehler“) lassen sich mitsenden,
 jede auch mit eigenem Hotkey.
@@ -57,7 +62,7 @@ die nur für den eigenen Windows-Benutzer erreichbar ist. Es entsteht keine Date
 | `capture_screenshot` | Neuer Screenshot: `mode=region` (du ziehst einen Bereich auf, Esc lehnt ab) oder `mode=screen` |
 
 Bilder werden auf höchstens 1568 px verkleinert. Ist die Prüfung auf sensible Daten aktiv, werden Funde vorher
-automatisch geschwärzt. Abschaltbar in den Einstellungen unter „An Claude senden“.
+automatisch geschwärzt. Abschaltbar in den Einstellungen unter „An KI senden“. Der MCP-Server funktioniert nur mit Claude.
 
 **In Claude Desktop eintragen:** Einstellungen → Entwickler → „Konfiguration bearbeiten“ und ergänzen:
 

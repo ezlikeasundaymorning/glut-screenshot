@@ -83,18 +83,46 @@ namespace Glut.Core
         }
     }
 
-    public enum SendResult { Pasted, ClaudeNotFound, CouldNotFocus }
+    public enum SendResult { Pasted, OpenedInBrowser, NotFound, CouldNotFocus }
 
-    /// <summary>Bringt einen Screenshot (und optional einen Begleittext) direkt ins Eingabefeld der Claude-Desktop-App.</summary>
+    /// <summary>
+    /// Bringt einen Screenshot (und optional einen Begleittext) direkt ins Eingabefeld einer KI:
+    /// Desktop-App oder offener Browser-Tab. Ist nichts offen, wird die Web-Adresse geöffnet.
+    /// </summary>
     public static class ClaudeSender
     {
         private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
         [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc cb, IntPtr lParam);
         [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hWnd, uint cmd);
 
-        public static IntPtr FindClaudeWindow()
+        public static IntPtr FindClaudeWindow() => FindWindow(AiTargets.Known[0]);
+
+        /// <summary>Fenster der Desktop-App, sonst ein Browserfenster mit passendem Tab-Titel.</summary>
+        public static IntPtr FindWindow(AiTarget target)
         {
-            var pids = new HashSet<uint>(Process.GetProcessesByName("claude").Select(p => (uint)p.Id));
+            var app = FindAppWindow(target.Processes);
+            return app != IntPtr.Zero ? app : FindBrowserWindow(target.Titles);
+        }
+
+        private static HashSet<uint> Pids(IEnumerable<string> names)
+        {
+            var set = new HashSet<uint>();
+            foreach (var n in names)
+                foreach (var p in Process.GetProcessesByName(n)) { set.Add((uint)p.Id); p.Dispose(); }
+            return set;
+        }
+
+        private static string Title(IntPtr h)
+        {
+            var sb = new StringBuilder(512);
+            Native.GetWindowText(h, sb, sb.Capacity);
+            return sb.ToString();
+        }
+
+        private static IntPtr FindAppWindow(string[] processes)
+        {
+            if (processes.Length == 0) return IntPtr.Zero;
+            var pids = Pids(processes);
             if (pids.Count == 0) return IntPtr.Zero;
 
             IntPtr best = IntPtr.Zero, hidden = IntPtr.Zero;
@@ -102,14 +130,31 @@ namespace Glut.Core
             {
                 Native.GetWindowThreadProcessId(h, out var pid);
                 if (!pids.Contains(pid) || GetWindow(h, 4 /* GW_OWNER */) != IntPtr.Zero) return true;
-                var sb = new StringBuilder(256);
-                Native.GetWindowText(h, sb, 256);
-                if (sb.Length == 0) return true;
+                if (Title(h).Length == 0) return true;
                 if (Native.IsWindowVisible(h)) { best = h; return false; }
-                if (hidden == IntPtr.Zero && sb.ToString().Contains("Claude")) hidden = h;
+                if (hidden == IntPtr.Zero) hidden = h; // z. B. ins Tray minimiert
                 return true;
             }, IntPtr.Zero);
             return best != IntPtr.Zero ? best : hidden;
+        }
+
+        private static IntPtr FindBrowserWindow(string[] titles)
+        {
+            if (titles.Length == 0) return IntPtr.Zero;
+            var pids = Pids(AiTargets.Browsers);
+            if (pids.Count == 0) return IntPtr.Zero;
+
+            IntPtr found = IntPtr.Zero;
+            EnumWindows((h, _) => // Reihenfolge = Z-Reihenfolge → das zuletzt benutzte Fenster zuerst
+            {
+                if (!Native.IsWindowVisible(h)) return true;
+                Native.GetWindowThreadProcessId(h, out var pid);
+                if (!pids.Contains(pid)) return true;
+                var t = Title(h);
+                if (titles.Any(k => t.Contains(k, StringComparison.OrdinalIgnoreCase))) { found = h; return false; }
+                return true;
+            }, IntPtr.Zero);
+            return found;
         }
 
         /// <summary>Holt ein Fenster zuverlässig nach vorn (Windows erlaubt das nicht jedem Programm).</summary>
@@ -129,7 +174,7 @@ namespace Glut.Core
             {
                 // Rückfall: ein simulierter Tastendruck (F24, wird praktisch nie benutzt) gibt Glut
                 // aus Sicht von Windows die „letzte Eingabe“ und damit das Recht zum Fensterwechsel.
-                // Bewusst nicht Alt: das würde in Claude die Menüleiste aktivieren.
+                // Bewusst nicht Alt: das würde in vielen Apps die Menüleiste aktivieren.
                 Native.SendKeys((0x87, false), (0x87, true));
                 Native.SetForegroundWindow(hwnd);
             }
@@ -149,15 +194,24 @@ namespace Glut.Core
 
         public static async Task<SendResult> SendAsync(BitmapSource image, string promptText, AppSettings settings)
         {
+            var target = AiTargets.Resolve(settings);
             var restore = settings.RestoreClipboard ? PrivateClipboard.Snapshot() : null;
             PrivateClipboard.SetImage(image, true);
 
-            var hwnd = FindClaudeWindow();
-            if (hwnd == IntPtr.Zero) return SendResult.ClaudeNotFound; // Bild bleibt in der Zwischenablage
+            var hwnd = FindWindow(target);
+            if (hwnd == IntPtr.Zero)
+            {
+                // Nichts offen → Web-Adresse öffnen. Das Bild bleibt in der Zwischenablage, der Nutzer fügt es selbst ein:
+                // ob die Seite schon geladen und angemeldet ist, kann Glut nicht zuverlässig erkennen.
+                if (string.IsNullOrWhiteSpace(target.Url)) return SendResult.NotFound;
+                try { Process.Start(new ProcessStartInfo(target.Url) { UseShellExecute = true }); }
+                catch { return SendResult.NotFound; }
+                return SendResult.OpenedInBrowser;
+            }
 
             await WaitForModifiersReleased();
             if (!Activate(hwnd)) return SendResult.CouldNotFocus;
-            await Task.Delay(250); // Claude braucht einen Moment, bis das Eingabefeld den Fokus hat
+            await Task.Delay(300); // die App braucht einen Moment, bis das Eingabefeld den Fokus hat
 
             Paste();
             await Task.Delay(500);

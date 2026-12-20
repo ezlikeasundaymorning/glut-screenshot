@@ -53,12 +53,40 @@
                     </Border>
                     <Button Content="Alle Hotkeys auf Standard" Click="OnResetHotkeys" HorizontalAlignment="Left" Margin="0,12,0,0"/>
 
-                    <TextBlock Style="{StaticResource SectionHeader}" Text="// An Claude senden"/>
+                    <TextBlock Style="{StaticResource SectionHeader}" Text="// An KI senden"/>
+                    <TextBlock Style="{StaticResource MutedText}" Margin="0,0,0,6"
+                               Text="Wohin „Senden“ den Screenshot bringt. Glut sucht die Desktop-App oder einen offenen Browser-Tab; ist nichts offen, wird die Webseite geöffnet."/>
+                    <WrapPanel x:Name="AiTargetPanel" Margin="0,0,0,8"/>
+                    <Border x:Name="CustomAiPanel" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="12,10" Margin="0,0,0,12" Visibility="Collapsed">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Name" VerticalAlignment="Center"/>
+                            <TextBox x:Name="TxtAiName" Grid.Column="1" Margin="0,3"/>
+                            <TextBlock Grid.Row="1" Text="Prozess der App" VerticalAlignment="Center"/>
+                            <TextBox x:Name="TxtAiProcess" Grid.Row="1" Grid.Column="1" Margin="0,3"/>
+                            <TextBlock Grid.Row="2" Text="Stichwort im Tab" VerticalAlignment="Center"/>
+                            <TextBox x:Name="TxtAiTitle" Grid.Row="2" Grid.Column="1" Margin="0,3"/>
+                            <TextBlock Grid.Row="3" Text="Web-Adresse" VerticalAlignment="Center"/>
+                            <TextBox x:Name="TxtAiUrl" Grid.Row="3" Grid.Column="1" Margin="0,3"/>
+                            <TextBlock Grid.Row="4" Grid.ColumnSpan="2" Style="{StaticResource MutedText}" Margin="0,6,0,0" TextWrapping="Wrap"
+                                       Text="Prozess z. B. „MeineKI.exe“ (im Task-Manager unter Details), Stichwort z. B. „MeineKI“ aus dem Tab-Titel. Mehrere Werte mit Komma trennen. Alles außer dem Namen ist optional."/>
+                        </Grid>
+                    </Border>
                     <CheckBox x:Name="ChkSensitive" Content="Vor dem Senden auf sensible Daten prüfen (E-Mail, IBAN, Telefon, API-Schlüssel …)" Margin="0,0,0,8"/>
                     <CheckBox x:Name="ChkRestore" Content="Vorherigen Inhalt der Zwischenablage danach wiederherstellen" Margin="0,0,0,8"/>
                     <CheckBox x:Name="ChkMcp" Content="Claude darf Screenshots abrufen und anfordern (MCP-Server)" Margin="0,0,0,2"/>
                     <TextBlock Style="{StaticResource MutedText}" Margin="24,0,0,14"
-                               Text="Nur der letzte Screenshot aus dem Arbeitsspeicher. Bei aktiver Prüfung werden sensible Stellen vorher automatisch geschwärzt."/>
+                               Text="Nur der letzte Screenshot aus dem Arbeitsspeicher. Bei aktiver Prüfung werden sensible Stellen vorher automatisch geschwärzt. Funktioniert nur mit Claude, unabhängig von der Auswahl oben."/>
                     <TextBlock x:Name="DefaultTemplateLabel" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
                     <WrapPanel x:Name="DefaultTemplatePanel" Margin="0,0,0,16"/>
 

@@ -86,7 +86,7 @@ namespace Glut.Core
             (Region, "Bereich aufnehmen"),
             (Window, "Aktives Fenster aufnehmen"),
             (Fullscreen, "Ganzen Bildschirm aufnehmen"),
-            (Claude, "Bereich → direkt an Claude"),
+            (Claude, "Bereich → direkt an die KI"),
             (Ocr, "Bereich → Text erkennen"),
             (Delayed, "Verzögerte Aufnahme"),
         };
@@ -114,6 +114,12 @@ namespace Glut.Core
         public int DelaySeconds { get; set; } = 3;
         public bool CheckSensitiveBeforeSend { get; set; } = true;
         public bool RestoreClipboard { get; set; } = true;
+        /// <summary>An welche KI „Senden“ geht (Id aus <see cref="AiTargets.Known"/> oder „custom“).</summary>
+        public string AiTargetId { get; set; } = "claude";
+        public string CustomAiName { get; set; } = "";
+        public string CustomAiProcess { get; set; } = "";
+        public string CustomAiTitle { get; set; } = "";
+        public string CustomAiUrl { get; set; } = "";
         /// <summary>Darf Claude über den MCP-Server Screenshots abrufen bzw. anfordern?</summary>
         public bool AllowMcp { get; set; } = true;
         /// <summary>Längere Bildseite für Claude (Claude verkleinert größere Bilder ohnehin).</summary>
@@ -146,6 +152,7 @@ namespace Glut.Core
                     foreach (var kv in Actions.Defaults())
                         if (!s.Hotkeys.ContainsKey(kv.Key)) s.Hotkeys[kv.Key] = kv.Value;
                     s.Templates ??= DefaultTemplates();
+                    if (string.IsNullOrWhiteSpace(s.AiTargetId)) s.AiTargetId = "claude";
                     foreach (var t in s.Templates) t.Hotkey ??= new HotkeyBinding();
                     return s;
                 }

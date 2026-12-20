@@ -79,6 +79,22 @@ namespace Glut.Core
                 using (var wc = new WindowCapture())
                     Check("Fenster: Ziel ist nie Glut selbst oder die Taskleiste", wc.Target() == IntPtr.Zero || WindowCapture.IsCapturable(wc.Target()));
 
+                // 3c) Ziel-KI
+                var ai = new AppSettings();
+                Check("KI: Standard ist Claude", AiTargets.Resolve(ai).Name == "Claude");
+                ai.AiTargetId = "chatgpt";
+                Check("KI: ChatGPT auswählbar", AiTargets.Resolve(ai).Url.StartsWith("https://chatgpt.com"));
+                ai.AiTargetId = AiTargets.CustomId; ai.CustomAiName = "Test-KI"; ai.CustomAiProcess = "testki.exe, andere"; ai.CustomAiTitle = "Test";
+                var custom = AiTargets.Resolve(ai);
+                Check("KI: eigenes Ziel", custom.Name == "Test-KI" && custom.Processes.SequenceEqual(new[] { "testki", "andere" }) && custom.Titles[0] == "Test",
+                    string.Join("|", custom.Processes));
+                ai.CustomAiName = "";
+                Check("KI: eigenes Ziel ohne Namen → Claude", AiTargets.Resolve(ai).Id == "claude");
+                Check("KI: alle Ziele haben Name und Web-Adresse", AiTargets.Known.All(t => t.Name != "" && t.Url.StartsWith("https://")),
+                    $"{AiTargets.Known.Length} Ziele");
+                var foundAi = AiTargets.Known.Where(t => ClaudeSender.FindWindow(t) != IntPtr.Zero).Select(t => t.Name).ToList();
+                Check("KI: Fenstersuche läuft für alle Ziele", true, "offen: " + (foundAi.Count == 0 ? "keine" : string.Join(", ", foundAi)));
+
                 // 4) Texterkennung + sensible Daten auf einem erzeugten Testbild
                 var sample = RenderSample();
                 Save(sample, Path.Combine(outDir, "testbild.png"));
@@ -127,6 +143,12 @@ namespace Glut.Core
                 settings.Show();
                 await Task.Delay(800);
                 SaveWindow(settings, Path.Combine(outDir, "einstellungen.png"));
+                if (settings.FindName("AiTargetPanel") is FrameworkElement aiPanel)
+                {
+                    aiPanel.BringIntoView(new Rect(0, -40, 10, 400));
+                    await Task.Delay(400);
+                    SaveWindow(settings, Path.Combine(outDir, "einstellungen_ki.png"));
+                }
                 settings.Close();
 
                 // 7) Toast

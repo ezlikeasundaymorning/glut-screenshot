@@ -2,7 +2,7 @@
 
 [Deutsch](README.de.md) · **English**
 
-A screenshot app with a dark code-editor look, custom hotkeys and "Send to Claude" without saving a file.
+A screenshot app with a dark code-editor look, custom hotkeys and "Send to AI" (Claude, ChatGPT, Gemini, Grok and more) without saving a file.
 Open source under the [MIT License](LICENSE).
 
 > **Note:** The app's user interface is currently in German only.
@@ -27,7 +27,7 @@ Nothing gets installed and no .NET runtime is required. Requirements: Windows 10
 | Capture region | Ctrl+Shift+1 |
 | Active window | Ctrl+Shift+2 |
 | Full screen | Ctrl+Shift+3 |
-| Region → straight to Claude | Ctrl+Shift+C |
+| Region → straight to your AI | Ctrl+Shift+C |
 | Region → recognize text (OCR) | Ctrl+Shift+T |
 | Delayed capture | Ctrl+Shift+D |
 
@@ -38,11 +38,16 @@ Every hotkey can be set freely. Glut warns you if a combination is used twice or
 ## Editor
 
 Keys 1–7 = arrow, rectangle, text, highlighter, pixelate, redact, crop ·
-Ctrl+Z undo · Ctrl+C copy · Ctrl+S save · Ctrl+Enter send to Claude · Ctrl+mouse wheel zoom.
+Ctrl+Z undo · Ctrl+C copy · Ctrl+S save · Ctrl+Enter send to your AI · Ctrl+mouse wheel zoom.
 
-## Send to Claude
+## Send to AI
 
-The image goes via the clipboard straight into the input field of the Claude desktop app.
+The image goes via the clipboard straight into the input field of the AI you picked in the settings under
+"// An KI senden": **Claude, ChatGPT, Gemini, Copilot, Grok, Perplexity, Le Chat (Mistral), DeepSeek, Meta AI, Qwen, Kimi, Poe**
+or your own target (app process, browser tab keyword and/or web address).
+
+Glut first looks for the desktop app, then for a browser window whose active tab shows the AI. If neither is open,
+it opens the web page and leaves the image in the clipboard for you to paste with Ctrl+V.
 No file is created, and the image is excluded from the Windows clipboard history (Win+V). Your previous clipboard
 content is restored afterwards. Prompt templates (e.g. "Explain this error") can be sent along, each with its own hotkey.
 
@@ -60,7 +65,7 @@ that only your own Windows user can access. No file is created.
 | `capture_screenshot` | New screenshot: `mode=region` (you drag a region, Esc declines) or `mode=screen` |
 
 Images are scaled down to at most 1568 px. If the sensitive-data check is enabled, findings are redacted automatically
-first. Access can be switched off in the settings under "An Claude senden".
+first. Access can be switched off in the settings under "An KI senden". The MCP server works with Claude only.
 
 **Add to Claude Desktop:** Settings → Developer → "Edit Config" and add:
 

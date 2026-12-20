@@ -47,6 +47,9 @@ namespace Glut.Views
         {
             InitializeComponent();
             Icon = AppIcon.WindowIcon;
+            var ai = App.Instance.Ai;
+            BtnClaude.Content = $"An {ai.Name}";
+            BtnRedactSend.Content = $"Schwärzen & an {ai.Name} senden";
             _color = ColOrange.Background;
             _reviewTemplate = sensitive != null ? reviewTemplateIndex ?? -1 : null;
 
