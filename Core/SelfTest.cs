@@ -58,6 +58,27 @@ namespace Glut.Core
                 Check("Bild: PNG kodieren", Img.Encode(crop, "png").Length > 100);
                 Check("Bild: JPG kodieren", Img.Encode(crop, "jpg").Length > 100);
 
+                // 3b) Fensteraufnahme
+                var taskbar = Native.FindWindow("Shell_TrayWnd", null);
+                Check("Fenster: Taskleiste wird nicht aufgenommen", !WindowCapture.IsCapturable(taskbar));
+                Check("Fenster: Desktop wird nicht aufgenommen", !WindowCapture.IsCapturable(Native.FindWindow("Progman", null)));
+                Check("Fenster: kein Fenster → nichts", !WindowCapture.IsCapturable(IntPtr.Zero));
+                var foreign = System.Diagnostics.Process.GetProcesses()
+                    .Select(p => { try { return p.MainWindowHandle; } catch { return IntPtr.Zero; } })
+                    .FirstOrDefault(h => h != IntPtr.Zero && WindowCapture.IsCapturable(h));
+                if (foreign != IntPtr.Zero)
+                {
+                    var b = ScreenCapture.WindowBounds(foreign).Value;
+                    var wimg = WindowCapture.Capture(foreign);
+                    int maxW = Native.GetSystemMetrics(Native.SM_CXVIRTUALSCREEN), maxH = Native.GetSystemMetrics(Native.SM_CYVIRTUALSCREEN);
+                    Check("Fenster: Aufnahme ohne Schattenrand, im Bildschirm",
+                        wimg != null && wimg.PixelWidth <= b.Width && wimg.PixelHeight <= b.Height && wimg.PixelWidth <= maxW && wimg.PixelHeight <= maxH,
+                        $"{wimg?.PixelWidth}×{wimg?.PixelHeight}, sichtbarer Rahmen {b.Width}×{b.Height}");
+                    if (wimg != null) Save(wimg, Path.Combine(outDir, "fenster.png"));
+                }
+                using (var wc = new WindowCapture())
+                    Check("Fenster: Ziel ist nie Glut selbst oder die Taskleiste", wc.Target() == IntPtr.Zero || WindowCapture.IsCapturable(wc.Target()));
+
                 // 4) Texterkennung + sensible Daten auf einem erzeugten Testbild
                 var sample = RenderSample();
                 Save(sample, Path.Combine(outDir, "testbild.png"));

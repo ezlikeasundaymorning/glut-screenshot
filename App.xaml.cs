@@ -27,6 +27,7 @@ namespace Glut
         private bool _busy;
         private SettingsWindow _settingsWindow;
         private McpBridge _mcp;
+        private WindowCapture _windows;
 
         protected override void OnStartup(StartupEventArgs e)
         {
@@ -61,6 +62,7 @@ namespace Glut
             CreateTray();
             var failed = RegisterHotkeys();
 
+            _windows = new WindowCapture();
             _mcp = new McpBridge(HandleMcpRequest);
             _mcp.Start();
 
@@ -73,6 +75,7 @@ namespace Glut
         protected override void OnExit(ExitEventArgs e)
         {
             _mcp?.Dispose();
+            _windows?.Dispose();
             Hotkeys?.Dispose();
             if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
             base.OnExit(e);
@@ -194,7 +197,7 @@ namespace Glut
                 switch (action)
                 {
                     case Actions.Region: await CaptureRegionToEditor(); break;
-                    case Actions.Window: CaptureWindowToEditor(); break;
+                    case Actions.Window: await CaptureWindowToEditor(); break;
                     case Actions.Fullscreen: CaptureMonitorToEditor(); break;
                     case Actions.Claude: await CaptureRegionToClaude(Settings.DefaultTemplateIndex); break;
                     case Actions.Ocr: await CaptureRegionToText(); break;
@@ -328,12 +331,25 @@ namespace Glut
             if (img != null) new EditorWindow(img).Show();
         }
 
-        private void CaptureWindowToEditor()
+        private async Task CaptureWindowToEditor()
         {
-            var hwnd = Native.GetForegroundWindow();
-            var r = ScreenCapture.WindowBounds(hwnd);
-            if (r == null) { Toast.Show("Kein Fenster", "Es ist kein Fenster aktiv.", ToastKind.Error); return; }
-            var img = ScreenCapture.CaptureRect(r.Value.X, r.Value.Y, r.Value.Width, r.Value.Height);
+            // Über das Tray-Menü ist gerade Glut/die Taskleiste aktiv → das zuletzt aktive fremde Fenster nehmen
+            var hwnd = _windows.Target();
+            if (hwnd == IntPtr.Zero)
+            {
+                Toast.Show("Kein Fenster", "Es ist kein Fenster aktiv, das aufgenommen werden kann.", ToastKind.Error, 4);
+                return;
+            }
+            var root = Native.GetAncestor(Native.GetForegroundWindow(), Native.GA_ROOT);
+            if (root != hwnd)
+            {
+                // Menü ausblenden lassen und das Zielfenster wieder nach vorn holen
+                await Task.Delay(150);
+                ClaudeSender.Activate(hwnd);
+                await Task.Delay(250);
+            }
+            var img = WindowCapture.Capture(hwnd);
+            if (img == null) { Toast.Show("Kein Fenster", "Das Fenster ist nicht sichtbar.", ToastKind.Error, 4); return; }
             new EditorWindow(img).Show();
         }
 
