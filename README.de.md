@@ -101,6 +101,10 @@ Aufbau: `Core/` (Aufnahme, Hotkeys, Texterkennung, Claude-Anbindung, MCP-Brücke
 Einstellungen liegen in `%APPDATA%\Glut\settings.json`. Screenshots bleiben im Arbeitsspeicher, solange sie nicht
 gespeichert werden.
 
+## Unterstützen
+
+Wenn dir Glut hilft, kannst du die Entwicklung unterstützen: [☕ Buy me a coffee](https://buymeacoffee.com/ezlikeasundaymorning)
+
 ## Lizenz
 
 [MIT](LICENSE) © 2026 Alexander Janetzke

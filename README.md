@@ -103,6 +103,10 @@ Structure: `Core/` (capture, hotkeys, OCR, Claude integration, MCP bridge), `Vie
 
 Settings are stored in `%APPDATA%\Glut\settings.json`. Screenshots stay in memory unless you save them.
 
+## Support
+
+If Glut is useful to you, you can support its development: [☕ Buy me a coffee](https://buymeacoffee.com/ezlikeasundaymorning)
+
 ## License
 
 [MIT](LICENSE) © 2026 Alexander Janetzke
