@@ -149,6 +149,19 @@ namespace Glut.Core
                     await Task.Delay(400);
                     SaveWindow(settings, Path.Combine(outDir, "einstellungen_ki.png"));
                 }
+                foreach (var name in new[] { "ChkSensitive", "ChkRestore", "ChkMcp", "ChkAutostart" })
+                {
+                    var chk = (FrameworkElement)settings.FindName(name);
+                    var parent = (FrameworkElement)chk.Parent;
+                    double y = chk.ActualHeight / 2;
+                    bool Hits(Point p) => parent.InputHitTest(p) is System.Windows.Media.Visual v && (v == chk || chk.IsAncestorOf(v));
+                    var onBox = chk.TranslatePoint(new Point(8, y), parent);
+                    var onText = chk.TranslatePoint(new Point(chk.ActualWidth - 6, y), parent);
+                    var empty = new Point(onText.X + 16, onText.Y);
+                    var edge = new Point(parent.ActualWidth - 5, onText.Y);
+                    Check($"Klickfläche {name}: nur Kästchen und Text", Hits(onBox) && Hits(onText) && !Hits(empty) && !Hits(edge),
+                        $"{chk.ActualWidth:0} von {parent.ActualWidth:0} px breit");
+                }
                 settings.Close();
 
                 // 7) Toast

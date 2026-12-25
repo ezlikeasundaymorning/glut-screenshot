@@ -247,6 +247,8 @@
     </Style>
 
     <Style TargetType="CheckBox">
+        <!-- Nicht über die ganze Breite strecken: klickbar sind nur Kästchen und Text -->
+        <Setter Property="HorizontalAlignment" Value="Left"/>
         <Setter Property="Foreground" Value="{StaticResource Text}"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
