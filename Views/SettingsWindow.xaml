@@ -136,6 +136,8 @@
 
                     <TextBlock Style="{StaticResource SectionHeader}" Text="// System"/>
                     <CheckBox x:Name="ChkAutostart" Content="{c:Tr 'Glut mit Windows starten', 'Start Glut with Windows'}"/>
+                    <Button Style="{StaticResource LinkButton}" Content="{c:Tr 'Fehlerprotokoll öffnen →', 'Open error log →'}" Click="OnOpenLog" Margin="0,8,0,0" HorizontalAlignment="Left"
+                            ToolTip="{c:Tr 'Liegt nur auf deinem Rechner und enthält keine Bilder.', 'Stays on your computer and contains no images.'}"/>
 
                     <TextBlock Style="{StaticResource SectionHeader}" Text="{c:Tr '// Speichern', '// Saving'}"/>
                     <DockPanel Margin="0,0,0,10">

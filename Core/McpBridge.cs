@@ -12,6 +12,9 @@ namespace Glut.Core
     /// <summary>Ein Eintrag in der Liste des Verlaufs (ohne Bild).</summary>
     public record McpShot(int Id, string TakenAt, int Width, int Height, bool OpenInEditor);
 
+    /// <summary>Weiterer Abschnitt eines langen Bildes.</summary>
+    public record McpImage(string Mime, string Data);
+
     /// <summary>Antwort an den MCP-Server (eine JSON-Zeile).</summary>
     public class McpReply
     {
@@ -22,6 +25,7 @@ namespace Glut.Core
         public string Text { get; set; }
         public string Mime { get; set; }
         public string Data { get; set; }
+        public List<McpImage> MoreParts { get; set; }
         public int Width { get; set; }
         public int Height { get; set; }
         public int OriginalWidth { get; set; }
@@ -83,7 +87,7 @@ namespace Glut.Core
                     // Aufnahmen und Fenster müssen im UI-Thread laufen
                     reply = await System.Windows.Application.Current.Dispatcher.InvokeAsync(() => _handler(cmd, mode, id)).Task.Unwrap();
                 }
-                catch (Exception ex) { reply = McpReply.Fail("Glut: " + ex.Message); }
+                catch (Exception ex) { Log.Error("MCP-Anfrage", ex); reply = McpReply.Fail("Glut: " + ex.Message); }
 
                 try
                 {

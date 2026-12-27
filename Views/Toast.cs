@@ -99,6 +99,9 @@ namespace Glut.Views
             _timer.Start();
         }
 
+        /// <summary>Blendet eine noch sichtbare Meldung aus, damit sie nicht mit auf eine Aufnahme kommt.</summary>
+        public static void HideCurrent() => Hide(_current);
+
         public static void Hide(Toast t)
         {
             if (t != null && t.IsVisible) t.Close();

@@ -240,6 +240,12 @@ namespace Glut.Views
             for (int i = 0; i < _s.Templates.Count; i++) Add(_s.Templates[i].Name, i);
         }
 
+        private void OnOpenLog(object sender, RoutedEventArgs e)
+        {
+            if (System.IO.File.Exists(Log.FilePath)) Process.Start(new ProcessStartInfo("notepad.exe", $"\"{Log.FilePath}\"") { UseShellExecute = true });
+            else Status.Text = Lang.T("Noch keine Fehler aufgezeichnet.", "No errors recorded yet.");
+        }
+
         // ================= Speichern =================
 
         private void OnPickFolder(object sender, RoutedEventArgs e)

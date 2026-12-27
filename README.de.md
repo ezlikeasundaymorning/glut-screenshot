@@ -32,6 +32,8 @@ klicken. Wer sichergehen will, kann Glut auch selbst aus dem Quellcode bauen (si
 | Bereich → Text erkennen | Strg+Umschalt+5 |
 | Verzögerte Aufnahme | Strg+Umschalt+6 |
 | Verlauf öffnen | Strg+Umschalt+7 |
+| Bereich → anheften | Strg+Umschalt+8 |
+| Scrollaufnahme | Strg+Umschalt+9 |
 
 Bei der Auswahl: Ziehen = Bereich, Klick = das hervorgehobene Fenster, Eingabe = ganzer Monitor, Esc/Rechtsklick = abbrechen.
 Eine Lupe neben dem Mauszeiger hilft, den Pixel genau zu treffen.
@@ -42,6 +44,19 @@ Bis Version 0.2.1 waren die letzten drei Strg+Umschalt+C/T/D. Bereits gespeicher
 
 Tasten 1–9 = Pfeil, Rechteck, Text, Marker, Verpixeln, Schwärzen, Zuschneiden, Schrittnummer, Verschieben ·
 Strg+Z rückgängig · Strg+Y wiederholen · Entf löscht die mit „verschieben“ gewählte Markierung · Strg+C kopieren · Strg+S speichern · Strg+Eingabe an die KI · Strg+Mausrad Zoom.
+
+## Scrollaufnahme
+
+Bereich aufziehen, dann selbst langsam nach unten scrollen. Glut nimmt laufend auf und setzt alles zu einem langen Bild zusammen.
+„Fertig“ (oder der Hotkey noch einmal) beendet die Aufnahme, Esc bricht ab. Feste Kopf- und Fußzeilen erscheinen nur einmal.
+Findet Glut keinen Anschluss, meldet es das: ein Stück zurückscrollen und langsamer weiter. Höchstens 16.000 px.
+
+An eine KI geht ein sehr langes Bild in bis zu acht Abschnitten, sonst wäre der Text nach dem Verkleinern nicht mehr lesbar.
+
+## Anheften
+
+Ein angehefteter Screenshot bleibt über allen Fenstern: per Hotkey, im Editor (Taste P) oder aus dem Verlauf.
+Ziehen = verschieben, Mausrad = Größe, Strg+Mausrad = Deckkraft, Doppelklick = Editor, Rechtsklick = Menü, Esc = schließen.
 
 ## Verlauf
 
@@ -122,7 +137,8 @@ Die Versionsnummer steht in `Directory.Build.props`. Texte der Oberfläche stehe
 Aufbau: `Core/` (Aufnahme, Hotkeys, Texterkennung, Claude-Anbindung, MCP-Brücke), `Views/` (Fenster),
 `Theme.xaml` (Farbschema „Glut“), `mcp/` (eigenständiger MCP-Server).
 
-Einstellungen liegen in `%APPDATA%\Glut\settings.json`. Screenshots bleiben im Arbeitsspeicher, solange sie nicht
+Einstellungen liegen in `%APPDATA%\Glut\settings.json`. Ist die Datei beschädigt, startet Glut mit Standardwerten und hebt die alte
+daneben als `settings.defekt-….json` auf. Fehler stehen in `%APPDATA%\Glut\fehler.log` (nur lokal, ohne Bilder und erkannten Text). Screenshots bleiben im Arbeitsspeicher, solange sie nicht
 gespeichert werden.
 
 ## Unterstützen

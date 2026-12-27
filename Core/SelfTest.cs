@@ -21,6 +21,8 @@ namespace Glut.Core
         public static async Task<int> Run(string outDir)
         {
             Directory.CreateDirectory(outDir);
+            Log.FolderOverride = outDir; // das echte Fehlerprotokoll bleibt unberührt
+            File.Delete(Log.FilePath);
             var log = new StringBuilder();
             int fails = 0;
             void Skip(string name, string why) => log.AppendLine($"SKIP  {name}  –  {why}");
@@ -156,6 +158,7 @@ namespace Glut.Core
                 Save(flat, Path.Combine(outDir, "geschwaerzt.png"));
                 await Task.Delay(300);
                 SaveWindow(editor, Path.Combine(outDir, "editor_nach_schwaerzen.png"));
+                Check("Editor: außerhalb der Markierungen pixelgleich", MaxDifference(Img.Crop(flat, new Int32Rect(0, 210, 760, 70)), Img.Crop(sample, new Int32Rect(0, 210, 760, 70))) == 0);
                 // 5b) Verpixeln über einer Schwärzung darf das Original nicht wieder zeigen
                 var fb = hits.First().Box;
                 editor.PixelateRegion(new Int32Rect((int)fb.X + 4, (int)fb.Y + 4, (int)fb.Width - 8, (int)fb.Height - 8));
@@ -339,6 +342,115 @@ namespace Glut.Core
                 upd.AddMissingHotkeys();
                 Check("Einstellungen: neuer Hotkey nur, wenn er frei ist", hkNew == "Strg+Umschalt+7" && upd.Hotkeys[Actions.History].IsEmpty, hkNew);
 
+                // 5k) Scrollaufnahme: Zusammensetzen aus einzelnen Aufnahmen
+                var page = RenderPage(640, 5000);
+                BitmapSource View(int y, int height = 700) => Img.Crop(page, new Int32Rect(0, y, 640, height));
+                var st = new ScrollStitcher();
+                var steps = new List<ScrollStep>();
+                foreach (var y in new[] { 0, 0, 130, 131, 520, 900, 700, 900, 1250 }) steps.Add(st.Add(View(y)));
+                Check("Scrollen: Schritte richtig erkannt",
+                    steps.SequenceEqual(new[] { ScrollStep.First, ScrollStep.Same, ScrollStep.Added, ScrollStep.Added, ScrollStep.Added, ScrollStep.Added, ScrollStep.Up, ScrollStep.Same, ScrollStep.Added }), string.Join(",", steps));
+                Check("Scrollen: Ergebnis pixelgleich mit der Vorlage", SamePixels(st.Build(), View(0, 1950)), $"{st.Height} px");
+                Check("Scrollen: zu schnell → kein Anschluss, nichts angefügt", st.Add(View(3000)) == ScrollStep.Lost && st.Height == 1950);
+                Check("Scrollen: nach dem Zurückscrollen geht es weiter", st.Add(View(1700)) == ScrollStep.Added && SamePixels(st.Build(), View(0, 2400)));
+
+                // Feste Kopf- und Fußzeile, wandernde Bildlaufleiste
+                var header = Img.Crop(RenderPage(640, 60, 900), new Int32Rect(0, 0, 640, 60));
+                BitmapSource Sticky(int y) => Compose(View(y, 600), header, y);
+                st = new ScrollStitcher();
+                foreach (var y in new[] { 0, 210, 480, 600, 1000 }) st.Add(Sticky(y));
+                var sticky = st.Build();
+                Save(sticky, Path.Combine(outDir, "scrollaufnahme.png"));
+                Check("Scrollen: feste Kopf- und Fußzeile nur einmal", sticky.PixelHeight == 1720, $"{sticky.PixelHeight} statt 1720 px");
+                Check("Scrollen: Inhalt zwischen Kopf und Fuß stimmt",
+                    SamePixels(Img.Crop(sticky, new Int32Rect(0, 60, 600, 1600)), Img.Crop(page, new Int32Rect(0, 0, 600, 1600))));
+
+                // 5l) Scrollaufnahme mit einem echten Fenster (scrollt sich selbst, ohne simulierte Eingaben)
+                var scroller = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Visible };
+                var tw = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowActivated = false, ShowInTaskbar = false, Topmost = true, Left = 60, Top = 60, Content = scroller, UseLayoutRounding = true };
+                var tdpi = VisualTreeHelper.GetDpi(tw).DpiScaleX;
+                tw.Width = 700 / tdpi; tw.Height = 500 / tdpi;
+                var pageView = new Image { Source = page, Width = 640 / tdpi, Height = 5000 / tdpi, Stretch = Stretch.Fill, HorizontalAlignment = HorizontalAlignment.Left };
+                RenderOptions.SetBitmapScalingMode(pageView, BitmapScalingMode.NearestNeighbor);
+                scroller.Content = pageView;
+                tw.Show();
+                await Task.Delay(500);
+                Toast.HideCurrent();
+                var origin = pageView.PointToScreen(new Point(0, 0));
+                // Bereich lässt rechts Platz für die Bildlaufleiste des Testfensters
+                var panel = new ScrollPanel(new Int32Rect((int)origin.X, (int)origin.Y, 690, 490));
+                var running = panel.RunAsync();
+                await Task.Delay(500);
+                SaveWindow(panel, Path.Combine(outDir, "scroll_bedienfeld.png"));
+                for (int i = 1; i <= 8; i++) { scroller.ScrollToVerticalOffset(i * 150 / tdpi); await Task.Delay(260); }
+                panel.Finish();
+                var live = await running;
+                tw.Close();
+                Save(live, Path.Combine(outDir, "scroll_live.png"));
+                Check("Scrollen: echtes Fenster, 8 Schritte zu 150 px", Math.Abs(live.PixelHeight - (490 + 1200)) <= 2, $"{live.PixelHeight} statt 1690 px");
+                Check("Scrollen: Bedienfeld ist geschlossen", !panel.IsVisible);
+                Check("Scrollen: Bedienfeld neben dem Bereich",
+                    ScrollPanel.PlaceBeside(new Int32Rect(100, 100, 500, 500), new Int32Rect(0, 0, 1920, 1080), 360, 130) == new Point(612, 100)
+                    && ScrollPanel.PlaceBeside(new Int32Rect(1500, 100, 400, 500), new Int32Rect(0, 0, 1920, 1080), 360, 130) == new Point(1128, 100)
+                    && ScrollPanel.PlaceBeside(new Int32Rect(0, 0, 1920, 1080), new Int32Rect(0, 0, 1920, 1080), 360, 130) == new Point(1520, 910));
+
+                // 5m) Lange Bilder: Abschnitte für die KI, Texterkennung in Streifen, Editor
+                var pieces = Img.SplitTall(page);
+                Check("Lange Bilder: Abschnitte decken alles ab", pieces.Count > 1 && pieces.Count <= 8 && pieces.Sum(p => p.PixelHeight) - 40 * (pieces.Count - 1) == 5000, $"{pieces.Count} Abschnitte");
+                Check("Lange Bilder: normale Bilder bleiben ganz", Img.SplitTall(shot.Image).Count == 1 && ReferenceEquals(Img.SplitTall(sample)[0], sample));
+                cfg.CheckSensitiveBeforeSend = false;
+                App.Instance.SetLatest(page);
+                var longReply = await App.Instance.HandleMcpRequest("latest", "");
+                Check("MCP: langes Bild kommt in Abschnitten", longReply.Ok && longReply.MoreParts?.Count == pieces.Count - 1);
+                cfg.CheckSensitiveBeforeSend = true;
+                if (ocr)
+                {
+                    var secret = Paste(page, sample, 4200);
+                    var found = Ocr.FindSensitive(await Ocr.RecognizeAsync(secret));
+                    Check("Lange Bilder: sensible Daten weit unten gefunden", found.Any(f => f.Kind == "E-Mail" && Math.Abs(f.Box.Y - 4230) < 25) && found.Any(f => f.Kind == "API-Schlüssel"),
+                        string.Join(", ", found.Select(f => $"{f.Kind}@{f.Box.Y:0}")));
+                    var read = (await Ocr.RecognizeAsync(page)).Select(l => l.Text).ToList();
+                    int numbers = Enumerable.Range(0, 5000 / 40).Count(n => read.Count(t => t.Contains($"{1000 + n}")) == 1);
+                    Check("Lange Bilder: fast jede Zeile genau einmal gelesen", numbers >= 118, $"{numbers} von 125");
+                }
+                var tall = RenderPage(400, 12000);
+                var tallEditor = new EditorWindow(tall) { ShowActivated = false };
+                tallEditor.Show();
+                await Task.Delay(300);
+                tallEditor.AddRedaction(new Rect(50, 11000, 200, 100));
+                var tallFlat = tallEditor.Flatten();
+                Save(tallFlat, Path.Combine(outDir, "editor_lang.png"));
+                Check("Lange Bilder: Schwärzen im Editor an der richtigen Stelle", tallFlat.PixelHeight == 12000 && PixelAt(tallFlat, 150, 11050).R < 10 && PixelAt(tallFlat, 150, 10995) == PixelAt(tall, 150, 10995));
+                int off = MaxDifference(Img.Crop(tallFlat, new Int32Rect(0, 0, 400, 10900)), Img.Crop(tall, new Int32Rect(0, 0, 400, 10900)));
+                Check("Lange Bilder: Rest bleibt pixelgleich", off == 0, $"größte Abweichung {off} von 255");
+                tallEditor.Close();
+
+                // 5n) Anheften
+                var pin = new PinWindow(sample, new Int32Rect(120, 140, sample.PixelWidth, sample.PixelHeight)) { ShowActivated = false };
+                pin.Show();
+                await Task.Delay(300);
+                Native.GetWindowRect(new System.Windows.Interop.WindowInteropHelper(pin).Handle, out var pr);
+                var pdpi = VisualTreeHelper.GetDpi(pin).DpiScaleX;
+                Check("Anheften: Originalgröße an der Stelle der Aufnahme", Math.Abs(pr.Left + pdpi - 120) <= 2 && Math.Abs(pr.Top + pdpi - 140) <= 2 && Math.Abs(pr.Right - pr.Left - 760 - 2 * pdpi) <= 3,
+                    $"{pr.Left},{pr.Top} {pr.Right - pr.Left}×{pr.Bottom - pr.Top}");
+                SaveWindow(pin, Path.Combine(outDir, "angeheftet.png"));
+                pin.ZoomBy(0.5);
+                Check("Anheften: Größe ändern", Math.Abs(pin.ZoomFactor - 0.5) < 0.001);
+                Check("Anheften: zu große Bilder passen auf den Monitor", PinWindow.FitFactor(800, 12000, 1920, 1080) * 12000 <= 1080 && PinWindow.FitFactor(800, 600, 1920, 1080) == 1);
+                PinWindow.CloseAll();
+                Check("Anheften: alle schließen", !App.Current.Windows.OfType<PinWindow>().Any());
+
+                // 5o) Kaputte Einstellungsdatei und Fehlerprotokoll (in einem eigenen Ordner)
+                var setFile = Path.Combine(outDir, "settings.json");
+                foreach (var f in Directory.GetFiles(outDir, "settings.*")) File.Delete(f);
+                new AppSettings { DelaySeconds = 5 }.Save(setFile);
+                Check("Einstellungen: speichern und laden", AppSettings.Load(setFile).DelaySeconds == 5 && AppSettings.BrokenFile == null && !File.Exists(setFile + ".neu"));
+                File.WriteAllText(setFile, "{ \"DelaySeconds\": 5, kaputt");
+                var fallback = AppSettings.Load(setFile);
+                Check("Einstellungen: kaputte Datei wird aufgehoben", fallback.DelaySeconds == 3 && AppSettings.BrokenFile != null && File.ReadAllText(AppSettings.BrokenFile).Contains("kaputt"));
+                Check("Fehlerprotokoll: Eintrag geschrieben", File.Exists(Log.FilePath) && File.ReadAllText(Log.FilePath).Contains("Einstellungen lesen"));
+                Lang.Set(Lang.De);
+
                 // 6) Einstellungen
                 var settings = new SettingsWindow { ShowActivated = false };
                 settings.Show();
@@ -435,6 +547,69 @@ namespace Glut.Core
             for (int i = 0; i < VisualTreeHelper.GetChildrenCount(o); i++)
                 foreach (var t in Texts(VisualTreeHelper.GetChild(o, i))) yield return t;
         }
+
+        /// <summary>Lange Testseite: alle 40 px eine nummerierte Zeile mit wechselndem Text.</summary>
+        private static BitmapSource RenderPage(int w, int h, int first = 1000)
+        {
+            string[] words = { "Rechnung", "Hafen", "Fenster", "Lampe", "Garten", "Zug", "Brief", "Wolke", "Tisch", "Insel", "Karte" };
+            var dv = new DrawingVisual();
+            using (var dc = dv.RenderOpen())
+            {
+                dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, w, h));
+                var tf = new Typeface("Segoe UI");
+                for (int i = 0; i * 40 < h; i++)
+                {
+                    var ft = new FormattedText($"{first + i} {words[i * 7 % 11]} {words[i * i % 11]} {words[(i / 11 + i) % 11]}", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, tf, 20, Brushes.Black, 1.0);
+                    dc.DrawText(ft, new Point(24, i * 40 + 6));
+                }
+            }
+            var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+            rtb.Render(dv);
+            return FromBgra(w, h, Img.Pixels(new FormatConvertedBitmap(rtb, PixelFormats.Bgra32, null, 0)));
+        }
+
+        private static BitmapSource FromBgra(int w, int h, byte[] px)
+        {
+            var b = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, px, w * 4);
+            b.Freeze();
+            return b;
+        }
+
+        /// <summary>Kopfzeile + Inhalt + Fußzeile, rechts eine Bildlaufleiste, deren Griff mitwandert.</summary>
+        private static BitmapSource Compose(BitmapSource content, BitmapSource bar, int scroll)
+        {
+            int w = content.PixelWidth, h = content.PixelHeight + 2 * bar.PixelHeight;
+            var px = Img.Pixels(bar).Concat(Img.Pixels(content)).Concat(Img.Pixels(bar)).ToArray();
+            for (int y = 0; y < h; y++)
+            for (int x = w - 16; x < w; x++)
+            {
+                byte v = y > scroll / 8 && y < scroll / 8 + 90 ? (byte)120 : (byte)225;
+                int i = (y * w + x) * 4;
+                px[i] = px[i + 1] = px[i + 2] = v;
+            }
+            return FromBgra(w, h, px);
+        }
+
+        /// <summary>Legt ein Bild linksbündig in ein anderes.</summary>
+        private static BitmapSource Paste(BitmapSource target, BitmapSource insert, int top)
+        {
+            int w = target.PixelWidth, copy = Math.Min(w, insert.PixelWidth);
+            byte[] px = Img.Pixels(target), ins = Img.Pixels(insert);
+            for (int y = 0; y < insert.PixelHeight; y++)
+                Buffer.BlockCopy(ins, y * insert.PixelWidth * 4, px, (top + y) * w * 4, copy * 4);
+            return FromBgra(w, target.PixelHeight, px);
+        }
+
+        private static int MaxDifference(BitmapSource a, BitmapSource b)
+        {
+            byte[] x = Img.Pixels(a), y = Img.Pixels(b);
+            int max = 0;
+            for (int i = 0; i < x.Length; i++) max = Math.Max(max, Math.Abs(x[i] - y[i]));
+            return max;
+        }
+
+        private static bool SamePixels(BitmapSource a, BitmapSource b) =>
+            a.PixelWidth == b.PixelWidth && a.PixelHeight == b.PixelHeight && Img.Pixels(a).AsSpan().SequenceEqual(Img.Pixels(b));
 
         private static BitmapSource RenderSample()
         {

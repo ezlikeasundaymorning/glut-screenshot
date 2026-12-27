@@ -68,6 +68,7 @@
                     <Button Style="{StaticResource ToolAction}" Content="{c:Tr '↷ wiederholen', '↷ redo'}" Click="OnRedo" ToolTip="{c:Tr 'Strg+Y', 'Ctrl+Y'}"/>
                     <Button Style="{StaticResource ToolAction}" Content="{c:Tr '⌕ sensible daten', '⌕ sensitive data'}" Click="OnScanSensitive" ToolTip="{c:Tr 'E-Mail, IBAN, Telefon, API-Schlüssel suchen', 'Find emails, IBANs, phone numbers and API keys'}"/>
                     <Button Style="{StaticResource ToolAction}" Content="{c:Tr 'Aa text kopieren', 'Aa copy text'}" Click="OnOcr" ToolTip="{c:Tr 'Text im Bild erkennen und kopieren', 'Recognize and copy the text in the image'}"/>
+                    <Button Style="{StaticResource ToolAction}" Content="{c:Tr '⇱ anheften', '⇱ pin'}" Click="OnPin" ToolTip="{c:Tr 'Als kleines Fenster über allen anderen anzeigen (P)', 'Show as a small window on top of all others (P)'}"/>
                 </WrapPanel>
             </DockPanel>
         </Border>

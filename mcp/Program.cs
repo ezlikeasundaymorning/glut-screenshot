@@ -198,7 +198,9 @@ namespace GlutMcp
             int ow = reply["originalWidth"].GetValue<int>(), oh = reply["originalHeight"].GetValue<int>();
             int redacted = reply["redacted"]?.GetValue<int>() ?? 0;
             var info = new StringBuilder($"Screenshot {reply["id"]}, taken {reply["takenAt"]}, {ow} × {oh} px");
-            if (w != ow) info.Append($" (scaled down to {w} × {h} px for transfer)");
+            var more = reply["moreParts"]?.AsArray();
+            if (more?.Count > 0) info.Append($", split from top to bottom into {more.Count + 1} images that overlap slightly");
+            else if (w != ow) info.Append($" (scaled down to {w} × {h} px for transfer)");
             info.Append('.');
             if (redacted > 0) info.Append($" {redacted} sensitive item(s) were redacted ({reply["redactedKinds"]}); the black bars are intentional.");
             if (name == "read_screenshot_text")
@@ -207,16 +209,18 @@ namespace GlutMcp
                 return ToolText(info + (string.IsNullOrWhiteSpace(text) ? " No text was recognized." : " Recognized text:\n\n" + text));
             }
 
-            return new JsonObject
-            {
-                ["content"] = new JsonArray
-                {
-                    new JsonObject { ["type"] = "image", ["data"] = reply["data"].GetValue<string>(), ["mimeType"] = reply["mime"].GetValue<string>() },
-                    new JsonObject { ["type"] = "text", ["text"] = info.ToString() }
-                },
-                ["isError"] = false
-            };
+            var content = new JsonArray { ImageContent(reply) };
+            foreach (var part in more ?? new JsonArray()) content.Add(ImageContent(part));
+            content.Add(new JsonObject { ["type"] = "text", ["text"] = info.ToString() });
+            return new JsonObject { ["content"] = content, ["isError"] = false };
         }
+
+        private static JsonObject ImageContent(JsonNode image) => new()
+        {
+            ["type"] = "image",
+            ["data"] = image["data"].GetValue<string>(),
+            ["mimeType"] = image["mime"].GetValue<string>()
+        };
 
         private static string DescribeList(JsonArray shots)
         {

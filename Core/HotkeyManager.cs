@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Interop;
 
@@ -43,6 +44,15 @@ namespace Glut.Core
                 return false;
             _idToAction[id] = action;
             return true;
+        }
+
+        public void Unregister(string action)
+        {
+            foreach (var id in _idToAction.Where(kv => kv.Value == action).Select(kv => kv.Key).ToList())
+            {
+                Native.UnregisterHotKey(_source.Handle, id);
+                _idToAction.Remove(id);
+            }
         }
 
         public void UnregisterAll()

@@ -31,6 +31,8 @@ Nothing gets installed and no .NET runtime is required. Requirements: Windows 10
 | Region → recognize text (OCR) | Ctrl+Shift+5 |
 | Delayed capture | Ctrl+Shift+6 |
 | Open history | Ctrl+Shift+7 |
+| Region → pin on top | Ctrl+Shift+8 |
+| Scrolling capture | Ctrl+Shift+9 |
 
 While selecting: drag = region, click = the highlighted window, Enter = whole monitor, Esc/right-click = cancel.
 A magnifier next to the pointer helps you hit the exact pixel.
@@ -42,6 +44,19 @@ Up to version 0.2.1 the last three were Ctrl+Shift+C/T/D. Hotkeys you already sa
 
 Keys 1–9 = arrow, rectangle, text, highlighter, pixelate, redact, crop, step number, move ·
 Ctrl+Z undo · Ctrl+Y redo · Del deletes the annotation selected with "move" · Ctrl+C copy · Ctrl+S save · Ctrl+Enter send to your AI · Ctrl+mouse wheel zoom.
+
+## Scrolling capture
+
+Drag a region, then scroll down slowly yourself. Glut keeps capturing and joins everything into one long image.
+"Done" (or the hotkey again) finishes, Esc cancels. Fixed headers and footers appear only once.
+If Glut loses track, it tells you: scroll back a little and continue more slowly. 16,000 px at most.
+
+A very long image goes to an AI in up to eight sections; otherwise the text would be unreadable after downscaling.
+
+## Pinning
+
+A pinned screenshot stays on top of all windows: by hotkey, in the editor (key P) or from the history.
+Drag = move, mouse wheel = size, Ctrl+mouse wheel = opacity, double-click = editor, right-click = menu, Esc = close.
 
 ## History
 
@@ -121,7 +136,8 @@ The version number is in `Directory.Build.props`. UI texts are written in both l
 Structure: `Core/` (capture, hotkeys, OCR, Claude integration, MCP bridge), `Views/` (windows),
 `Theme.xaml` ("Glut" color scheme), `mcp/` (standalone MCP server).
 
-Settings are stored in `%APPDATA%\Glut\settings.json`. Screenshots stay in memory unless you save them.
+Settings are stored in `%APPDATA%\Glut\settings.json`. If the file is damaged, Glut starts with the defaults and keeps the old one
+next to it as `settings.defekt-….json`. Errors are logged in `%APPDATA%\Glut\fehler.log` (local only, no images or recognized text). Screenshots stay in memory unless you save them.
 
 ## Support
 

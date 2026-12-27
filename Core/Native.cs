@@ -84,7 +84,12 @@ namespace Glut.Core
         [DllImport("user32.dll")]
         public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
         public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
-        public const uint SWP_SHOWWINDOW = 0x0040, SWP_NOACTIVATE = 0x0010;
+        public const uint SWP_SHOWWINDOW = 0x0040, SWP_NOACTIVATE = 0x0010, SWP_NOSIZE = 0x0001;
+
+        /// <summary>Fenster auf Bildschirmaufnahmen unsichtbar machen (ab Windows 10, Version 2004).</summary>
+        [DllImport("user32.dll")]
+        public static extern bool SetWindowDisplayAffinity(IntPtr hWnd, uint affinity);
+        public const uint WDA_EXCLUDEFROMCAPTURE = 0x11;
 
         [DllImport("user32.dll")]
         public static extern IntPtr GetAncestor(IntPtr hWnd, uint flags);
@@ -98,7 +103,9 @@ namespace Glut.Core
 
         [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
         public static extern int GetWindowLong(IntPtr hWnd, int index);
-        public const int GWL_EXSTYLE = -20, WS_EX_TRANSPARENT = 0x20, WS_EX_LAYERED = 0x80000;
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongW")]
+        public static extern int SetWindowLong(IntPtr hWnd, int index, int value);
+        public const int GWL_EXSTYLE = -20, WS_EX_TRANSPARENT = 0x20, WS_EX_LAYERED = 0x80000, WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000;
 
         [DllImport("user32.dll", EntryPoint = "GetWindowTextLengthW")]
         public static extern int GetWindowTextLength(IntPtr hWnd);

@@ -182,6 +182,27 @@ namespace Glut.Core
             return result;
         }
 
+        /// <summary>
+        /// Teilt sehr lange Bilder (Scrollaufnahmen) in höchstens acht Abschnitte mit etwas Überlappung.
+        /// KIs verkleinern Bilder stark, ein langer Streifen wäre danach nicht mehr lesbar.
+        /// </summary>
+        public static System.Collections.Generic.List<BitmapSource> SplitTall(BitmapSource src)
+        {
+            int w = src.PixelWidth, h = src.PixelHeight;
+            if (h <= 1800 || h <= 2.2 * w) return new() { src };
+            const int overlap = 40, maxParts = 8;
+            int slice = Math.Max(1000, (int)(w * 1.4));
+            int parts = Math.Min(maxParts, (int)Math.Ceiling((double)(h - overlap) / (slice - overlap)));
+            slice = (int)Math.Ceiling((double)(h - overlap) / parts) + overlap;
+            var result = new System.Collections.Generic.List<BitmapSource>();
+            for (int i = 0; i < parts; i++)
+            {
+                int y = i * (slice - overlap);
+                result.Add(Crop(src, new Int32Rect(0, y, w, Math.Min(slice, h - y))));
+            }
+            return result;
+        }
+
         public static byte[] Pixels(BitmapSource src)
         {
             var buf = new byte[src.PixelWidth * src.PixelHeight * 4];

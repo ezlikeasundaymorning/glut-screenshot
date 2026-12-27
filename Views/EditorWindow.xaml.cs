@@ -595,24 +595,41 @@ namespace Glut.Views
             if (_selFrame != null) _selFrame.Visibility = Visibility.Hidden;
             Board.UpdateLayout();
             int w = _base.PixelWidth, h = _base.PixelHeight;
-            var dv = new DrawingVisual();
-            using (var dc = dv.RenderOpen())
+            // Nur die Markierungen zeichnen und auf die Originalpixel setzen: WPF verkleinert sehr lange Bilder sonst intern.
+            // In Streifen, damit auch die Markierungen in voller Auflösung bleiben.
+            BaseImage.Visibility = Visibility.Hidden;
+            Board.UpdateLayout();
+            const int stripHeight = 2048;
+            var pixels = Img.Pixels(_base.Format == PixelFormats.Bgra32 ? _base : new FormatConvertedBitmap(_base, PixelFormats.Bgra32, null, 0));
+            for (int y = 0; y < h; y += stripHeight)
             {
-                var brush = new VisualBrush(Board)
+                int sh = Math.Min(stripHeight, h - y);
+                var dv = new DrawingVisual();
+                using (var dc = dv.RenderOpen())
                 {
-                    Viewbox = new Rect(0, 0, w, h),
-                    ViewboxUnits = BrushMappingMode.Absolute,
-                    Stretch = Stretch.Fill
-                };
-                dc.DrawRectangle(brush, null, new Rect(0, 0, w, h));
+                    var brush = new VisualBrush(Board)
+                    {
+                        Viewbox = new Rect(0, y, w, sh),
+                        ViewboxUnits = BrushMappingMode.Absolute,
+                        Stretch = Stretch.Fill
+                    };
+                    dc.DrawRectangle(brush, null, new Rect(0, 0, w, sh));
+                }
+                var rtb = new RenderTargetBitmap(w, sh, 96, 96, PixelFormats.Pbgra32);
+                rtb.Render(dv);
+                var over = Img.Pixels(rtb); // Farben sind schon mit der Deckkraft multipliziert
+                for (int i = 0, o = y * w * 4; i < over.Length; i += 4, o += 4)
+                {
+                    int rest = 255 - over[i + 3];
+                    if (rest == 255) continue;
+                    for (int c = 0; c < 4; c++) pixels[o + c] = (byte)Math.Min(255, over[i + c] + (pixels[o + c] * rest + 127) / 255);
+                }
             }
-            var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
-            rtb.Render(dv);
+            BaseImage.Visibility = Visibility.Visible;
             foreach (var s in _suggestions) s.Rect.Visibility = Visibility.Visible;
             if (_selFrame != null) _selFrame.Visibility = Visibility.Visible;
 
-            var result = new FormatConvertedBitmap(rtb, PixelFormats.Bgra32, null, 0);
-            var copy = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, Img.Pixels(result), w * 4);
+            var copy = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, pixels, w * 4);
             copy.Freeze();
             return copy;
         }
@@ -733,6 +750,13 @@ namespace Glut.Views
             PrivateClipboard.SetImage(flat, false);
             _unsaved = false;
             Toast.Show(Lang.T("Kopiert", "Copied"), Lang.T("Screenshot liegt in der Zwischenablage.", "The screenshot is in the clipboard."), ToastKind.Success, 2.5);
+        }
+
+        private void OnPin(object sender, RoutedEventArgs e)
+        {
+            var flat = Flatten();
+            App.Instance.SetLatest(flat, this);
+            new PinWindow(flat).Show();
         }
 
         private void OnSave(object sender, RoutedEventArgs e) => Save(null);
@@ -872,6 +896,7 @@ namespace Glut.Views
                 case Key.D7: SelectTool("crop"); break;
                 case Key.D8: SelectTool("step"); break;
                 case Key.D9: SelectTool("move"); break;
+                case Key.P when Keyboard.Modifiers == ModifierKeys.None: OnPin(this, null); break;
                 default: return;
             }
             e.Handled = true;

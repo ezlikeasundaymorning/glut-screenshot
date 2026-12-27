@@ -54,12 +54,19 @@ namespace Glut
 
             DispatcherUnhandledException += (_, ex) =>
             {
+                Log.Error("Oberfläche", ex.Exception);
                 Toast.Show(Lang.T("Fehler", "Error"), ex.Exception.Message, ToastKind.Error, 6);
                 ex.Handled = true;
             };
+            AppDomain.CurrentDomain.UnhandledException += (_, ex) => { if (ex.ExceptionObject is Exception x) Log.Error("Absturz", x); };
+            TaskScheduler.UnobservedTaskException += (_, ex) => Log.Error("Hintergrund", ex.Exception);
 
             Hotkeys = new HotkeyManager();
-            Hotkeys.Pressed += action => _ = RunAction(action);
+            Hotkeys.Pressed += action =>
+            {
+                if (action == CancelScroll) _scroll?.Cancel();
+                else _ = RunAction(action);
+            };
 
             CreateTray();
             var failed = RegisterHotkeys();
@@ -68,7 +75,9 @@ namespace Glut
             _mcp = new McpBridge(HandleMcpRequest);
             _mcp.Start();
 
-            if (failed.Count > 0)
+            if (AppSettings.BrokenFile != null)
+                Toast.Show(Lang.T("Einstellungen zurückgesetzt", "Settings were reset"), Lang.T($"Die Einstellungsdatei war beschädigt. Glut läuft mit Standardwerten, die alte Datei liegt hier: {AppSettings.BrokenFile}", $"The settings file was damaged. Glut is using the defaults, the old file is here: {AppSettings.BrokenFile}"), ToastKind.Error, 15);
+            else if (failed.Count > 0)
                 Toast.Show(Lang.T("Hotkey belegt", "Hotkey already in use"), string.Join(", ", failed) + Lang.T(" – bitte in den Einstellungen eine andere Kombination wählen.", " – please choose another combination in the settings."), ToastKind.Error, 8);
             else
                 Toast.Show(Lang.T("Glut läuft", "Glut is running"), Lang.T($"Bereich aufnehmen mit {Settings.Hotkeys[Actions.Region]}, an {Ai.Name} senden mit {Settings.Hotkeys[Actions.Claude]}.",
@@ -228,6 +237,7 @@ namespace Glut
 
         public async Task RunAction(string action)
         {
+            if (action == Actions.Scroll && _scroll != null) { _scroll.Finish(); return; } // zweites Mal drücken = fertig
             if (_busy) return; // läuft schon eine Aufnahme
             _busy = true;
             try
@@ -241,6 +251,8 @@ namespace Glut
                     case Actions.Ocr: await CaptureRegionToText(); break;
                     case Actions.Delayed: await DelayedCapture(); break;
                     case Actions.History: OpenHistory(); break;
+                    case Actions.Pin: await CaptureRegionToPin(); break;
+                    case Actions.Scroll: await CaptureScrolling(); break;
                     default:
                         if (action.StartsWith("tpl:") && int.TryParse(action[4..], out var idx))
                             await CaptureRegionToClaude(idx);
@@ -249,6 +261,7 @@ namespace Glut
             }
             catch (Exception ex)
             {
+                Log.Error("Aktion " + action, ex);
                 Toast.Show(Lang.T("Fehler", "Error"), ex.Message, ToastKind.Error, 6);
             }
             finally { _busy = false; }
@@ -351,6 +364,7 @@ namespace Glut
             }
             catch (Exception ex)
             {
+                Log.Error("Text für Claude", ex);
                 Toast.Show(Lang.T("Text nicht übergeben", "Text not handed over"), ex.Message, ToastKind.Error, 8);
                 return McpReply.Fail(Lang.T("Der Text wurde nicht übergeben: ", "The text was not handed over: ") + ex.Message);
             }
@@ -386,6 +400,7 @@ namespace Glut
                 }
                 catch (Exception ex)
                 {
+                    Log.Error("Prüfung für Claude", ex);
                     // Ungeprüft wird nichts übergeben
                     Toast.Show(Lang.T("Screenshot nicht übergeben", "Screenshot not handed over"), Lang.T("Die Prüfung auf sensible Daten hat nicht funktioniert: ", "The check for sensitive data did not work: ") + ex.Message, ToastKind.Error, 8);
                     return McpReply.Fail(Lang.T("Die Prüfung auf sensible Daten hat nicht funktioniert, deshalb wurde der Screenshot nicht übergeben: ", "The check for sensitive data did not work, so the screenshot was not handed over: ") + ex.Message
@@ -394,10 +409,12 @@ namespace Glut
             }
 
             int ow = img.PixelWidth, oh = img.PixelHeight;
-            var scaled = Img.FitWithin(img, Settings.McpMaxEdge);
-            var bytes = Img.Encode(scaled, "png");
-            var mime = "image/png";
-            if (bytes.Length > 800_000) { bytes = Img.Encode(scaled, "jpg", 85); mime = "image/jpeg"; }
+            var parts = Img.SplitTall(img).Select(p => Img.FitWithin(p, Settings.McpMaxEdge)).ToList();
+            var encoded = parts.Select(p =>
+            {
+                var bytes = Img.Encode(p, "png");
+                return bytes.Length <= 800_000 ? new McpImage("image/png", Convert.ToBase64String(bytes)) : new McpImage("image/jpeg", Convert.ToBase64String(Img.Encode(p, "jpg", 85)));
+            }).ToList();
 
             Toast.Show(Lang.T("Claude hat den Screenshot abgerufen", "Claude fetched the screenshot"),
                 redacted > 0 ? Lang.T($"{redacted} sensible Stelle(n) wurden vorher geschwärzt: {kinds}.", $"{redacted} sensitive item(s) were redacted first: {kinds}.")
@@ -406,19 +423,54 @@ namespace Glut
 
             return new McpReply
             {
-                Ok = true, Id = shot.Id, Mime = mime, Data = Convert.ToBase64String(bytes),
-                Width = scaled.PixelWidth, Height = scaled.PixelHeight, OriginalWidth = ow, OriginalHeight = oh,
+                Ok = true, Id = shot.Id, Mime = encoded[0].Mime, Data = encoded[0].Data, MoreParts = encoded.Count > 1 ? encoded.Skip(1).ToList() : null,
+                Width = parts[0].PixelWidth, Height = parts[0].PixelHeight, OriginalWidth = ow, OriginalHeight = oh,
                 TakenAt = Stamp(shot.At), Redacted = redacted, RedactedKinds = kinds
             };
         }
 
         private async Task<BitmapSource> SelectRegion(string hint, bool requestedByAi = false)
         {
-            var shot = ScreenCapture.CaptureVirtualScreen();
-            var rect = await SelectionOverlay.SelectAsync(shot, hint, requestedByAi);
-            var img = rect == null ? null : Img.Crop(shot.Image, rect.Value);
+            var (img, _) = await SelectArea(hint, requestedByAi);
             SetLatest(img);
             return img;
+        }
+
+        /// <summary>Auswahl ohne Eintrag im Verlauf: das Bild und seine Stelle auf dem Bildschirm.</summary>
+        private static async Task<(BitmapSource Image, Int32Rect Area)> SelectArea(string hint, bool requestedByAi = false)
+        {
+            var shot = ScreenCapture.CaptureVirtualScreen();
+            if (await SelectionOverlay.SelectAsync(shot, hint, requestedByAi) is not { } r) return (null, default);
+            return (Img.Crop(shot.Image, r), new Int32Rect(r.X + shot.Left, r.Y + shot.Top, r.Width, r.Height));
+        }
+
+        private async Task CaptureRegionToPin()
+        {
+            var (img, area) = await SelectArea(Lang.T("Bereich zum Anheften aufziehen  ·  Klick = Fenster  ·  Esc = abbrechen", "Drag a region to pin  ·  click = window  ·  Esc = cancel"));
+            if (img == null) return;
+            SetLatest(img);
+            new PinWindow(img, area).Show();
+        }
+
+        private const string CancelScroll = "scroll:cancel";
+        private ScrollPanel _scroll;
+
+        /// <summary>Der Nutzer scrollt selbst; Glut setzt die Aufnahmen zu einem langen Bild zusammen.</summary>
+        private async Task CaptureScrolling()
+        {
+            var (img, area) = await SelectArea(Lang.T("Bereich aufziehen, der gescrollt wird  ·  Klick = Fenster  ·  Esc = abbrechen", "Drag the region that scrolls  ·  click = window  ·  Esc = cancel"));
+            if (img == null) return;
+            Toast.HideCurrent();
+            _scroll = new ScrollPanel(area);
+            // Esc gilt nur während der Scrollaufnahme: der Fokus bleibt in dem Programm, das gescrollt wird
+            Hotkeys.Register(CancelScroll, new HotkeyBinding(0, 0x1B));
+            BitmapSource result;
+            try { result = await _scroll.RunAsync(); }
+            finally { _scroll = null; Hotkeys.Unregister(CancelScroll); }
+            if (result == null) return;
+            new EditorWindow(result).Show();
+            if (result.PixelHeight == area.Height)
+                Toast.Show(Lang.T("Nichts angefügt", "Nothing added"), Lang.T("Glut hat keinen gescrollten Inhalt erkannt und nur den sichtbaren Bereich aufgenommen.", "Glut did not detect any scrolled content and captured only the visible region."), ToastKind.Info, 7);
         }
 
         private static string RegionHint => Lang.T("Bereich aufziehen  ·  Klick = Fenster  ·  Eingabe = ganzer Monitor  ·  Esc = abbrechen", "Drag a region  ·  click = window  ·  Enter = whole monitor  ·  Esc = cancel");
@@ -506,6 +558,7 @@ namespace Glut
                 try { hits = Ocr.FindSensitive(await Ocr.RecognizeAsync(img)); }
                 catch (Exception ex)
                 {
+                    Log.Error("Prüfung vor dem Senden", ex);
                     // Nicht ungeprüft senden: Bild zeigen, der Nutzer entscheidet
                     new EditorWindow(img, null, templateIndex).Show();
                     Toast.Show(Lang.T("Noch nicht gesendet", "Not sent yet"), Lang.T($"Die Prüfung auf sensible Daten hat nicht funktioniert ({ex.Message}). Sieh dir das Bild an und sende es dann selbst.", $"The check for sensitive data did not work ({ex.Message}). Look at the image, then send it yourself."), ToastKind.Error, 10);
@@ -530,6 +583,8 @@ namespace Glut
         public async Task<SendResult> SendToClaude(IReadOnlyList<BitmapSource> images, string prompt)
         {
             var ai = Ai;
+            // Lange Scrollaufnahmen in lesbaren Abschnitten senden
+            images = images.SelectMany(Img.SplitTall).ToList();
             int n = images.Count;
             var (result, pasted) = await ClaudeSender.SendAsync(images, prompt, Settings);
             bool withText = !string.IsNullOrWhiteSpace(prompt);

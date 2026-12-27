@@ -71,7 +71,7 @@ namespace Glut.Views
             int n = List.SelectedItems.Count;
             var ai = App.Instance.Ai.Name;
             BtnSend.Content = n > 1 ? Lang.T($"{n} Bilder an {ai}", $"Send {n} images to {ai}") : Lang.T($"An {ai}", $"Send to {ai}");
-            BtnSend.IsEnabled = BtnSendMenu.IsEnabled = BtnRemove.IsEnabled = n > 0;
+            BtnSend.IsEnabled = BtnSendMenu.IsEnabled = BtnRemove.IsEnabled = BtnPin.IsEnabled = n > 0;
             BtnOpen.IsEnabled = n == 1;
             BtnClear.IsEnabled = List.Items.Count > 0;
             Status.Text = n > 0 ? Lang.T($"{n} von {List.Items.Count} ausgewählt", $"{n} of {List.Items.Count} selected")
@@ -102,6 +102,11 @@ namespace Glut.Views
             if (shot.Editor == null) { new EditorWindow(shot.Image).Show(); return; }
             if (shot.Editor.WindowState == WindowState.Minimized) shot.Editor.WindowState = WindowState.Normal;
             shot.Editor.Activate();
+        }
+
+        private void OnPin(object sender, RoutedEventArgs e)
+        {
+            foreach (var shot in SelectedIds.Select(History.Find).Where(s => s != null)) new PinWindow(shot.Image).Show();
         }
 
         private void OnRemove(object sender, RoutedEventArgs e) => Remove(SelectedIds);

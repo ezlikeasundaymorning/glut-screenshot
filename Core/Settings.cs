@@ -81,6 +81,8 @@ namespace Glut.Core
         public const string Ocr = "ocr";
         public const string Delayed = "delayed";
         public const string History = "history";
+        public const string Pin = "pin";
+        public const string Scroll = "scroll";
 
         public static (string Id, string Label)[] All => new[]
         {
@@ -91,6 +93,8 @@ namespace Glut.Core
             (Ocr, Lang.T("Bereich → Text erkennen", "Region → recognize text")),
             (Delayed, Lang.T("Verzögerte Aufnahme", "Delayed capture")),
             (History, Lang.T("Verlauf öffnen", "Open history")),
+            (Pin, Lang.T("Bereich → anheften", "Region → pin on top")),
+            (Scroll, Lang.T("Scrollaufnahme", "Scrolling capture")),
         };
 
         public static string Label(string id) => All.FirstOrDefault(a => a.Id == id).Label ?? id;
@@ -105,6 +109,8 @@ namespace Glut.Core
             [Ocr] = new HotkeyBinding(Native.MOD_CONTROL | Native.MOD_SHIFT, 0x35),        // Strg+Umschalt+5
             [Delayed] = new HotkeyBinding(Native.MOD_CONTROL | Native.MOD_SHIFT, 0x36),    // Strg+Umschalt+6
             [History] = new HotkeyBinding(Native.MOD_CONTROL | Native.MOD_SHIFT, 0x37),    // Strg+Umschalt+7
+            [Pin] = new HotkeyBinding(Native.MOD_CONTROL | Native.MOD_SHIFT, 0x38),        // Strg+Umschalt+8
+            [Scroll] = new HotkeyBinding(Native.MOD_CONTROL | Native.MOD_SHIFT, 0x39),     // Strg+Umschalt+9
         };
     }
 
@@ -167,13 +173,19 @@ namespace Glut.Core
         private static string FilePath => Path.Combine(Folder, "settings.json");
         private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
-        public static AppSettings Load()
+        /// <summary>Gesetzt, wenn die Einstellungen beim Start unlesbar waren: hierhin wurde die alte Datei gelegt.</summary>
+        public static string BrokenFile { get; private set; }
+
+        public static AppSettings Load(string path = null)
         {
+            path ??= FilePath;
+            BrokenFile = null;
             try
             {
-                if (File.Exists(FilePath))
+                if (File.Exists(path))
                 {
-                    var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json) ?? new AppSettings();
+                    var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Json) ?? new AppSettings();
+                    s.Hotkeys ??= Actions.Defaults();
                     Lang.Set(s.Language);
                     s.Templates ??= DefaultTemplates();
                     if (string.IsNullOrWhiteSpace(s.AiTargetId)) s.AiTargetId = "claude";
@@ -182,7 +194,18 @@ namespace Glut.Core
                     return s;
                 }
             }
-            catch { /* kaputte Datei → Standardwerte */ }
+            catch (Exception ex)
+            {
+                // Standardwerte, aber die alte Datei behalten: das nächste Speichern würde sie sonst überschreiben
+                Log.Error("Einstellungen lesen", ex);
+                try
+                {
+                    var keep = Path.Combine(Path.GetDirectoryName(path), $"settings.defekt-{DateTime.Now:yyyyMMdd-HHmmss}.json");
+                    File.Copy(path, keep, overwrite: true);
+                    BrokenFile = keep;
+                }
+                catch (Exception copy) { Log.Error("Einstellungen sichern", copy); }
+            }
             return new AppSettings();
         }
 
@@ -194,10 +217,13 @@ namespace Glut.Core
                     Hotkeys[id] = Hotkeys.Values.Concat(Templates.Select(t => t.Hotkey)).Any(h => hotkey.SameAs(h)) ? new HotkeyBinding() : hotkey;
         }
 
-        public void Save()
+        public void Save(string path = null)
         {
-            Directory.CreateDirectory(Folder);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Json));
+            path ??= FilePath;
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            // Erst daneben schreiben, dann tauschen: ein Absturz mittendrin hinterlässt keine halbe Datei
+            File.WriteAllText(path + ".neu", JsonSerializer.Serialize(this, Json));
+            File.Move(path + ".neu", path, overwrite: true);
         }
 
         public AppSettings Clone() => JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(this, Json), Json);

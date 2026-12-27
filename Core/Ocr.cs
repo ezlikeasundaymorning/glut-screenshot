@@ -35,6 +35,35 @@ namespace Glut.Core
                              Lang.T("Keine Sprache für die Texterkennung installiert. In Windows unter Einstellungen → Zeit und Sprache → Sprache ein Sprachpaket hinzufügen.",
                                  "No language for text recognition is installed. Add a language pack in Windows under Settings → Time & language → Language."));
 
+            if (image.PixelHeight <= StripFrom) return await RecognizeAsync(engine, image);
+
+            // Lange Bilder in Streifen lesen: verkleinert würde die Erkennung Text (und sensible Daten) übersehen.
+            // Jede Zeile gehört zu dem Streifen, in dessen Kern ihre Mitte liegt; doppelte an den Grenzen fallen weg.
+            var all = new List<OcrLine>();
+            int h = image.PixelHeight, step = StripHeight - StripOverlap;
+            for (int y = 0; ; y += step)
+            {
+                bool last = y + StripHeight >= h;
+                double from = y == 0 ? 0 : y + StripOverlap / 2 - 6, to = last ? h : y + StripHeight - StripOverlap / 2 + 6;
+                foreach (var line in await RecognizeAsync(engine, Img.Crop(image, new Int32Rect(0, y, image.PixelWidth, Math.Min(StripHeight, h - y)))))
+                {
+                    if (line.Words.Count == 0) continue;
+                    var moved = new OcrLine(line.Text, line.Words.Select(w => w with { Box = Rect.Offset(w.Box, 0, y) }).ToList());
+                    double mid = Middle(moved);
+                    if (mid < from || mid > to) continue;
+                    if (all.Any(o => o.Text == moved.Text && Math.Abs(Middle(o) - mid) < 8 && Math.Abs(o.Words[0].Box.X - moved.Words[0].Box.X) < 8)) continue;
+                    all.Add(moved);
+                }
+                if (last) return all;
+            }
+        }
+
+        private const int StripFrom = 2400, StripHeight = 1500, StripOverlap = 160;
+
+        private static double Middle(OcrLine line) => line.Words.Average(w => w.Box.Y + w.Box.Height / 2);
+
+        private static async Task<List<OcrLine>> RecognizeAsync(OcrEngine engine, BitmapSource image)
+        {
             // Kleine Bilder hochskalieren: Windows-OCR erkennt größere Schrift deutlich besser
             double scale = 1;
             uint max = OcrEngine.MaxImageDimension;
