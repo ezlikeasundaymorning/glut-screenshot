@@ -17,7 +17,7 @@ namespace Glut
     {
         public static App Instance => (App)Current;
 
-        public AppSettings Settings { get; private set; }
+        public AppSettings Settings { get; internal set; }
         public HotkeyManager Hotkeys { get; private set; }
         /// <summary>Aktionen, deren Hotkey beim letzten Registrieren belegt war.</summary>
         public HashSet<string> FailedHotkeys { get; } = new();
@@ -38,25 +38,25 @@ namespace Glut
                 Settings = AppSettings.Load();
                 Hotkeys = new HotkeyManager();
                 SuppressPrompts = true;
-                Dispatcher.InvokeAsync(async () => { await SelfTest.Run(e.Args[1]); Shutdown(); });
+                Dispatcher.InvokeAsync(async () => { int fails = await SelfTest.Run(e.Args[1]); Shutdown(fails == 0 ? 0 : 1); });
                 return;
             }
 
+            Settings = AppSettings.Load();
             _singleInstance = new Mutex(true, "Glut.Screenshot.SingleInstance", out bool first);
             if (!first)
             {
-                MessageBox.Show("Glut läuft bereits – das Symbol findest du im Infobereich der Taskleiste.", "Glut");
+                MessageBox.Show(Lang.T("Glut läuft bereits – das Symbol findest du im Infobereich der Taskleiste.", "Glut is already running. You will find its icon in the notification area of the taskbar."), "Glut");
                 Shutdown();
                 return;
             }
 
             DispatcherUnhandledException += (_, ex) =>
             {
-                Toast.Show("Fehler", ex.Exception.Message, ToastKind.Error, 6);
+                Toast.Show(Lang.T("Fehler", "Error"), ex.Exception.Message, ToastKind.Error, 6);
                 ex.Handled = true;
             };
 
-            Settings = AppSettings.Load();
             Hotkeys = new HotkeyManager();
             Hotkeys.Pressed += action => _ = RunAction(action);
 
@@ -68,9 +68,10 @@ namespace Glut
             _mcp.Start();
 
             if (failed.Count > 0)
-                Toast.Show("Hotkey belegt", $"{string.Join(", ", failed)} – bitte in den Einstellungen eine andere Kombination wählen.", ToastKind.Error, 8);
+                Toast.Show(Lang.T("Hotkey belegt", "Hotkey already in use"), string.Join(", ", failed) + Lang.T(" – bitte in den Einstellungen eine andere Kombination wählen.", " – please choose another combination in the settings."), ToastKind.Error, 8);
             else
-                Toast.Show("Glut läuft", $"Bereich aufnehmen mit {Settings.Hotkeys[Actions.Region]}, an {Ai.Name} senden mit {Settings.Hotkeys[Actions.Claude]}.", ToastKind.Info, 5);
+                Toast.Show(Lang.T("Glut läuft", "Glut is running"), Lang.T($"Bereich aufnehmen mit {Settings.Hotkeys[Actions.Region]}, an {Ai.Name} senden mit {Settings.Hotkeys[Actions.Claude]}.",
+                    $"Capture a region with {Settings.Hotkeys[Actions.Region]}, send to {Ai.Name} with {Settings.Hotkeys[Actions.Claude]}."), ToastKind.Info, 5);
         }
 
         /// <summary>Keine Rückfragen beim Schließen (Selbsttest, Windows wird heruntergefahren).</summary>
@@ -121,7 +122,7 @@ namespace Glut
                 var hk = Settings.Templates[i].Hotkey;
                 if (!Hotkeys.Register("tpl:" + i, hk))
                 {
-                    failed.Add($"{hk} (Vorlage „{Settings.Templates[i].Name}“)");
+                    failed.Add($"{hk} ({Lang.T("Vorlage", "template")}: {Settings.Templates[i].Name})");
                     FailedHotkeys.Add("tpl:" + i);
                 }
             }
@@ -132,6 +133,7 @@ namespace Glut
         public List<string> ApplySettings(AppSettings s)
         {
             Settings = s;
+            Lang.Set(s.Language);
             Settings.Save();
             return RegisterHotkeys();
         }
@@ -173,7 +175,7 @@ namespace Glut
             {
                 var hk = Settings.Hotkeys.TryGetValue(id, out var b) ? b : null;
                 var text = id == Actions.Delayed ? $"{label} ({Settings.DelaySeconds} s)"
-                         : id == Actions.Claude ? $"Bereich → direkt an {Ai.Name}" : label;
+                         : id == Actions.Claude ? Lang.T($"Bereich → direkt an {Ai.Name}", $"Region → straight to {Ai.Name}") : label;
                 Add(text, hk?.IsEmpty == false ? hk.ToString() : "", () => _ = RunAction(id));
             }
             if (Settings.Templates.Count > 0)
@@ -187,10 +189,10 @@ namespace Glut
                 }
             }
             menu.Items.Add(new WinForms.ToolStripSeparator());
-            Add("Einstellungen …", "", OpenSettings);
-            Add("Speicherordner öffnen", "", OpenSaveFolder);
+            Add(Lang.T("Einstellungen …", "Settings …"), "", OpenSettings);
+            Add(Lang.T("Speicherordner öffnen", "Open save folder"), "", OpenSaveFolder);
             menu.Items.Add(new WinForms.ToolStripSeparator());
-            Add("Beenden", "", Quit);
+            Add(Lang.T("Beenden", "Quit"), "", Quit);
         }
 
         public void OpenSettings()
@@ -232,7 +234,7 @@ namespace Glut
             }
             catch (Exception ex)
             {
-                Toast.Show("Fehler", ex.Message, ToastKind.Error, 6);
+                Toast.Show(Lang.T("Fehler", "Error"), ex.Message, ToastKind.Error, 6);
             }
             finally { _busy = false; }
         }
@@ -273,7 +275,7 @@ namespace Glut
         public async Task<McpReply> HandleMcpRequest(string cmd, string mode)
         {
             if (!Settings.AllowMcp)
-                return McpReply.Fail("Der Zugriff für Claude ist in Glut ausgeschaltet (Einstellungen → An KI senden).");
+                return McpReply.Fail(Lang.T("Der Zugriff für Claude ist in Glut ausgeschaltet (Einstellungen → An KI senden).", "Access for Claude is switched off in Glut (Settings → Send to AI)."));
 
             BitmapSource img;
             DateTime at;
@@ -281,25 +283,28 @@ namespace Glut
             {
                 (img, at) = GetLatest();
                 if (img == null)
-                    return McpReply.Fail($"Es gibt noch keinen Screenshot. Der Nutzer kann einen mit {Settings.Hotkeys[Actions.Region]} aufnehmen, oder du forderst mit capture_screenshot einen neuen an.");
+                    return McpReply.Fail(Lang.T($"Es gibt noch keinen Screenshot. Der Nutzer kann einen mit {Settings.Hotkeys[Actions.Region]} aufnehmen, oder du forderst mit capture_screenshot einen neuen an.",
+                    $"There is no screenshot yet. The user can take one with {Settings.Hotkeys[Actions.Region]}, or you can request a new one with capture_screenshot."));
             }
             else if (cmd == "capture")
             {
-                if (_busy) return McpReply.Fail("In Glut läuft gerade schon eine Aufnahme.");
+                if (_busy) return McpReply.Fail(Lang.T("In Glut läuft gerade schon eine Aufnahme.", "A capture is already in progress in Glut."));
                 _busy = true;
                 try
                 {
                     // Nie ohne Zustimmung: auch den ganzen Bildschirm muss der Nutzer freigeben
                     img = await SelectRegion(mode == "screen"
-                        ? "Claude möchte den ganzen Bildschirm sehen  ·  Strg+Eingabe = erlauben  ·  Bereich aufziehen = nur diesen zeigen  ·  Esc = ablehnen"
-                        : "Claude möchte einen Screenshot  ·  Bereich aufziehen  ·  Strg+Eingabe = ganzer Monitor  ·  Esc = ablehnen",
+                        ? Lang.T("Claude möchte den ganzen Bildschirm sehen  ·  Strg+Eingabe = erlauben  ·  Bereich aufziehen = nur diesen zeigen  ·  Esc = ablehnen",
+                            "Claude wants to see the whole screen  ·  Ctrl+Enter = allow  ·  drag a region = show only that  ·  Esc = decline")
+                        : Lang.T("Claude möchte einen Screenshot  ·  Bereich aufziehen  ·  Strg+Eingabe = ganzer Monitor  ·  Esc = ablehnen",
+                            "Claude wants a screenshot  ·  drag a region  ·  Ctrl+Enter = whole monitor  ·  Esc = decline"),
                         requestedByAi: true);
-                    if (img == null) return McpReply.Fail("Der Nutzer hat die Aufnahme abgelehnt.");
+                    if (img == null) return McpReply.Fail(Lang.T("Der Nutzer hat die Aufnahme abgelehnt.", "The user declined the capture."));
                     at = DateTime.Now;
                 }
                 finally { _busy = false; }
             }
-            else return McpReply.Fail("Unbekannter Befehl: " + cmd);
+            else return McpReply.Fail(Lang.T("Unbekannter Befehl: ", "Unknown command: ") + cmd);
 
             return await PrepareForClaude(img, at);
         }
@@ -318,15 +323,15 @@ namespace Glut
                         // Ohne Editor gibt es keine Rückfrage → alle Funde schwärzen
                         img = Img.FillBlack(img, hits.Select(h => h.Box));
                         redacted = hits.Count;
-                        kinds = string.Join(", ", hits.Select(h => h.Kind).Distinct());
+                        kinds = string.Join(", ", hits.Select(h => Lang.Kind(h.Kind)).Distinct());
                     }
                 }
                 catch (Exception ex)
                 {
                     // Ungeprüft wird nichts übergeben
-                    Toast.Show("Screenshot nicht übergeben", "Die Prüfung auf sensible Daten hat nicht funktioniert: " + ex.Message, ToastKind.Error, 8);
-                    return McpReply.Fail("Die Prüfung auf sensible Daten hat nicht funktioniert, deshalb wurde der Screenshot nicht übergeben: " + ex.Message
-                        + " Der Nutzer kann die Prüfung in Glut unter Einstellungen → An KI senden ausschalten.");
+                    Toast.Show(Lang.T("Screenshot nicht übergeben", "Screenshot not handed over"), Lang.T("Die Prüfung auf sensible Daten hat nicht funktioniert: ", "The check for sensitive data did not work: ") + ex.Message, ToastKind.Error, 8);
+                    return McpReply.Fail(Lang.T("Die Prüfung auf sensible Daten hat nicht funktioniert, deshalb wurde der Screenshot nicht übergeben: ", "The check for sensitive data did not work, so the screenshot was not handed over: ") + ex.Message
+                        + Lang.T(" Der Nutzer kann die Prüfung in Glut unter Einstellungen → An KI senden ausschalten.", " The user can switch the check off in Glut under Settings → Send to AI."));
                 }
             }
 
@@ -336,8 +341,9 @@ namespace Glut
             var mime = "image/png";
             if (bytes.Length > 800_000) { bytes = Img.Encode(scaled, "jpg", 85); mime = "image/jpeg"; }
 
-            Toast.Show("Claude hat den Screenshot abgerufen",
-                redacted > 0 ? $"{redacted} sensible Stelle(n) wurden vorher geschwärzt: {kinds}." : $"{ow} × {oh} px, nur aus dem Arbeitsspeicher.",
+            Toast.Show(Lang.T("Claude hat den Screenshot abgerufen", "Claude fetched the screenshot"),
+                redacted > 0 ? Lang.T($"{redacted} sensible Stelle(n) wurden vorher geschwärzt: {kinds}.", $"{redacted} sensitive item(s) were redacted first: {kinds}.")
+                    : Lang.T($"{ow} × {oh} px, nur aus dem Arbeitsspeicher.", $"{ow} × {oh} px, from memory only."),
                 ToastKind.Success, 4);
 
             return new McpReply
@@ -357,7 +363,7 @@ namespace Glut
             return img;
         }
 
-        private const string RegionHint = "Bereich aufziehen  ·  Eingabe = ganzer Monitor  ·  Esc = abbrechen";
+        private static string RegionHint => Lang.T("Bereich aufziehen  ·  Eingabe = ganzer Monitor  ·  Esc = abbrechen", "Drag a region  ·  Enter = whole monitor  ·  Esc = cancel");
 
         private async Task CaptureRegionToEditor()
         {
@@ -371,7 +377,7 @@ namespace Glut
             var hwnd = _windows.Target();
             if (hwnd == IntPtr.Zero)
             {
-                Toast.Show("Kein Fenster", "Es ist kein Fenster aktiv, das aufgenommen werden kann.", ToastKind.Error, 4);
+                Toast.Show(Lang.T("Kein Fenster", "No window"), Lang.T("Es ist kein Fenster aktiv, das aufgenommen werden kann.", "There is no active window that can be captured."), ToastKind.Error, 4);
                 return;
             }
             var root = Native.GetAncestor(Native.GetForegroundWindow(), Native.GA_ROOT);
@@ -383,7 +389,7 @@ namespace Glut
                 await Task.Delay(250);
             }
             var img = WindowCapture.Capture(hwnd);
-            if (img == null) { Toast.Show("Kein Fenster", "Das Fenster ist nicht sichtbar.", ToastKind.Error, 4); return; }
+            if (img == null) { Toast.Show(Lang.T("Kein Fenster", "No window"), Lang.T("Das Fenster ist nicht sichtbar.", "The window is not visible."), ToastKind.Error, 4); return; }
             new EditorWindow(img).Show();
         }
 
@@ -396,10 +402,10 @@ namespace Glut
         private async Task DelayedCapture()
         {
             int s = Settings.DelaySeconds;
-            var toast = Toast.Show("Verzögerte Aufnahme", $"Aufnahme in {s} s – öffne jetzt das Menü oder den Tooltip.", ToastKind.Info, 0);
+            var toast = Toast.Show(Lang.T("Verzögerte Aufnahme", "Delayed capture"), Lang.T($"Aufnahme in {s} s – öffne jetzt das Menü oder den Tooltip.", $"Capturing in {s} s – open the menu or tooltip now."), ToastKind.Info, 0);
             for (int i = s; i > 0; i--)
             {
-                toast.Update("Verzögerte Aufnahme", $"Aufnahme in {i} s …");
+                toast.Update(Lang.T("Verzögerte Aufnahme", "Delayed capture"), Lang.T($"Aufnahme in {i} s …", $"Capturing in {i} s …"));
                 await Task.Delay(1000);
             }
             Toast.Hide(toast);
@@ -409,20 +415,20 @@ namespace Glut
 
         private async Task CaptureRegionToText()
         {
-            var img = await SelectRegion("Bereich mit Text aufziehen  ·  Esc = abbrechen");
+            var img = await SelectRegion(Lang.T("Bereich mit Text aufziehen  ·  Esc = abbrechen", "Drag a region with text  ·  Esc = cancel"));
             if (img == null) return;
-            var toast = Toast.Show("Texterkennung", "Text wird erkannt …", ToastKind.Info, 0);
+            var toast = Toast.Show(Lang.T("Texterkennung", "Text recognition"), Lang.T("Text wird erkannt …", "Recognizing text …"), ToastKind.Info, 0);
             var lines = await Ocr.RecognizeAsync(img);
             var text = Ocr.ToText(lines);
             if (string.IsNullOrWhiteSpace(text))
             {
-                toast.Update("Texterkennung", "Kein Text gefunden.", ToastKind.Error);
+                toast.Update(Lang.T("Texterkennung", "Text recognition"), Lang.T("Kein Text gefunden.", "No text found."), ToastKind.Error);
             }
             else
             {
                 PrivateClipboard.Retry(() => Clipboard.SetText(text));
                 var preview = text.Length > 140 ? text[..140] + " …" : text;
-                toast.Update("Text kopiert", preview, ToastKind.Success);
+                toast.Update(Lang.T("Text kopiert", "Text copied"), preview, ToastKind.Success);
             }
             toast.CloseAfter(5);
         }
@@ -431,8 +437,8 @@ namespace Glut
         {
             var template = templateIndex >= 0 && templateIndex < Settings.Templates.Count ? Settings.Templates[templateIndex] : null;
             var hint = template == null
-                ? $"Bereich für {Ai.Name} aufziehen  ·  Esc = abbrechen"
-                : $"Bereich für {Ai.Name}: „{template.Name}“  ·  Esc = abbrechen";
+                ? Lang.T($"Bereich für {Ai.Name} aufziehen  ·  Esc = abbrechen", $"Drag a region for {Ai.Name}  ·  Esc = cancel")
+                : Lang.T($"Bereich für {Ai.Name}: „{template.Name}“  ·  Esc = abbrechen", $"Region for {Ai.Name}: “{template.Name}”  ·  Esc = cancel");
             var img = await SelectRegion(hint);
             if (img == null) return;
 
@@ -444,7 +450,7 @@ namespace Glut
                 {
                     // Nicht ungeprüft senden: Bild zeigen, der Nutzer entscheidet
                     new EditorWindow(img, null, templateIndex).Show();
-                    Toast.Show("Noch nicht gesendet", $"Die Prüfung auf sensible Daten hat nicht funktioniert ({ex.Message}). Sieh dir das Bild an und sende es dann selbst.", ToastKind.Error, 10);
+                    Toast.Show(Lang.T("Noch nicht gesendet", "Not sent yet"), Lang.T($"Die Prüfung auf sensible Daten hat nicht funktioniert ({ex.Message}). Sieh dir das Bild an und sende es dann selbst.", $"The check for sensitive data did not work ({ex.Message}). Look at the image, then send it yourself."), ToastKind.Error, 10);
                     return;
                 }
                 if (hits.Count > 0)
@@ -464,20 +470,22 @@ namespace Glut
         {
             var ai = Ai;
             var result = await ClaudeSender.SendAsync(img, prompt, Settings);
-            string what = "Bild" + (string.IsNullOrWhiteSpace(prompt) ? "" : " und Text");
+            bool withText = !string.IsNullOrWhiteSpace(prompt);
             switch (result)
             {
                 case SendResult.Pasted:
-                    Toast.Show($"An {ai.Name} gesendet", $"{what} stehen im Eingabefeld. Mit Eingabe abschicken.", ToastKind.Success);
+                    Toast.Show(Lang.T($"An {ai.Name} gesendet", $"Sent to {ai.Name}"), withText
+                        ? Lang.T("Bild und Text stehen im Eingabefeld. Mit Eingabe abschicken.", "Image and text are in the input field. Press Enter to submit.")
+                        : Lang.T("Das Bild steht im Eingabefeld. Mit Eingabe abschicken.", "The image is in the input field. Press Enter to submit."), ToastKind.Success);
                     break;
                 case SendResult.OpenedInBrowser:
-                    Toast.Show($"{ai.Name} wird geöffnet", "Das Bild liegt in der Zwischenablage – sobald die Seite geladen ist, mit Strg+V einfügen.", ToastKind.Info, 8);
+                    Toast.Show(Lang.T($"{ai.Name} wird geöffnet", $"Opening {ai.Name}"), Lang.T("Das Bild liegt in der Zwischenablage – sobald die Seite geladen ist, mit Strg+V einfügen.", "The image is in the clipboard – paste it with Ctrl+V once the page has loaded."), ToastKind.Info, 8);
                     break;
                 case SendResult.NotFound:
-                    Toast.Show($"{ai.Name} nicht gefunden", $"Weder App noch Browser-Tab von {ai.Name} ist offen. Das Bild liegt in der Zwischenablage – dort mit Strg+V einfügen.", ToastKind.Error, 7);
+                    Toast.Show(Lang.T($"{ai.Name} nicht gefunden", $"{ai.Name} not found"), Lang.T($"Weder App noch Browser-Tab von {ai.Name} ist offen. Das Bild liegt in der Zwischenablage – dort mit Strg+V einfügen.", $"Neither the app nor a browser tab of {ai.Name} is open. The image is in the clipboard – paste it there with Ctrl+V."), ToastKind.Error, 7);
                     break;
                 case SendResult.CouldNotFocus:
-                    Toast.Show($"{ai.Name} nicht im Vordergrund", $"Windows hat den Fensterwechsel blockiert. Das Bild liegt in der Zwischenablage – in {ai.Name} mit Strg+V einfügen.", ToastKind.Error, 7);
+                    Toast.Show(Lang.T($"{ai.Name} nicht im Vordergrund", $"{ai.Name} is not in the foreground"), Lang.T($"Windows hat den Fensterwechsel blockiert. Das Bild liegt in der Zwischenablage – in {ai.Name} mit Strg+V einfügen.", $"Windows blocked switching windows. The image is in the clipboard – paste it in {ai.Name} with Ctrl+V."), ToastKind.Error, 7);
                     break;
             }
             return result;

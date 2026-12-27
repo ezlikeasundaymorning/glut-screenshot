@@ -1,14 +1,15 @@
 <Window x:Class="Glut.Views.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Glut – Einstellungen" Width="760" Height="760" MinWidth="620" MinHeight="480"
+        xmlns:c="clr-namespace:Glut.Core"
+        Title="{c:Tr 'Glut – Einstellungen', 'Glut – Settings'}" Width="760" Height="760" MinWidth="620" MinHeight="480"
         WindowStartupLocation="CenterScreen" Style="{StaticResource GlutWindow}">
     <DockPanel>
         <!-- Kopfzeile im Tab-Stil -->
         <Border DockPanel.Dock="Top" Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
             <StackPanel Orientation="Horizontal">
                 <Border Background="{StaticResource Bg}" BorderBrush="{StaticResource Accent}" BorderThickness="0,2,0,0" Padding="16,8">
-                    <TextBlock Text="einstellungen.json" FontFamily="{StaticResource Mono}" FontSize="12"/>
+                    <TextBlock Text="{c:Tr 'einstellungen.json', 'settings.json'}" FontFamily="{StaticResource Mono}" FontSize="12"/>
                 </Border>
             </StackPanel>
         </Border>
@@ -17,8 +18,8 @@
         <Border DockPanel.Dock="Bottom" Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="16,10">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button Content="Abbrechen" Click="OnCancel" Margin="0,0,8,0"/>
-                    <Button Content="Speichern" Click="OnSave" Style="{StaticResource AccentButton}"/>
+                    <Button Content="{c:Tr 'Abbrechen', 'Cancel'}" Click="OnCancel" Margin="0,0,8,0"/>
+                    <Button Content="{c:Tr 'Speichern', 'Save'}" Click="OnSave" Style="{StaticResource AccentButton}"/>
                 </StackPanel>
                 <TextBlock x:Name="Status" VerticalAlignment="Center" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
@@ -34,9 +35,16 @@
             <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="24,4,24,24">
 
+                    <TextBlock Style="{StaticResource SectionHeader}" Text="// Sprache / Language"/>
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="LangAuto" Style="{StaticResource Segment}" Content="{c:Tr 'wie Windows', 'same as Windows'}" GroupName="lang"/>
+                        <RadioButton x:Name="LangDe" Style="{StaticResource Segment}" Content="Deutsch" GroupName="lang"/>
+                        <RadioButton x:Name="LangEn" Style="{StaticResource Segment}" Content="English" GroupName="lang"/>
+                    </StackPanel>
+
                     <TextBlock Style="{StaticResource SectionHeader}" Text="// Hotkeys"/>
                     <TextBlock Style="{StaticResource MutedText}" Margin="0,0,0,10"
-                               Text="Feld anklicken und die gewünschte Kombination drücken. Rücktaste entfernt den Hotkey, Esc bricht ab. Die Hotkeys gelten systemweit, solange Glut läuft."/>
+                               Text="{c:Tr 'Feld anklicken und die gewünschte Kombination drücken. Rücktaste entfernt den Hotkey, Esc bricht ab. Die Hotkeys gelten systemweit, solange Glut läuft.', 'Click a field and press the combination you want. Backspace removes the hotkey, Esc cancels. Hotkeys work system-wide while Glut is running.'}"/>
                     <Grid x:Name="HotkeyGrid">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="230"/>
@@ -47,15 +55,15 @@
                     <Border x:Name="PrintNotice" Visibility="Collapsed" Background="{StaticResource Surface}" BorderBrush="{StaticResource Accent}" BorderThickness="2,0,0,0" Padding="12,8" Margin="0,10,0,0">
                         <StackPanel>
                             <TextBlock TextWrapping="Wrap" FontSize="12"
-                                       Text="Die Druck-Taste öffnet unter Windows 11 normalerweise das Snipping Tool. Damit Glut sie nutzen kann, schalte in Windows „Druck-Taste zum Öffnen der Bildschirmaufnahme verwenden“ aus."/>
-                            <Button Style="{StaticResource LinkButton}" Content="Windows-Einstellung öffnen →" Click="OnOpenPrintSetting" Margin="0,6,0,0" HorizontalAlignment="Left"/>
+                                       Text="{c:Tr 'Die Druck-Taste öffnet unter Windows 11 normalerweise das Snipping Tool. Damit Glut sie nutzen kann, schalte in Windows „Druck-Taste zum Öffnen der Bildschirmaufnahme verwenden“ aus.', 'On Windows 11 the Print Screen key normally opens the Snipping Tool. To let Glut use it, turn off “Use the Print screen key to open screen capture” in Windows.'}"/>
+                            <Button Style="{StaticResource LinkButton}" Content="{c:Tr 'Windows-Einstellung öffnen →', 'Open Windows setting →'}" Click="OnOpenPrintSetting" Margin="0,6,0,0" HorizontalAlignment="Left"/>
                         </StackPanel>
                     </Border>
-                    <Button Content="Alle Hotkeys auf Standard" Click="OnResetHotkeys" HorizontalAlignment="Left" Margin="0,12,0,0"/>
+                    <Button Content="{c:Tr 'Alle Hotkeys auf Standard', 'Reset all hotkeys'}" Click="OnResetHotkeys" HorizontalAlignment="Left" Margin="0,12,0,0"/>
 
-                    <TextBlock Style="{StaticResource SectionHeader}" Text="// An KI senden"/>
+                    <TextBlock Style="{StaticResource SectionHeader}" Text="{c:Tr '// An KI senden', '// Send to AI'}"/>
                     <TextBlock Style="{StaticResource MutedText}" Margin="0,0,0,6"
-                               Text="Wohin „Senden“ den Screenshot bringt. Glut sucht die Desktop-App oder einen offenen Browser-Tab; ist nichts offen, wird die Webseite geöffnet."/>
+                               Text="{c:Tr 'Wohin „Senden“ den Screenshot bringt. Glut sucht die Desktop-App oder einen offenen Browser-Tab; ist nichts offen, wird die Webseite geöffnet.', 'Where “Send” takes the screenshot. Glut looks for the desktop app or an open browser tab; if nothing is open, it opens the website.'}"/>
                     <WrapPanel x:Name="AiTargetPanel" Margin="0,0,0,8"/>
                     <Border x:Name="CustomAiPanel" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="12,10" Margin="0,0,0,12" Visibility="Collapsed">
                         <Grid>
@@ -72,25 +80,25 @@
                             </Grid.RowDefinitions>
                             <TextBlock Text="Name" VerticalAlignment="Center"/>
                             <TextBox x:Name="TxtAiName" Grid.Column="1" Margin="0,3"/>
-                            <TextBlock Grid.Row="1" Text="Prozess der App" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Row="1" Text="{c:Tr 'Prozess der App', 'App process'}" VerticalAlignment="Center"/>
                             <TextBox x:Name="TxtAiProcess" Grid.Row="1" Grid.Column="1" Margin="0,3"/>
-                            <TextBlock Grid.Row="2" Text="Stichwort im Tab" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Row="2" Text="{c:Tr 'Stichwort im Tab', 'Tab keyword'}" VerticalAlignment="Center"/>
                             <TextBox x:Name="TxtAiTitle" Grid.Row="2" Grid.Column="1" Margin="0,3"/>
-                            <TextBlock Grid.Row="3" Text="Web-Adresse" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Row="3" Text="{c:Tr 'Web-Adresse', 'Web address'}" VerticalAlignment="Center"/>
                             <TextBox x:Name="TxtAiUrl" Grid.Row="3" Grid.Column="1" Margin="0,3"/>
                             <TextBlock Grid.Row="4" Grid.ColumnSpan="2" Style="{StaticResource MutedText}" Margin="0,6,0,0" TextWrapping="Wrap"
-                                       Text="Prozess z. B. „MeineKI.exe“ (im Task-Manager unter Details), Stichwort z. B. „MeineKI“ aus dem Tab-Titel. Mehrere Werte mit Komma trennen. Alles außer dem Namen ist optional."/>
+                                       Text="{c:Tr 'Prozess z. B. „MeineKI.exe“ (im Task-Manager unter Details), Stichwort z. B. „MeineKI“ aus dem Tab-Titel. Mehrere Werte mit Komma trennen. Mindestens eines der drei Felder ausfüllen.', 'Process e.g. “MyAI.exe” (in Task Manager under Details), keyword e.g. “MyAI” from the tab title. Separate multiple values with commas. Fill in at least one of the three fields.'}"/>
                         </Grid>
                     </Border>
-                    <CheckBox x:Name="ChkSensitive" Content="Vor dem Senden auf sensible Daten prüfen (E-Mail, IBAN, Telefon, API-Schlüssel …)" Margin="0,0,0,8"/>
-                    <CheckBox x:Name="ChkRestore" Content="Vorherigen Inhalt der Zwischenablage danach wiederherstellen" Margin="0,0,0,8"/>
-                    <CheckBox x:Name="ChkMcp" Content="Claude darf Screenshots abrufen und anfordern (MCP-Server)" Margin="0,0,0,2"/>
+                    <CheckBox x:Name="ChkSensitive" Content="{c:Tr 'Vor dem Senden auf sensible Daten prüfen (E-Mail, IBAN, Telefon, API-Schlüssel …)', 'Check for sensitive data before sending (email, IBAN, phone, API keys …)'}" Margin="0,0,0,8"/>
+                    <CheckBox x:Name="ChkRestore" Content="{c:Tr 'Vorherigen Inhalt der Zwischenablage danach wiederherstellen', 'Restore the previous clipboard content afterwards'}" Margin="0,0,0,8"/>
+                    <CheckBox x:Name="ChkMcp" Content="{c:Tr 'Claude darf Screenshots abrufen und anfordern (MCP-Server)', 'Claude may fetch and request screenshots (MCP server)'}" Margin="0,0,0,2"/>
                     <TextBlock Style="{StaticResource MutedText}" Margin="24,0,0,14"
-                               Text="Nur der letzte Screenshot aus dem Arbeitsspeicher. Neue Aufnahmen gibst du jedes Mal selbst frei. Bei aktiver Prüfung werden sensible Stellen vorher automatisch geschwärzt. Unabhängig von der Auswahl oben."/>
+                               Text="{c:Tr 'Nur der letzte Screenshot aus dem Arbeitsspeicher. Neue Aufnahmen gibst du jedes Mal selbst frei. Bei aktiver Prüfung werden sensible Stellen vorher automatisch geschwärzt. Unabhängig von der Auswahl oben.', 'Only the latest screenshot from memory. You approve every new capture yourself. If the check is on, sensitive parts are redacted automatically first. Independent of the selection above.'}"/>
                     <TextBlock x:Name="DefaultTemplateLabel" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
                     <WrapPanel x:Name="DefaultTemplatePanel" Margin="0,0,0,16"/>
 
-                    <TextBlock Style="{StaticResource MonoText}" Text="vorlagen" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,0,0,6"/>
+                    <TextBlock Style="{StaticResource MonoText}" Text="{c:Tr 'vorlagen', 'templates'}" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,0,0,6"/>
                     <Grid Margin="0,0,0,4">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="150"/>
@@ -99,27 +107,27 @@
                             <ColumnDefinition Width="36"/>
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="Name" Style="{StaticResource MutedText}"/>
-                        <TextBlock Grid.Column="1" Text="Begleittext" Style="{StaticResource MutedText}" Margin="8,0,0,0"/>
+                        <TextBlock Grid.Column="1" Text="{c:Tr 'Begleittext', 'Prompt'}" Style="{StaticResource MutedText}" Margin="8,0,0,0"/>
                         <TextBlock Grid.Column="2" Text="Hotkey (optional)" Style="{StaticResource MutedText}" Margin="8,0,0,0"/>
                     </Grid>
                     <StackPanel x:Name="TemplateRows"/>
-                    <Button Content="+ Vorlage" Click="OnAddTemplate" HorizontalAlignment="Left" Margin="0,6,0,0"/>
+                    <Button Content="{c:Tr '+ Vorlage', '+ Template'}" Click="OnAddTemplate" HorizontalAlignment="Left" Margin="0,6,0,0"/>
 
-                    <TextBlock Style="{StaticResource SectionHeader}" Text="// Aufnahme"/>
+                    <TextBlock Style="{StaticResource SectionHeader}" Text="{c:Tr '// Aufnahme', '// Capture'}"/>
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="Verzögerung" VerticalAlignment="Center" Width="120"/>
+                        <TextBlock Text="{c:Tr 'Verzögerung', 'Delay'}" VerticalAlignment="Center" Width="120"/>
                         <RadioButton x:Name="Delay3" Style="{StaticResource Segment}" Content="3 s" GroupName="delay"/>
                         <RadioButton x:Name="Delay5" Style="{StaticResource Segment}" Content="5 s" GroupName="delay"/>
                         <RadioButton x:Name="Delay10" Style="{StaticResource Segment}" Content="10 s" GroupName="delay"/>
                     </StackPanel>
 
                     <TextBlock Style="{StaticResource SectionHeader}" Text="// System"/>
-                    <CheckBox x:Name="ChkAutostart" Content="Glut mit Windows starten"/>
+                    <CheckBox x:Name="ChkAutostart" Content="{c:Tr 'Glut mit Windows starten', 'Start Glut with Windows'}"/>
 
-                    <TextBlock Style="{StaticResource SectionHeader}" Text="// Speichern"/>
+                    <TextBlock Style="{StaticResource SectionHeader}" Text="{c:Tr '// Speichern', '// Saving'}"/>
                     <DockPanel Margin="0,0,0,10">
-                        <TextBlock Text="Ordner" VerticalAlignment="Center" Width="120"/>
-                        <Button DockPanel.Dock="Right" Content="Ändern …" Click="OnPickFolder" Margin="8,0,0,0"/>
+                        <TextBlock Text="{c:Tr 'Ordner', 'Folder'}" VerticalAlignment="Center" Width="120"/>
+                        <Button DockPanel.Dock="Right" Content="{c:Tr 'Ändern …', 'Change …'}" Click="OnPickFolder" Margin="8,0,0,0"/>
                         <TextBox x:Name="TxtFolder"/>
                     </DockPanel>
                     <StackPanel Orientation="Horizontal">
@@ -127,7 +135,7 @@
                         <RadioButton x:Name="FmtPng" Style="{StaticResource Segment}" Content="PNG" GroupName="fmt"/>
                         <RadioButton x:Name="FmtJpg" Style="{StaticResource Segment}" Content="JPG" GroupName="fmt"/>
                     </StackPanel>
-                    <TextBlock Style="{StaticResource MutedText}" Margin="120,6,0,0" Text="Dateiname: Glut_JJJJ-MM-TT_HH-mm-ss"/>
+                    <TextBlock Style="{StaticResource MutedText}" Margin="120,6,0,0" Text="{c:Tr 'Dateiname: Glut_JJJJ-MM-TT_HH-mm-ss', 'File name: Glut_YYYY-MM-DD_HH-mm-ss'}"/>
                 </StackPanel>
             </ScrollViewer>
         </Grid>

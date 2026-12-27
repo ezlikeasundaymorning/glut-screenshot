@@ -5,6 +5,8 @@
 Screenshot-App im dunklen Editor-Look mit eigenen Hotkeys und „An KI senden“ (Claude, ChatGPT, Gemini, Grok und mehr) ohne Zwischenspeichern.
 Open Source unter der [MIT-Lizenz](LICENSE).
 
+Die Oberfläche gibt es auf Deutsch und Englisch. Sie richtet sich nach der Windows-Sprache; ändern kannst du das ganz oben in den Einstellungen.
+
 ## Installation
 
 1. Unter [Releases](https://github.com/ezlikeasundaymorning/glut-screenshot/releases/latest) die Datei `Glut-…-win-x64.zip` herunterladen.
@@ -88,16 +90,18 @@ Danach Claude Desktop neu starten.
 
 ## Selbst bauen
 
-Voraussetzung: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (C#, WPF).
+Voraussetzung: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (C#, WPF).
 
 ```
 dotnet build Glut.csproj
 dotnet run --project Glut.csproj -- --selftest <ordner>   # Selbsttest: schreibt bericht.txt + Fensterbilder
 
-# Release wie im Download (eigenständig, ohne installiertes .NET lauffähig)
-dotnet publish Glut.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
-dotnet publish mcp\GlutMcp.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o publish
+# Release wie im Download: baut, führt den Selbsttest aus und erstellt dist\Glut-…-win-x64.zip (braucht PowerShell 7)
+pwsh .\build.ps1
 ```
+
+GitHub Actions führt dasselbe Skript bei jedem Push und Pull Request aus. Ein Tag wie `v0.3.0` legt zusätzlich einen Release-Entwurf mit der ZIP an.
+Die Versionsnummer steht in `Directory.Build.props`. Texte der Oberfläche stehen in beiden Sprachen nebeneinander: `Lang.T("deutsch", "english")`.
 
 Aufbau: `Core/` (Aufnahme, Hotkeys, Texterkennung, Claude-Anbindung, MCP-Brücke), `Views/` (Fenster),
 `Theme.xaml` (Farbschema „Glut“), `mcp/` (eigenständiger MCP-Server).

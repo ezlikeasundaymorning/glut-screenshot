@@ -32,6 +32,9 @@ namespace Glut.Views
             BuildDefaultTemplateChoice();
             BuildAiTargetChoice();
 
+            LangAuto.IsChecked = _s.Language != Lang.De && _s.Language != Lang.En;
+            LangDe.IsChecked = _s.Language == Lang.De;
+            LangEn.IsChecked = _s.Language == Lang.En;
             ChkSensitive.IsChecked = _s.CheckSensitiveBeforeSend;
             ChkRestore.IsChecked = _s.RestoreClipboard;
             ChkMcp.IsChecked = _s.AllowMcp;
@@ -92,20 +95,20 @@ namespace Glut.Views
         private bool Validate()
         {
             var all = _actionRows.Select(r => (Name: r.Label, r.Box, r.State))
-                .Concat(_templateRows.Select(r => (Name: $"Vorlage „{r.T.Name}“", r.Box, r.State))).ToList();
+                .Concat(_templateRows.Select(r => (Name: Lang.T($"Vorlage „{r.T.Name}“", $"Template “{r.T.Name}”"), r.Box, r.State))).ToList();
             bool ok = true, usesPrint = false;
 
             foreach (var row in all)
             {
                 var b = row.Box.Binding;
-                if (b.IsEmpty) { SetState(row.State, "kein Hotkey", "Muted"); continue; }
+                if (b.IsEmpty) { SetState(row.State, Lang.T("kein Hotkey", "no hotkey"), "Muted"); continue; }
                 if (b.Key == 0x2C) usesPrint = true;
 
                 var dup = all.FirstOrDefault(o => o.Box != row.Box && o.Box.Binding.SameAs(b));
-                if (dup.Box != null) { SetState(row.State, $"✕ doppelt: {dup.Name}", "Error"); ok = false; }
+                if (dup.Box != null) { SetState(row.State, Lang.T($"✕ doppelt: {dup.Name}", $"✕ duplicate: {dup.Name}"), "Error"); ok = false; }
                 else if (_externallyTaken.TryGetValue(row.Box, out var taken) && taken)
-                    SetState(row.State, "✕ von Windows oder anderer App belegt", "Error");
-                else SetState(row.State, "✓ frei", "Success");
+                    SetState(row.State, Lang.T("✕ von Windows oder anderer App belegt", "✕ used by Windows or another app"), "Error");
+                else SetState(row.State, Lang.T("✓ frei", "✓ available"), "Success");
             }
 
             PrintNotice.Visibility = usesPrint && HotkeyManager.PrintScreenUsedBySnippingTool() ? Visibility.Visible : Visibility.Collapsed;
@@ -127,7 +130,7 @@ namespace Glut.Views
                 _externallyTaken[row.Box] = false;
             }
             Validate();
-            Status.Text = "Standard-Hotkeys eingesetzt – mit „Speichern“ übernehmen.";
+            Status.Text = Lang.T("Standard-Hotkeys eingesetzt – mit „Speichern“ übernehmen.", "Default hotkeys filled in – apply them with “Save”.");
         }
 
         private void OnOpenPrintSetting(object sender, RoutedEventArgs e) =>
@@ -154,7 +157,7 @@ namespace Glut.Views
                 text.TextChanged += (_, _) => t.Text = text.Text;
                 var box = new HotkeyBox { Binding = t.Hotkey, Margin = new Thickness(8, 0, 0, 0), Width = 170 };
                 box.BindingChanged += b => { t.Hotkey = b.Binding.Clone(); OnBindingChanged(b); };
-                var del = new Button { Content = "✕", Padding = new Thickness(0, 4, 0, 4), Margin = new Thickness(8, 0, 0, 0), ToolTip = "Vorlage löschen" };
+                var del = new Button { Content = "✕", Padding = new Thickness(0, 4, 0, 4), Margin = new Thickness(8, 0, 0, 0), ToolTip = Lang.T("Vorlage löschen", "Delete template") };
                 del.Click += (_, _) =>
                 {
                     int idx = _s.Templates.IndexOf(t);
@@ -183,7 +186,7 @@ namespace Glut.Views
 
         private void OnAddTemplate(object sender, RoutedEventArgs e)
         {
-            _s.Templates.Add(new PromptTemplate { Name = "Neue Vorlage", Text = "" });
+            _s.Templates.Add(new PromptTemplate { Name = Lang.T("Neue Vorlage", "New template"), Text = "" });
             BuildTemplateRows();
             BuildDefaultTemplateChoice();
             Validate();
@@ -206,7 +209,7 @@ namespace Glut.Views
                 AiTargetPanel.Children.Add(rb);
             }
             foreach (var t in AiTargets.Known) Add(t.Name, t.Id);
-            Add("Eigene …", AiTargets.CustomId);
+            Add(Lang.T("Eigene …", "Custom …"), AiTargets.CustomId);
 
             TxtAiName.Text = _s.CustomAiName;
             TxtAiProcess.Text = _s.CustomAiProcess;
@@ -220,9 +223,9 @@ namespace Glut.Views
         {
             var claudeKey = _actionRows.FirstOrDefault(r => r.Id == Actions.Claude).Box?.Binding;
             var aiName = _s.AiTargetId == AiTargets.CustomId
-                ? (string.IsNullOrWhiteSpace(_s.CustomAiName) ? "eigene KI" : _s.CustomAiName.Trim())
+                ? (string.IsNullOrWhiteSpace(_s.CustomAiName) ? Lang.T("eigene KI", "custom AI") : _s.CustomAiName.Trim())
                 : AiTargets.Resolve(_s).Name;
-            DefaultTemplateLabel.Text = $"Begleittext beim Hotkey „Bereich → direkt an {aiName}“ ({claudeKey}):";
+            DefaultTemplateLabel.Text = Lang.T($"Begleittext beim Hotkey „Bereich → direkt an {aiName}“ ({claudeKey}):", $"Prompt for the hotkey “Region → straight to {aiName}” ({claudeKey}):");
             DefaultTemplatePanel.Children.Clear();
 
             void Add(string label, int idx)
@@ -231,7 +234,7 @@ namespace Glut.Views
                 rb.Checked += (_, _) => _s.DefaultTemplateIndex = idx;
                 DefaultTemplatePanel.Children.Add(rb);
             }
-            Add("ohne", -1);
+            Add(Lang.T("ohne", "none"), -1);
             for (int i = 0; i < _s.Templates.Count; i++) Add(_s.Templates[i].Name, i);
         }
 
@@ -239,7 +242,7 @@ namespace Glut.Views
 
         private void OnPickFolder(object sender, RoutedEventArgs e)
         {
-            using var dlg = new WinForms.FolderBrowserDialog { SelectedPath = TxtFolder.Text, Description = "Speicherordner für Screenshots", UseDescriptionForTitle = true };
+            using var dlg = new WinForms.FolderBrowserDialog { SelectedPath = TxtFolder.Text, Description = Lang.T("Speicherordner für Screenshots", "Folder for saved screenshots"), UseDescriptionForTitle = true };
             if (dlg.ShowDialog() == WinForms.DialogResult.OK) TxtFolder.Text = dlg.SelectedPath;
         }
 
@@ -249,7 +252,7 @@ namespace Glut.Views
         {
             if (!Validate())
             {
-                Status.Text = "✕ Eine Kombination ist doppelt vergeben.";
+                Status.Text = Lang.T("✕ Eine Kombination ist doppelt vergeben.", "✕ A combination is used twice.");
                 Status.Foreground = (Brush)FindResource("Error");
                 return;
             }
@@ -260,13 +263,13 @@ namespace Glut.Views
             _s.CustomAiUrl = TxtAiUrl.Text.Trim();
             if (_s.AiTargetId == AiTargets.CustomId && string.IsNullOrWhiteSpace(_s.CustomAiName))
             {
-                Status.Text = "✕ Bitte einen Namen für die eigene KI eingeben.";
+                Status.Text = Lang.T("✕ Bitte einen Namen für die eigene KI eingeben.", "✕ Please enter a name for the custom AI.");
                 Status.Foreground = (Brush)FindResource("Error");
                 return;
             }
             if (_s.AiTargetId == AiTargets.CustomId && _s.CustomAiProcess == "" && _s.CustomAiTitle == "" && _s.CustomAiUrl == "")
             {
-                Status.Text = "✕ Für die eigene KI mindestens Prozess, Stichwort oder Web-Adresse angeben.";
+                Status.Text = Lang.T("✕ Für die eigene KI mindestens Prozess, Stichwort oder Web-Adresse angeben.", "✕ Enter at least a process, keyword or web address for the custom AI.");
                 Status.Foreground = (Brush)FindResource("Error");
                 return;
             }
@@ -278,21 +281,24 @@ namespace Glut.Views
             _s.RestoreClipboard = ChkRestore.IsChecked == true;
             _s.AllowMcp = ChkMcp.IsChecked == true;
             try { Autostart.Set(ChkAutostart.IsChecked == true); }
-            catch (Exception ex) { Toast.Show("Autostart", ex.Message, ToastKind.Error, 6); }
+            catch (Exception ex) { Toast.Show(Lang.T("Autostart", "Start with Windows"), ex.Message, ToastKind.Error, 6); }
             _s.DelaySeconds = Delay10.IsChecked == true ? 10 : Delay5.IsChecked == true ? 5 : 3;
             _s.SaveFolder = string.IsNullOrWhiteSpace(TxtFolder.Text) ? new AppSettings().SaveFolder : TxtFolder.Text.Trim();
             _s.Format = FmtJpg.IsChecked == true ? "jpg" : "png";
 
+            _s.Language = LangDe.IsChecked == true ? Lang.De : LangEn.IsChecked == true ? Lang.En : Lang.Auto;
+            if (Lang.Resolve(_s.Language) != Lang.IsEnglish) _s.TranslateTemplates(Lang.Resolve(_s.Language));
+
             var failed = App.Instance.ApplySettings(_s.Clone());
             if (failed.Count > 0)
             {
-                Status.Text = "Gespeichert, aber belegt: " + string.Join(", ", failed);
+                Status.Text = Lang.T("Gespeichert, aber belegt: ", "Saved, but already in use: ") + string.Join(", ", failed);
                 Status.Foreground = (Brush)FindResource("Error");
                 foreach (var row in _actionRows) _externallyTaken[row.Box] = App.Instance.FailedHotkeys.Contains(row.Id);
                 Validate();
                 return;
             }
-            Toast.Show("Einstellungen gespeichert", "Neue Hotkeys sind ab sofort aktiv.", ToastKind.Success);
+            Toast.Show(Lang.T("Einstellungen gespeichert", "Settings saved"), Lang.T("Neue Hotkeys sind ab sofort aktiv.", "New hotkeys are active now."), ToastKind.Success);
             Close();
         }
     }

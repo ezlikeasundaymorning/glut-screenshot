@@ -24,13 +24,16 @@ namespace Glut.Core
         /// <summary>Nur für den Selbsttest: tut so, als wäre keine Texterkennung verfügbar.</summary>
         internal static bool SimulateFailure;
 
+        internal static bool IsAvailable => (OcrEngine.TryCreateFromUserProfileLanguages() ?? OcrEngine.TryCreateFromLanguage(new Language("en-US"))) != null;
+
         public static async Task<List<OcrLine>> RecognizeAsync(BitmapSource image)
         {
             if (SimulateFailure) throw new InvalidOperationException("Texterkennung nicht verfügbar (Selbsttest).");
             var engine = OcrEngine.TryCreateFromUserProfileLanguages()
                          ?? OcrEngine.TryCreateFromLanguage(new Language("en-US"))
                          ?? throw new InvalidOperationException(
-                             "Keine Sprache für die Texterkennung installiert. In Windows unter Einstellungen → Zeit und Sprache → Sprache ein Sprachpaket hinzufügen.");
+                             Lang.T("Keine Sprache für die Texterkennung installiert. In Windows unter Einstellungen → Zeit und Sprache → Sprache ein Sprachpaket hinzufügen.",
+                                 "No language for text recognition is installed. Add a language pack in Windows under Settings → Time & language → Language."));
 
             // Kleine Bilder hochskalieren: Windows-OCR erkennt größere Schrift deutlich besser
             double scale = 1;

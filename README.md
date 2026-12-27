@@ -5,7 +5,7 @@
 A screenshot app with a dark code-editor look, custom hotkeys and "Send to AI" (Claude, ChatGPT, Gemini, Grok and more) without saving a file.
 Open source under the [MIT License](LICENSE).
 
-> **Note:** The app's user interface is currently in German only.
+The user interface is available in English and German. It follows your Windows language; you can change it at the top of the settings.
 
 ## Installation
 
@@ -44,7 +44,7 @@ Ctrl+Z undo · Ctrl+C copy · Ctrl+S save · Ctrl+Enter send to your AI · Ctrl+
 ## Send to AI
 
 The image goes via the clipboard straight into the input field of the AI you picked in the settings under
-"// An KI senden": **Claude, ChatGPT, Gemini, Copilot, Grok, Perplexity, Le Chat (Mistral), DeepSeek, Meta AI, Qwen, Kimi, Poe**
+"// Send to AI": **Claude, ChatGPT, Gemini, Copilot, Grok, Perplexity, Le Chat (Mistral), DeepSeek, Meta AI, Qwen, Kimi, Poe**
 or your own target (app process, browser tab keyword and/or web address).
 
 Glut first looks for the desktop app, then for a browser window whose active tab shows the AI. If neither is open,
@@ -66,7 +66,7 @@ that only your own Windows user can access. No file is created.
 | `capture_screenshot` | New screenshot: `mode=region` (you drag a region, Esc declines) or `mode=screen` (whole monitor, only after you allow it with Ctrl+Enter) |
 
 Images are scaled down to at most 1568 px. If the sensitive-data check is enabled, findings are redacted automatically
-first. Access can be switched off in the settings under "An KI senden". The server speaks the open
+first. Access can be switched off in the settings under "Send to AI". The server speaks the open
 MCP standard; it has been tested with Claude.
 
 **Add to Claude Desktop:** Settings → Developer → "Edit Config" and add:
@@ -89,16 +89,18 @@ Then restart Claude Desktop.
 
 ## Building from source
 
-Requirement: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (C#, WPF).
+Requirement: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (C#, WPF).
 
 ```
 dotnet build Glut.csproj
 dotnet run --project Glut.csproj -- --selftest <folder>   # self-test: writes bericht.txt + window images
 
-# Release like the download (self-contained, runs without an installed .NET)
-dotnet publish Glut.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
-dotnet publish mcp\GlutMcp.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o publish
+# Release like the download: builds, runs the self-test and creates dist\Glut-…-win-x64.zip (needs PowerShell 7)
+pwsh .\build.ps1
 ```
+
+GitHub Actions runs the same script on every push and pull request. A tag like `v0.3.0` also creates a draft release with the ZIP.
+The version number is in `Directory.Build.props`. UI texts are written in both languages side by side: `Lang.T("deutsch", "english")`.
 
 Structure: `Core/` (capture, hotkeys, OCR, Claude integration, MCP bridge), `Views/` (windows),
 `Theme.xaml` ("Glut" color scheme), `mcp/` (standalone MCP server).

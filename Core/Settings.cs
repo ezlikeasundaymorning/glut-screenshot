@@ -27,8 +27,8 @@ namespace Glut.Core
         {
             if (IsEmpty) return "—";
             var parts = new List<string>();
-            if ((Modifiers & Native.MOD_CONTROL) != 0) parts.Add("Strg");
-            if ((Modifiers & Native.MOD_SHIFT) != 0) parts.Add("Umschalt");
+            if ((Modifiers & Native.MOD_CONTROL) != 0) parts.Add(Lang.T("Strg", "Ctrl"));
+            if ((Modifiers & Native.MOD_SHIFT) != 0) parts.Add(Lang.T("Umschalt", "Shift"));
             if ((Modifiers & Native.MOD_ALT) != 0) parts.Add("Alt");
             if ((Modifiers & Native.MOD_WIN) != 0) parts.Add("Win");
             parts.Add(KeyName(Key));
@@ -42,19 +42,19 @@ namespace Glut.Core
             if (key >= System.Windows.Input.Key.NumPad0 && key <= System.Windows.Input.Key.NumPad9) return "Num" + (int)(key - System.Windows.Input.Key.NumPad0);
             return key switch
             {
-                System.Windows.Input.Key.Snapshot => "Druck",
-                System.Windows.Input.Key.Space => "Leertaste",
-                System.Windows.Input.Key.Return => "Eingabe",
+                System.Windows.Input.Key.Snapshot => Lang.T("Druck", "PrtSc"),
+                System.Windows.Input.Key.Space => Lang.T("Leertaste", "Space"),
+                System.Windows.Input.Key.Return => Lang.T("Eingabe", "Enter"),
                 System.Windows.Input.Key.Escape => "Esc",
-                System.Windows.Input.Key.Back => "Rücktaste",
-                System.Windows.Input.Key.Delete => "Entf",
-                System.Windows.Input.Key.Insert => "Einfg",
-                System.Windows.Input.Key.Home => "Pos1",
-                System.Windows.Input.Key.End => "Ende",
-                System.Windows.Input.Key.PageUp => "BildAuf",
-                System.Windows.Input.Key.PageDown => "BildAb",
+                System.Windows.Input.Key.Back => Lang.T("Rücktaste", "Backspace"),
+                System.Windows.Input.Key.Delete => Lang.T("Entf", "Del"),
+                System.Windows.Input.Key.Insert => Lang.T("Einfg", "Ins"),
+                System.Windows.Input.Key.Home => Lang.T("Pos1", "Home"),
+                System.Windows.Input.Key.End => Lang.T("Ende", "End"),
+                System.Windows.Input.Key.PageUp => Lang.T("BildAuf", "PgUp"),
+                System.Windows.Input.Key.PageDown => Lang.T("BildAb", "PgDn"),
                 System.Windows.Input.Key.Pause => "Pause",
-                System.Windows.Input.Key.Scroll => "Rollen",
+                System.Windows.Input.Key.Scroll => Lang.T("Rollen", "ScrLk"),
                 System.Windows.Input.Key.OemPlus => "+",
                 System.Windows.Input.Key.OemMinus => "-",
                 System.Windows.Input.Key.OemComma => ",",
@@ -81,14 +81,14 @@ namespace Glut.Core
         public const string Ocr = "ocr";
         public const string Delayed = "delayed";
 
-        public static readonly (string Id, string Label)[] All =
+        public static (string Id, string Label)[] All => new[]
         {
-            (Region, "Bereich aufnehmen"),
-            (Window, "Aktives Fenster aufnehmen"),
-            (Fullscreen, "Ganzen Bildschirm aufnehmen"),
-            (Claude, "Bereich → direkt an die KI"),
-            (Ocr, "Bereich → Text erkennen"),
-            (Delayed, "Verzögerte Aufnahme"),
+            (Region, Lang.T("Bereich aufnehmen", "Capture region")),
+            (Window, Lang.T("Aktives Fenster aufnehmen", "Capture active window")),
+            (Fullscreen, Lang.T("Ganzen Bildschirm aufnehmen", "Capture full screen")),
+            (Claude, Lang.T("Bereich → direkt an die KI", "Region → straight to the AI")),
+            (Ocr, Lang.T("Bereich → Text erkennen", "Region → recognize text")),
+            (Delayed, Lang.T("Verzögerte Aufnahme", "Delayed capture")),
         };
 
         public static string Label(string id) => All.FirstOrDefault(a => a.Id == id).Label ?? id;
@@ -107,6 +107,8 @@ namespace Glut.Core
 
     public class AppSettings
     {
+        /// <summary>Sprache der Oberfläche: „auto“ (wie Windows), „de“ oder „en“.</summary>
+        public string Language { get; set; } = Lang.Auto;
         public Dictionary<string, HotkeyBinding> Hotkeys { get; set; } = Actions.Defaults();
         public string SaveFolder { get; set; } =
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Glut");
@@ -129,13 +131,29 @@ namespace Glut.Core
         public int DefaultTemplateIndex { get; set; } = -1;
         public List<PromptTemplate> Templates { get; set; } = DefaultTemplates();
 
-        public static List<PromptTemplate> DefaultTemplates() => new()
+        private static readonly ((string Name, string Text) De, (string Name, string Text) En)[] BuiltInTemplates =
         {
-            new PromptTemplate { Name = "Fehler erklären", Text = "Erkläre mir diesen Fehler und wie ich ihn behebe:" },
-            new PromptTemplate { Name = "Text übersetzen", Text = "Übersetze den Text auf diesem Screenshot ins Deutsche:" },
-            new PromptTemplate { Name = "Was ist falsch?", Text = "Was ist auf diesem Screenshot falsch oder auffällig?" },
-            new PromptTemplate { Name = "Design-Feedback", Text = "Gib mir kurzes, konkretes Design-Feedback zu diesem Screenshot:" },
+            (("Fehler erklären", "Erkläre mir diesen Fehler und wie ich ihn behebe:"), ("Explain error", "Explain this error and how to fix it:")),
+            (("Text übersetzen", "Übersetze den Text auf diesem Screenshot ins Deutsche:"), ("Translate text", "Translate the text in this screenshot into English:")),
+            (("Was ist falsch?", "Was ist auf diesem Screenshot falsch oder auffällig?"), ("What is wrong?", "What is wrong or unusual in this screenshot?")),
+            (("Design-Feedback", "Gib mir kurzes, konkretes Design-Feedback zu diesem Screenshot:"), ("Design feedback", "Give me short, specific design feedback on this screenshot:")),
         };
+
+        public static List<PromptTemplate> DefaultTemplates() => BuiltInTemplates
+            .Select(b => Lang.IsEnglish ? b.En : b.De)
+            .Select(b => new PromptTemplate { Name = b.Name, Text = b.Text }).ToList();
+
+        /// <summary>Übersetzt mitgelieferte Vorlagen beim Sprachwechsel. Selbst geänderte Namen und Texte bleiben, wie sie sind.</summary>
+        public void TranslateTemplates(bool toEnglish)
+        {
+            foreach (var t in Templates)
+                foreach (var b in BuiltInTemplates)
+                {
+                    var (from, to) = toEnglish ? (b.De, b.En) : (b.En, b.De);
+                    if (t.Name == from.Name) t.Name = to.Name;
+                    if (t.Text == from.Text) t.Text = to.Text;
+                }
+        }
 
         // ---- Laden / Speichern ----
         public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Glut");
@@ -152,6 +170,7 @@ namespace Glut.Core
                     // Fehlende Aktionen (z. B. nach einem Update) mit Standard füllen
                     foreach (var kv in Actions.Defaults())
                         if (!s.Hotkeys.ContainsKey(kv.Key)) s.Hotkeys[kv.Key] = kv.Value;
+                    Lang.Set(s.Language);
                     s.Templates ??= DefaultTemplates();
                     if (string.IsNullOrWhiteSpace(s.AiTargetId)) s.AiTargetId = "claude";
                     foreach (var t in s.Templates) t.Hotkey ??= new HotkeyBinding();

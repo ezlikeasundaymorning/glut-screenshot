@@ -16,7 +16,7 @@ namespace GlutMcp
     internal static class Program
     {
         private const string PipeName = "Glut.Screenshot.Mcp";
-        private const string ServerVersion = "0.2.2";
+        private static readonly string ServerVersion = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
         private static readonly string[] KnownProtocols = { "2025-06-18", "2025-03-26", "2024-11-05" };
 
         private static TextWriter _out;
@@ -82,7 +82,7 @@ namespace GlutMcp
                 ["protocolVersion"] = version,
                 ["capabilities"] = new JsonObject { ["tools"] = new JsonObject() },
                 ["serverInfo"] = new JsonObject { ["name"] = "glut", ["version"] = ServerVersion },
-                ["instructions"] = "Glut ist die Screenshot-App des Nutzers. Mit get_latest_screenshot siehst du den Screenshot, den der Nutzer zuletzt aufgenommen hat (z. B. wenn er sagt „schau dir meinen Screenshot an“). Mit capture_screenshot bittest du den Nutzer, jetzt einen Bereich auszuwählen."
+                ["instructions"] = "Glut is the screenshot app of the user. get_latest_screenshot shows you the screenshot the user took last (e.g. when they say \"look at my screenshot\", in any language). capture_screenshot asks the user to select a region now."
             };
         }
 
@@ -93,16 +93,16 @@ namespace GlutMcp
                 new JsonObject
                 {
                     ["name"] = "get_latest_screenshot",
-                    ["title"] = "Letzten Screenshot abrufen",
-                    ["description"] = "Gibt den Screenshot zurück, den der Nutzer zuletzt mit Glut aufgenommen hat, inklusive Markierungen aus dem Editor. Nutze das, wenn der Nutzer sich auf „meinen Screenshot“, „das Bild“ oder „was ich gerade aufgenommen habe“ bezieht. Sensible Daten (E-Mail, IBAN, Telefon, API-Schlüssel) können vorher geschwärzt worden sein.",
+                    ["title"] = "Get latest screenshot",
+                    ["description"] = "Returns the screenshot the user last took with Glut, including annotations made in the editor. Use it when the user refers to \"my screenshot\", \"the image\" or \"what I just captured\". Sensitive data (email, IBAN, phone number, API keys) may have been redacted first.",
                     ["inputSchema"] = new JsonObject { ["type"] = "object", ["properties"] = new JsonObject() },
                     ["annotations"] = new JsonObject { ["readOnlyHint"] = true, ["openWorldHint"] = false }
                 },
                 new JsonObject
                 {
                     ["name"] = "capture_screenshot",
-                    ["title"] = "Neuen Screenshot anfordern",
-                    ["description"] = "Nimmt jetzt einen neuen Screenshot auf. mode=\"region\" (Standard): Der Nutzer zieht einen Bereich auf und kann mit Esc ablehnen – die Antwort kommt erst danach. mode=\"screen\": bittet um den ganzen Monitor, der Nutzer muss das mit Strg+Eingabe erlauben. Nur aufrufen, wenn der Nutzer etwas auf seinem Bildschirm zeigen möchte.",
+                    ["title"] = "Request a new screenshot",
+                    ["description"] = "Takes a new screenshot now. mode=\"region\" (default): the user drags a region and can decline with Esc; the reply only arrives afterwards. mode=\"screen\": asks for the whole monitor, which the user has to allow with Ctrl+Enter. Only call this when the user wants to show something on their screen.",
                     ["inputSchema"] = new JsonObject
                     {
                         ["type"] = "object",
@@ -112,7 +112,7 @@ namespace GlutMcp
                             {
                                 ["type"] = "string",
                                 ["enum"] = new JsonArray("region", "screen"),
-                                ["description"] = "region = Nutzer wählt Bereich (Standard), screen = ganzer Monitor (Nutzer muss zustimmen)"
+                                ["description"] = "region = user selects a region (default), screen = whole monitor (user has to agree)"
                             }
                         }
                     },
@@ -131,25 +131,25 @@ namespace GlutMcp
                 "capture_screenshot" => JsonSerializer.Serialize(new { cmd = "capture", mode = args?["mode"]?.GetValue<string>() == "screen" ? "screen" : "region" }),
                 _ => null
             };
-            if (request == null) return ToolError("Unbekanntes Tool: " + name);
+            if (request == null) return ToolError("Unknown tool: " + name);
 
             // Bereichsauswahl wartet auf den Nutzer → großzügiges Zeitlimit
             var timeout = name == "capture_screenshot" ? TimeSpan.FromMinutes(3) : TimeSpan.FromSeconds(30);
             JsonNode reply;
             try { reply = await AskGlut(request, timeout); }
-            catch (TimeoutException) { return ToolError("Glut läuft, hat aber nicht rechtzeitig geantwortet."); }
-            catch (Exception) { return ToolError("Glut läuft nicht. Bitte den Nutzer, die Glut-App zu starten (Symbol im Infobereich der Taskleiste)."); }
+            catch (TimeoutException) { return ToolError("Glut is running but did not answer in time."); }
+            catch (Exception) { return ToolError("Glut is not running. Ask the user to start the Glut app (icon in the notification area of the taskbar)."); }
 
             if (reply?["ok"]?.GetValue<bool>() != true)
-                return ToolError(reply?["error"]?.GetValue<string>() ?? "Unbekannter Fehler in Glut.");
+                return ToolError(reply?["error"]?.GetValue<string>() ?? "Unknown error in Glut.");
 
             int w = reply["width"].GetValue<int>(), h = reply["height"].GetValue<int>();
             int ow = reply["originalWidth"].GetValue<int>(), oh = reply["originalHeight"].GetValue<int>();
             int redacted = reply["redacted"]?.GetValue<int>() ?? 0;
-            var info = new StringBuilder($"Screenshot vom {reply["takenAt"]}, {ow} × {oh} px");
-            if (w != ow) info.Append($" (für die Übertragung auf {w} × {h} px verkleinert)");
+            var info = new StringBuilder($"Screenshot taken {reply["takenAt"]}, {ow} × {oh} px");
+            if (w != ow) info.Append($" (scaled down to {w} × {h} px for transfer)");
             info.Append('.');
-            if (redacted > 0) info.Append($" {redacted} sensible Stelle(n) wurden geschwärzt ({reply["redactedKinds"]}); schwarze Balken sind Absicht.");
+            if (redacted > 0) info.Append($" {redacted} sensitive item(s) were redacted ({reply["redactedKinds"]}); the black bars are intentional.");
 
             return new JsonObject
             {
@@ -173,7 +173,7 @@ namespace GlutMcp
             using var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
             // Verbindungs-Timeout heißt: Glut läuft nicht (kein TimeoutException, das steht für „antwortet nicht“)
             try { await pipe.ConnectAsync(1500); }
-            catch (TimeoutException) { throw new IOException("Glut läuft nicht."); }
+            catch (TimeoutException) { throw new IOException("Glut is not running."); }
             var bytes = Encoding.UTF8.GetBytes(request + "\n");
             await pipe.WriteAsync(bytes);
             await pipe.FlushAsync();

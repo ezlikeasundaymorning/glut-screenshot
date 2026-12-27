@@ -1,0 +1,6 @@
+<Project>
+  <!-- Eine Versionsnummer für Glut und den MCP-Server -->
+  <PropertyGroup>
+    <Version>0.3.0</Version>
+  </PropertyGroup>
+</Project>

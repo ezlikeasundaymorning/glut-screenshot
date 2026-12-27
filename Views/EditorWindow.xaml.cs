@@ -39,10 +39,10 @@ namespace Glut.Views
         private double _zoom = 1; // 1 = 100 % (1 Bildpixel = 1 Bildschirmpixel)
         private readonly DateTime _created = DateTime.Now;
 
-        private static readonly Dictionary<string, string> ToolNames = new()
+        private static Dictionary<string, string> ToolNames => new()
         {
-            ["arrow"] = "pfeil", ["rect"] = "rechteck", ["text"] = "text", ["marker"] = "marker",
-            ["pixel"] = "verpixeln", ["black"] = "schwärzen", ["crop"] = "zuschneiden"
+            ["arrow"] = Lang.T("pfeil", "arrow"), ["rect"] = Lang.T("rechteck", "rectangle"), ["text"] = "text", ["marker"] = Lang.T("marker", "highlight"),
+            ["pixel"] = Lang.T("verpixeln", "pixelate"), ["black"] = Lang.T("schwärzen", "redact"), ["crop"] = Lang.T("zuschneiden", "crop")
         };
 
         public EditorWindow(BitmapSource image, List<SensitiveHit> sensitive = null, int? reviewTemplateIndex = null)
@@ -50,8 +50,8 @@ namespace Glut.Views
             InitializeComponent();
             Icon = AppIcon.WindowIcon;
             var ai = App.Instance.Ai;
-            BtnClaude.Content = $"An {ai.Name}";
-            BtnRedactSend.Content = $"Schwärzen & an {ai.Name} senden";
+            BtnClaude.Content = Lang.T($"An {ai.Name}", $"Send to {ai.Name}");
+            BtnRedactSend.Content = Lang.T($"Schwärzen & an {ai.Name} senden", $"Redact & send to {ai.Name}");
             _color = ColOrange.Background;
             _reviewTemplate = reviewTemplateIndex ?? (sensitive != null ? -1 : null);
             _checked = sensitive != null;
@@ -137,7 +137,7 @@ namespace Glut.Views
         {
             if (StatusText == null || _base == null) return;
             StatusText.Text = $"{_base.PixelWidth} × {_base.PixelHeight} px · {Math.Round(_zoom * 100)} % · {ToolNames.GetValueOrDefault(_tool, _tool)}";
-            StatusText.ToolTip = "Strg+Mausrad = Zoom, Strg+0 = 100 %";
+            StatusText.ToolTip = Lang.T("Strg+Mausrad = Zoom, Strg+0 = 100 %", "Ctrl+mouse wheel = zoom, Ctrl+0 = 100 %");
         }
 
         private void MarkDirty()
@@ -153,13 +153,13 @@ namespace Glut.Views
             CommitText();
             if (_unsaved && !App.Instance.SuppressPrompts)
             {
-                var answer = MessageBox.Show(this, "Deine Markierungen sind noch nicht gespeichert, kopiert oder gesendet.\n\nJetzt speichern?",
+                var answer = MessageBox.Show(this, Lang.T("Deine Markierungen sind noch nicht gespeichert, kopiert oder gesendet.\n\nJetzt speichern?", "Your annotations have not been saved, copied or sent yet.\n\nSave them now?"),
                     "Glut", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Yes);
                 if (answer == MessageBoxResult.Cancel) e.Cancel = true;
                 else if (answer == MessageBoxResult.Yes)
                 {
                     try { Save(null); }
-                    catch (Exception ex) { e.Cancel = true; Toast.Show("Nicht gespeichert", ex.Message, ToastKind.Error, 6); }
+                    catch (Exception ex) { e.Cancel = true; Toast.Show(Lang.T("Nicht gespeichert", "Not saved"), ex.Message, ToastKind.Error, 6); }
                 }
             }
             base.OnClosing(e);
@@ -421,15 +421,15 @@ namespace Glut.Views
 
         private async void OnScanSensitive(object sender, RoutedEventArgs e)
         {
-            var toast = Toast.Show("Prüfung", "Suche nach sensiblen Daten …", ToastKind.Info, 0);
+            var toast = Toast.Show(Lang.T("Prüfung", "Check"), Lang.T("Suche nach sensiblen Daten …", "Looking for sensitive data …"), ToastKind.Info, 0);
             try
             {
                 var hits = Ocr.FindSensitive(await Ocr.RecognizeAsync(Flatten()));
-                if (hits.Count == 0) { toast.Update("Prüfung", "Keine sensiblen Daten gefunden.", ToastKind.Success); toast.CloseAfter(3); return; }
+                if (hits.Count == 0) { toast.Update(Lang.T("Prüfung", "Check"), Lang.T("Keine sensiblen Daten gefunden.", "No sensitive data found."), ToastKind.Success); toast.CloseAfter(3); return; }
                 Toast.Hide(toast);
                 ShowSuggestions(hits);
             }
-            catch (Exception ex) { toast.Update("Fehler", ex.Message, ToastKind.Error); toast.CloseAfter(6); }
+            catch (Exception ex) { toast.Update(Lang.T("Fehler", "Error"), ex.Message, ToastKind.Error); toast.CloseAfter(6); }
         }
 
         private void ShowSuggestions(List<SensitiveHit> hits)
@@ -446,7 +446,7 @@ namespace Glut.Views
                     StrokeDashArray = new DoubleCollection { 4, 2 },
                     Fill = new SolidColorBrush(Color.FromArgb(0x66, 0xE5, 0x53, 0x4B)),
                     Cursor = Cursors.Hand,
-                    ToolTip = $"{hit.Kind}: {hit.Value}  ·  klicken = ausschließen"
+                    ToolTip = $"{Lang.Kind(hit.Kind)}: {hit.Value}  ·  {Lang.T("klicken = ausschließen", "click = exclude")}"
                 };
                 Place(r, hit.Box);
                 r.MouseLeftButtonDown += (_, ev) =>
@@ -466,9 +466,10 @@ namespace Glut.Views
         private void UpdateBanner()
         {
             if (_suggestions.Count == 0) { Banner.Visibility = Visibility.Collapsed; return; }
-            var kinds = string.Join(", ", _suggestions.Select(s => s.Hit.Kind).Distinct());
+            var kinds = string.Join(", ", _suggestions.Select(s => Lang.Kind(s.Hit.Kind)).Distinct());
             int n = Accepted.Count();
-            BannerTitle.Text = $"// {_suggestions.Count} sensible Stelle{(_suggestions.Count == 1 ? "" : "n")}: {kinds} ({n} markiert)";
+            BannerTitle.Text = Lang.T($"// {_suggestions.Count} sensible Stelle{(_suggestions.Count == 1 ? "" : "n")}: {kinds} ({n} markiert)",
+                $"// {_suggestions.Count} sensitive item{(_suggestions.Count == 1 ? "" : "s")}: {kinds} ({n} selected)");
             bool review = _reviewTemplate != null;
             BtnRedactSend.Visibility = review ? Visibility.Visible : Visibility.Collapsed;
             BtnRedact.Style = review ? (Style)FindResource(typeof(Button)) : (Style)FindResource("AccentButton");
@@ -519,7 +520,7 @@ namespace Glut.Views
             App.Instance.SetLatest(flat, this);
             PrivateClipboard.SetImage(flat, false);
             _unsaved = false;
-            Toast.Show("Kopiert", "Screenshot liegt in der Zwischenablage.", ToastKind.Success, 2.5);
+            Toast.Show(Lang.T("Kopiert", "Copied"), Lang.T("Screenshot liegt in der Zwischenablage.", "The screenshot is in the clipboard."), ToastKind.Success, 2.5);
         }
 
         private void OnSave(object sender, RoutedEventArgs e) => Save(null);
@@ -532,7 +533,7 @@ namespace Glut.Views
             {
                 InitialDirectory = s.SaveFolder,
                 FileName = DefaultFileName(s.Format),
-                Filter = "PNG-Bild|*.png|JPG-Bild|*.jpg",
+                Filter = Lang.T("PNG-Bild|*.png|JPG-Bild|*.jpg", "PNG image|*.png|JPG image|*.jpg"),
                 FilterIndex = s.Format == "jpg" ? 2 : 1
             };
             if (dlg.ShowDialog(this) == true) Save(dlg.FileName);
@@ -554,23 +555,23 @@ namespace Glut.Views
             File.WriteAllBytes(path, Img.Encode(flat, fmt, s.JpegQuality));
             _unsaved = false;
             DirtyMark.Visibility = Visibility.Collapsed;
-            Toast.Show("Gespeichert", path, ToastKind.Success, 4);
+            Toast.Show(Lang.T("Gespeichert", "Saved"), path, ToastKind.Success, 4);
         }
 
         private async void OnOcr(object sender, RoutedEventArgs e)
         {
-            var toast = Toast.Show("Texterkennung", "Text wird erkannt …", ToastKind.Info, 0);
+            var toast = Toast.Show(Lang.T("Texterkennung", "Text recognition"), Lang.T("Text wird erkannt …", "Recognizing text …"), ToastKind.Info, 0);
             try
             {
                 var text = Ocr.ToText(await Ocr.RecognizeAsync(Flatten()));
-                if (string.IsNullOrWhiteSpace(text)) toast.Update("Texterkennung", "Kein Text gefunden.", ToastKind.Error);
+                if (string.IsNullOrWhiteSpace(text)) toast.Update(Lang.T("Texterkennung", "Text recognition"), Lang.T("Kein Text gefunden.", "No text found."), ToastKind.Error);
                 else
                 {
                     PrivateClipboard.Retry(() => Clipboard.SetText(text));
-                    toast.Update("Text kopiert", text.Length > 140 ? text[..140] + " …" : text, ToastKind.Success);
+                    toast.Update(Lang.T("Text kopiert", "Text copied"), text.Length > 140 ? text[..140] + " …" : text, ToastKind.Success);
                 }
             }
-            catch (Exception ex) { toast.Update("Fehler", ex.Message, ToastKind.Error); }
+            catch (Exception ex) { toast.Update(Lang.T("Fehler", "Error"), ex.Message, ToastKind.Error); }
             toast.CloseAfter(5);
         }
 
@@ -580,7 +581,7 @@ namespace Glut.Views
         private void OnClaudeMenu(object sender, RoutedEventArgs e)
         {
             var menu = new ContextMenu { PlacementTarget = BtnClaudeMenu, Placement = PlacementMode.Top };
-            var none = new MenuItem { Header = "ohne Begleittext" };
+            var none = new MenuItem { Header = Lang.T("ohne Begleittext", "without a prompt") };
             none.Click += async (_, _) => await Send(-1);
             menu.Items.Add(none);
             var templates = App.Instance.Settings.Templates;
@@ -622,7 +623,7 @@ namespace Glut.Views
             catch (Exception ex)
             {
                 if (App.Instance.SuppressPrompts) return false;
-                return MessageBox.Show(this, $"Die Prüfung auf sensible Daten hat nicht funktioniert:\n{ex.Message}\n\nTrotzdem ungeprüft senden?",
+                return MessageBox.Show(this, Lang.T($"Die Prüfung auf sensible Daten hat nicht funktioniert:\n{ex.Message}\n\nTrotzdem ungeprüft senden?", $"The check for sensitive data did not work:\n{ex.Message}\n\nSend it unchecked anyway?"),
                     "Glut", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
             }
             _checked = true;

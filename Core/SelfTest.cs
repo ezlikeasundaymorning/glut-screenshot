@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Glut.Views;
@@ -16,11 +18,13 @@ namespace Glut.Core
     /// </summary>
     public static class SelfTest
     {
-        public static async Task Run(string outDir)
+        public static async Task<int> Run(string outDir)
         {
             Directory.CreateDirectory(outDir);
             var log = new StringBuilder();
             int fails = 0;
+            void Skip(string name, string why) => log.AppendLine($"SKIP  {name}  –  {why}");
+            Lang.Set(Lang.De); // Vergleichstexte sind deutsch, Englisch wird in Abschnitt 9 geprüft
             void Check(string name, bool ok, string detail = "")
             {
                 log.AppendLine($"{(ok ? "OK  " : "FAIL")}  {name}{(detail.Length > 0 ? "  –  " + detail : "")}");
@@ -102,17 +106,28 @@ namespace Glut.Core
                 // 4) Texterkennung + sensible Daten auf einem erzeugten Testbild
                 var sample = RenderSample();
                 Save(sample, Path.Combine(outDir, "testbild.png"));
+                bool ocr = Ocr.IsAvailable;
+                var hits = new List<SensitiveHit>();
+                if (!ocr)
+                {
+                    // Z. B. auf Build-Servern ohne Sprachpaket: Editor und Schwärzen trotzdem mit einer festen Stelle prüfen
+                    Skip("OCR und sensible Daten", "auf diesem Rechner ist keine Windows-Texterkennung installiert");
+                    hits.Add(new SensitiveHit("E-Mail", "max.mustermann@example.com", new Rect(135, 30, 330, 34)));
+                }
+                else
+                {
                 var lines = await Ocr.RecognizeAsync(sample);
                 var text = Ocr.ToText(lines);
                 log.AppendLine("----- erkannter Text -----").AppendLine(text).AppendLine("--------------------------");
                 Check("OCR: Text erkannt", text.Contains("Kontakt") || text.Contains("Text"));
-                var hits = Ocr.FindSensitive(lines);
+                hits = Ocr.FindSensitive(lines);
                 var kinds = string.Join(", ", hits.Select(h => $"{h.Kind}={h.Value}"));
                 Check("Sensibel: E-Mail", hits.Any(h => h.Kind == "E-Mail"), kinds);
                 Check("Sensibel: IBAN", hits.Any(h => h.Kind == "IBAN"));
                 Check("Sensibel: Telefon", hits.Any(h => h.Kind == "Telefon"));
                 Check("Sensibel: API-Schlüssel", hits.Any(h => h.Kind == "API-Schlüssel"));
                 Check("Sensibel: normaler Text bleibt unmarkiert", !hits.Any(h => h.Value.Contains("Normaler")));
+                }
 
                 // 4b) Automatisches Schwärzen und Verkleinern für den MCP-Server
                 var auto = Img.FillBlack(sample, hits.Select(h => h.Box));
@@ -174,10 +189,13 @@ namespace Glut.Core
                 var refused = await App.Instance.HandleMcpRequest("latest", "");
                 Check("MCP: ohne Texterkennung wird nichts übergeben", !refused.Ok && refused.Data == null, refused.Error);
                 Ocr.SimulateFailure = false;
+                if (ocr)
+                {
                 Check("Senden: Funde halten das Senden an", !await plain.CheckBeforeSend(sample, -1));
                 Check("Senden: nach der Prüfung geht es weiter", await plain.CheckBeforeSend(sample, -1));
                 var given = await App.Instance.HandleMcpRequest("latest", "");
                 Check("MCP: mit Texterkennung automatisch geschwärzt", given.Ok && given.Redacted == hits.Count, $"{given.Redacted} von {hits.Count}");
+                }
                 plain.Close();
 
                 // 5e) Anfragen einer KI: Tippen gibt den Bildschirm nicht frei
@@ -219,6 +237,40 @@ namespace Glut.Core
                 SaveWindow(toast, Path.Combine(outDir, "toast.png"));
                 toast.Close();
 
+                // 9) Englische Oberfläche mit frischen Einstellungen (nur im Speicher)
+                Lang.Set(Lang.En);
+                App.Instance.Settings = new AppSettings { Language = Lang.En };
+                var hkEn = App.Instance.Settings.Hotkeys[Actions.Region].ToString();
+                Check("Sprache: Hotkeys englisch", hkEn == "Ctrl+Shift+1", hkEn);
+                Check("Sprache: Windows auf Deutsch → Deutsch, sonst Englisch",
+                    Lang.IsGerman(new System.Globalization.CultureInfo("de-AT")) && !Lang.IsGerman(new System.Globalization.CultureInfo("fr-FR")) && Lang.Resolve(Lang.En) && !Lang.Resolve(Lang.De));
+                void CheckEnglish(string what, IEnumerable<string> texts)
+                {
+                    var all = texts.Distinct().Where(t => t != "Deutsch" && t != "// Sprache / Language").ToList();
+                    var german = all.Where(t => System.Text.RegularExpressions.Regex.IsMatch(t, @"[äöüÄÖÜß„]|\b(der|die|das|und|oder|mit|ohne|nicht|wird|Bereich|Fenster|Speichern|Strg|Umschalt|Vorlage|frei|An|kopieren|Ordner)\b")).ToList();
+                    Check($"Sprache: {what} vollständig englisch", all.Count > 5 && german.Count == 0, german.Count == 0 ? $"{all.Count} Texte" : string.Join(" | ", german));
+                }
+                var settingsEn = new SettingsWindow { ShowActivated = false };
+                settingsEn.Show();
+                await Task.Delay(500);
+                SaveWindow(settingsEn, Path.Combine(outDir, "einstellungen_en.png"));
+                CheckEnglish("Einstellungen", Texts(settingsEn));
+                settingsEn.Close();
+                var editorEn = new EditorWindow(sample, hits, -1) { ShowActivated = false };
+                editorEn.Show();
+                await Task.Delay(500);
+                SaveWindow(editorEn, Path.Combine(outDir, "editor_en.png"));
+                CheckEnglish("Editor", Texts(editorEn));
+                editorEn.Close();
+                CheckEnglish("Aktionen im Tray-Menü", Actions.All.Select(a => a.Label));
+
+                var tpl = new AppSettings();
+                tpl.Templates[1].Text = "My own text";
+                tpl.TranslateTemplates(toEnglish: false);
+                Check("Sprache: Vorlagen wechseln mit, eigene Texte bleiben",
+                    tpl.Templates[0].Name == "Fehler erklären" && tpl.Templates[1].Name == "Text übersetzen" && tpl.Templates[1].Text == "My own text");
+                Lang.Set(Lang.De);
+
                 // 8) Claude-Fenster
                 var claude = ClaudeSender.FindClaudeWindow();
                 log.AppendLine($"INFO  Claude-Fenster gefunden: {(claude != IntPtr.Zero ? "ja" : "nein")}");
@@ -231,6 +283,18 @@ namespace Glut.Core
 
             log.AppendLine($"== {fails} Fehler ==");
             File.WriteAllText(Path.Combine(outDir, "bericht.txt"), log.ToString(), Encoding.UTF8);
+            return fails;
+        }
+
+        /// <summary>Alle Texte und Tooltips eines Fensters.</summary>
+        private static IEnumerable<string> Texts(DependencyObject o)
+        {
+            if (o is Window w) yield return w.Title;
+            if (o is TextBlock tb && !string.IsNullOrWhiteSpace(tb.Text)) yield return tb.Text;
+            if (o is ContentControl { Content: string s }) yield return s;
+            if (o is FrameworkElement { ToolTip: string tip }) yield return tip;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(o); i++)
+                foreach (var t in Texts(VisualTreeHelper.GetChild(o, i))) yield return t;
         }
 
         private static BitmapSource RenderSample()

@@ -32,12 +32,12 @@ namespace Glut.Views
             IsReadOnlyCaretVisible = false;
             Cursor = Cursors.Hand;
             Width = 210;
-            ToolTip = "Klicken und gewünschte Tastenkombination drücken";
+            ToolTip = Lang.T("Klicken und gewünschte Tastenkombination drücken", "Click and press the key combination you want");
             // Während der Aufnahme alle globalen Hotkeys abmelden, sonst fängt Windows die Kombination ab
             GotKeyboardFocus += (_, _) =>
             {
                 _before = _binding.Clone();
-                Text = "Tasten drücken …";
+                Text = Lang.T("Tasten drücken …", "Press keys …");
                 App.Instance.Hotkeys.UnregisterAll();
             };
             LostKeyboardFocus += (_, _) =>
@@ -98,7 +98,7 @@ namespace Glut.Views
             bool standalone = key == Key.Snapshot || key == Key.Pause || key == Key.Scroll || (key >= Key.F1 && key <= Key.F24);
             if (m == 0 && !standalone)
             {
-                Text = "Bitte mit Strg, Alt, Umschalt oder Win kombinieren";
+                Text = Lang.T("Bitte mit Strg, Alt, Umschalt oder Win kombinieren", "Please combine with Ctrl, Alt, Shift or Win");
                 return;
             }
 
@@ -111,8 +111,8 @@ namespace Glut.Views
         private static string Preview(ModifierKeys mods, bool win)
         {
             var s = "";
-            if (mods.HasFlag(ModifierKeys.Control)) s += "Strg+";
-            if (mods.HasFlag(ModifierKeys.Shift)) s += "Umschalt+";
+            if (mods.HasFlag(ModifierKeys.Control)) s += Lang.T("Strg+", "Ctrl+");
+            if (mods.HasFlag(ModifierKeys.Shift)) s += Lang.T("Umschalt+", "Shift+");
             if (mods.HasFlag(ModifierKeys.Alt)) s += "Alt+";
             if (win) s += "Win+";
             return s;
