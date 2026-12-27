@@ -11,7 +11,7 @@ Die Oberfläche gibt es auf Deutsch und Englisch. Sie richtet sich nach der Wind
 
 1. Unter [Releases](https://github.com/ezlikeasundaymorning/glut-screenshot/releases/latest) die Datei `Glut-…-win-x64.zip` herunterladen.
 2. In einen beliebigen Ordner entpacken, z. B. `C:\Programme\Glut` oder `C:\Tools\Glut`.
-3. `Glut.exe` starten. Glut läuft danach im Infobereich der Taskleiste (Rechtsklick auf das Symbol = Menü).
+3. `Glut.exe` starten. Beim ersten Mal zeigt ein Willkommensfenster das Wichtigste. Glut läuft danach im Infobereich der Taskleiste (Rechtsklick auf das Symbol = Menü).
 
 Es wird nichts installiert und kein .NET benötigt. Voraussetzung: Windows 10 (ab 2004) oder Windows 11, 64 Bit.
 
@@ -19,7 +19,7 @@ Es wird nichts installiert und kein .NET benötigt. Voraussetzung: Windows 10 (a
 deshalb „Der Computer wurde durch Windows geschützt“ erscheinen. Dann auf **Weitere Informationen → Trotzdem ausführen**
 klicken. Wer sichergehen will, kann Glut auch selbst aus dem Quellcode bauen (siehe unten).
 
-**Mit Windows starten:** In den Einstellungen unter „// System“ einschalten.
+**Mit Windows starten, Eintrag im Startmenü:** In den Einstellungen unter „// System“ einschalten.
 
 **Updates:** Ebenfalls unter „// System“ kannst du nach einer neuen Version suchen, auf Wunsch einmal täglich automatisch (ab Werk aus).
 Glut ruft dafür nur die Release-Seite auf GitHub auf (GitHub sieht dabei wie bei jedem Aufruf deine IP-Adresse) und lädt nichts selbst herunter. Zum Aktualisieren Glut beenden und beide `.exe`-Dateien ersetzen.
@@ -47,6 +47,15 @@ Eine Lupe neben dem Mauszeiger hilft, den Pixel genau zu treffen.
 **Letzter Bereich:** `L` nimmt in der Auswahl noch einmal genau die Stelle vom letzten Mal, praktisch für Vorher-Nachher-Bilder.
 
 Bis Version 0.2.1 lagen „direkt an die KI“, „Text erkennen“ und „Verzögerte Aufnahme“ auf Strg+Umschalt+C/T/D. Bereits gespeicherte Hotkeys bleiben, wie sie sind.
+
+## Befehle im Terminal
+
+`Glut.exe region` startet eine Aufnahme. Läuft Glut schon, übernimmt das laufende Programm den Befehl, sonst startet es.
+
+`region` · `ai` (Bereich an die KI) · `ocr` · `pin` · `scroll` · `history` · `settings` · `quit`
+
+Den Bereich wählst immer du selbst, hier mit `Strg+Klick` für ein Fenster und `Strg+Eingabe` für den ganzen Monitor. Befehle, die ohne Auswahl
+aufnehmen, gibt es bewusst nicht: Sonst könnte ein anderes Programm oder eine KI mit Terminalzugriff unbemerkt deinen Bildschirm lesen.
 
 ## Editor
 

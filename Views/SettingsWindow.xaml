@@ -136,6 +136,7 @@
 
                     <TextBlock Style="{StaticResource SectionHeader}" Text="// System"/>
                     <CheckBox x:Name="ChkAutostart" Content="{c:Tr 'Glut mit Windows starten', 'Start Glut with Windows'}"/>
+                    <CheckBox x:Name="ChkStartMenu" Margin="0,8,0,0" Content="{c:Tr 'Glut im Startmenü anzeigen', 'Show Glut in the Start menu'}"/>
                     <CheckBox x:Name="ChkUpdates" Margin="0,8,0,0" Content="{c:Tr 'Einmal täglich nach neuen Versionen suchen', 'Look for new versions once a day'}"/>
                     <TextBlock Style="{StaticResource MutedText}" Margin="26,4,0,0" TextWrapping="Wrap"
                                Text="{c:Tr 'Glut fragt dafür die Release-Seite auf GitHub ab, wie beim Öffnen im Browser. Heruntergeladen wird nichts.', 'Glut asks the release page on GitHub, just like opening it in a browser. Nothing is downloaded.'}"/>

@@ -44,11 +44,14 @@ namespace Glut.Core
     public sealed class McpBridge : IDisposable
     {
         public const string PipeName = "Glut.Screenshot.Mcp";
+        /// <summary>Kennung für Befehle eines zweiten Glut-Starts (siehe <see cref="AppCommands"/>).</summary>
+        public const string AppCommand = "app";
+        private readonly string _pipeName;
         private readonly CancellationTokenSource _cts = new();
         private readonly Func<string, string, int, Task<McpReply>> _handler;
         private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
-        public McpBridge(Func<string, string, int, Task<McpReply>> handler) => _handler = handler;
+        public McpBridge(Func<string, string, int, Task<McpReply>> handler, string pipeName = PipeName) => (_handler, _pipeName) = (handler, pipeName);
 
         public void Start() => Task.Run(Loop);
 
@@ -59,7 +62,7 @@ namespace Glut.Core
                 NamedPipeServerStream server = null;
                 try
                 {
-                    server = new NamedPipeServerStream(PipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
+                    server = new NamedPipeServerStream(_pipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
                         PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                     await server.WaitForConnectionAsync(_cts.Token);
                     var s = server;

@@ -300,6 +300,40 @@ namespace Glut.Core
                 Check("Letzter Bereich: nicht mehr ganz sichtbar → nicht angeboten", SelectionOverlay.LastInImage(shifted) == null);
                 SelectionOverlay.LastArea = null;
 
+                // Befehle im Terminal
+                bool Parses(string arg, string expected) => AppCommands.TryParse(new[] { arg }, out var c) && c == expected;
+                Check("Befehle: bekannte", Parses("region", Actions.Region) && Parses("AI", Actions.Claude) && Parses("settings", AppCommands.Settings) && AppCommands.TryParse(Array.Empty<string>(), out var noCommand) && noCommand == null);
+                Check("Befehle: nichts ohne Auswahl aufnehmen", !AppCommands.TryParse(new[] { "fullscreen" }, out _) && !AppCommands.TryParse(new[] { "window" }, out _)
+                    && !AppCommands.IsAllowed(Actions.Fullscreen) && !AppCommands.IsAllowed(Actions.Window) && !AppCommands.IsAllowed(Actions.Delayed) && !AppCommands.IsAllowed(null));
+                Check("Befehle: Unbekanntes zeigt die Hilfe", !AppCommands.TryParse(new[] { "--help" }, out _) && !AppCommands.TryParse(new[] { "region", "x" }, out _) && AppCommands.Help.Contains("glut region"));
+                string received = null;
+                var pipeName = "Glut.Selftest." + Environment.ProcessId;
+                using (var bridge = new McpBridge((cmd, mode, _) => { received = cmd + ":" + mode; return Task.FromResult(new McpReply { Ok = mode == Actions.Region }); }, pipeName))
+                {
+                    bridge.Start();
+                    Check("Befehle: Weitergabe an das laufende Glut", await Task.Run(() => AppCommands.TrySend(Actions.Region, pipeName)) && received == "app:region", received ?? "nichts angekommen");
+                    Check("Befehle: Ablehnung wird erkannt", !await Task.Run(() => AppCommands.TrySend("fullscreen", pipeName)));
+                }
+
+                // Startmenü (Verknüpfung nur im Testordner)
+                var link = Path.Combine(outDir, "Glut-Test.lnk");
+                File.Delete(link);
+                StartMenu.Set(true, link);
+                Check("Startmenü: Verknüpfung anlegen", StartMenu.IsEnabled(link), StartMenu.Target(link) ?? "fehlt");
+                StartMenu.Set(false, link);
+                Check("Startmenü: Verknüpfung entfernen", !File.Exists(link) && !StartMenu.IsEnabled(link));
+
+                // Willkommensfenster
+                AppSettings.Load(Path.Combine(outDir, "gibt-es-nicht.json"));
+                Check("Willkommen: nur beim ersten Start", AppSettings.FirstRun);
+                Lang.Set(Lang.De);
+                var welcome = new WelcomeWindow(new[] { "Strg+Umschalt+1 (Bereich aufnehmen)" }) { ShowActivated = false };
+                welcome.Show();
+                await Task.Delay(500);
+                SaveWindow(welcome, Path.Combine(outDir, "willkommen.png"));
+                Check("Willkommen: Updates nicht vorausgewählt", ((CheckBox)welcome.FindName("ChkUpdates")).IsChecked == new AppSettings().CheckForUpdates || App.Instance.Settings.CheckForUpdates);
+                welcome.Close();
+
                 // Update-Hinweis (Vergleich ohne Netz)
                 Check("Update: Version aus der Weiterleitung", UpdateCheck.VersionFrom(new Uri("https://github.com/a/b/releases/tag/v1.10.2")) == new Version(1, 10, 2)
                     && UpdateCheck.VersionFrom(new Uri("https://github.com/login")) == null && UpdateCheck.VersionFrom(null) == null);
@@ -519,7 +553,7 @@ namespace Glut.Core
                     await Task.Delay(400);
                     SaveWindow(settings, Path.Combine(outDir, "einstellungen_ki.png"));
                 }
-                foreach (var name in new[] { "ChkSensitive", "ChkRestore", "ChkMcp", "ChkMcpHistory", "ChkAutostart", "ChkUpdates" })
+                foreach (var name in new[] { "ChkSensitive", "ChkRestore", "ChkMcp", "ChkMcpHistory", "ChkAutostart", "ChkStartMenu", "ChkUpdates" })
                 {
                     var chk = (FrameworkElement)settings.FindName(name);
                     var parent = (FrameworkElement)chk.Parent;
@@ -565,6 +599,12 @@ namespace Glut.Core
                 SaveWindow(editorEn, Path.Combine(outDir, "editor_en.png"));
                 CheckEnglish("Editor", Texts(editorEn));
                 editorEn.Close();
+                var welcomeEn = new WelcomeWindow(Array.Empty<string>()) { ShowActivated = false };
+                welcomeEn.Show();
+                await Task.Delay(400);
+                SaveWindow(welcomeEn, Path.Combine(outDir, "willkommen_en.png"));
+                CheckEnglish("Willkommen", Texts(welcomeEn));
+                welcomeEn.Close();
                 var historyEn = new HistoryWindow { ShowActivated = false };
                 historyEn.Show();
                 await Task.Delay(300);

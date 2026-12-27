@@ -44,13 +44,23 @@ namespace Glut
             }
 
             Settings = AppSettings.Load();
+            if (!AppCommands.TryParse(e.Args, out var command))
+            {
+                MessageBox.Show(AppCommands.Help, "Glut");
+                Shutdown();
+                return;
+            }
             _singleInstance = new Mutex(true, "Glut.Screenshot.SingleInstance", out bool first);
             if (!first)
             {
+                // Glut läuft schon: Befehl weiterreichen, ohne Befehl die Einstellungen zeigen
+                if (AppCommands.TrySend(command ?? AppCommands.Show)) { Shutdown(); return; }
                 MessageBox.Show(Lang.T("Glut läuft bereits – das Symbol findest du im Infobereich der Taskleiste.", "Glut is already running. You will find its icon in the notification area of the taskbar."), "Glut");
                 Shutdown();
                 return;
             }
+
+            if (command == AppCommands.Quit) { Shutdown(); return; }
 
             DispatcherUnhandledException += (_, ex) =>
             {
@@ -72,17 +82,46 @@ namespace Glut
             var failed = RegisterHotkeys();
 
             _windows = new WindowCapture();
-            _mcp = new McpBridge(HandleMcpRequest);
+            _mcp = new McpBridge(HandlePipeRequest);
             _mcp.Start();
             StartUpdateTimer();
 
             if (AppSettings.BrokenFile != null)
                 Toast.Show(Lang.T("Einstellungen zurückgesetzt", "Settings were reset"), Lang.T($"Die Einstellungsdatei war beschädigt. Glut läuft mit Standardwerten, die alte Datei liegt hier: {AppSettings.BrokenFile}", $"The settings file was damaged. Glut is using the defaults, the old file is here: {AppSettings.BrokenFile}"), ToastKind.Error, 15);
+            else if (command != null) { } // keine Meldung, sie wäre mit auf dem Bild
+            else if (AppSettings.FirstRun)
+                new WelcomeWindow(failed).Show();
             else if (failed.Count > 0)
                 Toast.Show(Lang.T("Hotkey belegt", "Hotkey already in use"), string.Join(", ", failed) + Lang.T(" – bitte in den Einstellungen eine andere Kombination wählen.", " – please choose another combination in the settings."), ToastKind.Error, 8);
             else
                 Toast.Show(Lang.T("Glut läuft", "Glut is running"), Lang.T($"Bereich aufnehmen mit {Settings.Hotkeys[Actions.Region]}, an {Ai.Name} senden mit {Settings.Hotkeys[Actions.Claude]}.",
                     $"Capture a region with {Settings.Hotkeys[Actions.Region]}, send to {Ai.Name} with {Settings.Hotkeys[Actions.Claude]}."), ToastKind.Info, 5);
+
+            if (command != null) RunCommand(command);
+        }
+
+        // ================= Befehle im Terminal =================
+
+        /// <summary>Die laufende Aktion kam über das Terminal: Auswahl mit den strengen Tasten wie bei Anfragen einer KI.</summary>
+        private bool _fromTerminal;
+
+        private Task<McpReply> HandlePipeRequest(string cmd, string mode, int id)
+        {
+            if (cmd != McpBridge.AppCommand) return HandleMcpRequest(cmd, mode, id);
+            if (!AppCommands.IsAllowed(mode)) return Task.FromResult(McpReply.Fail(Lang.T("Unbekannter Befehl: ", "Unknown command: ") + mode));
+            // Erst antworten, dann ausführen: der zweite Start soll nicht auf die Aufnahme warten
+            Dispatcher.InvokeAsync(() => RunCommand(mode), System.Windows.Threading.DispatcherPriority.Background);
+            return Task.FromResult(new McpReply { Ok = true });
+        }
+
+        private async void RunCommand(string command)
+        {
+            if (command is AppCommands.Show or AppCommands.Settings) { OpenSettings(); return; }
+            if (command == AppCommands.Quit) { Quit(); return; }
+            if (_busy) { await RunAction(command); return; } // beendet höchstens eine laufende Scrollaufnahme
+            _fromTerminal = true;
+            try { await RunAction(command); }
+            finally { _fromTerminal = false; }
         }
 
         // ================= Updates =================
@@ -482,8 +521,15 @@ namespace Glut
         }
 
         /// <summary>Auswahl ohne Eintrag im Verlauf: das Bild und seine Stelle auf dem Bildschirm.</summary>
-        private static async Task<(BitmapSource Image, Int32Rect Area)> SelectArea(string hint, bool requestedByAi = false)
+        private async Task<(BitmapSource Image, Int32Rect Area)> SelectArea(string hint, bool requestedByAi = false)
         {
+            if (_fromTerminal && !requestedByAi)
+            {
+                // Ein Programm könnte den Befehl ausgelöst haben, während der Nutzer tippt
+                requestedByAi = true;
+                hint = Lang.T("Aufnahme über das Terminal  ·  Bereich aufziehen  ·  Strg+Klick = Fenster  ·  Strg+Eingabe = ganzer Monitor  ·  Esc = abbrechen",
+                    "Capture from the terminal  ·  drag a region  ·  Ctrl+click = window  ·  Ctrl+Enter = whole monitor  ·  Esc = cancel");
+            }
             var shot = ScreenCapture.CaptureVirtualScreen();
             if (await SelectionOverlay.SelectAsync(shot, hint, requestedByAi) is not { } r) return (null, default);
             return (Img.Crop(shot.Image, r), new Int32Rect(r.X + shot.Left, r.Y + shot.Top, r.Width, r.Height));

@@ -1,0 +1,52 @@
+<Window x:Class="Glut.Views.WelcomeWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:Glut.Core"
+        Title="{c:Tr 'Willkommen bei Glut', 'Welcome to Glut'}" Width="640" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen" Style="{StaticResource GlutWindow}">
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
+            <Border Background="{StaticResource Bg}" BorderBrush="{StaticResource Accent}" BorderThickness="0,2,0,0" Padding="16,8" HorizontalAlignment="Left">
+                <TextBlock Text="{c:Tr 'willkommen.md', 'welcome.md'}" FontFamily="{StaticResource Mono}" FontSize="12"/>
+            </Border>
+        </Border>
+
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="16,10">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="{c:Tr 'Fertig', 'Done'}" Click="OnDone" IsCancel="True" Margin="0,0,8,0"/>
+                <Button Style="{StaticResource AccentButton}" Content="{c:Tr 'Ersten Screenshot aufnehmen', 'Take your first screenshot'}" Click="OnFirstShot" IsDefault="True"/>
+            </StackPanel>
+        </Border>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="4"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Rectangle Fill="{StaticResource Accent}" Opacity="0.85"/>
+            <StackPanel Grid.Column="1" Margin="28,18,28,20">
+                <TextBlock TextWrapping="Wrap" FontSize="15"
+                           Text="{c:Tr 'Glut läuft jetzt im Infobereich neben der Uhr. Ein Klick auf das Symbol startet eine Aufnahme, ein Rechtsklick öffnet das Menü.', 'Glut now runs in the notification area next to the clock. Click the icon to capture, right-click it for the menu.'}"/>
+
+                <TextBlock Style="{StaticResource SectionHeader}" Text="{c:Tr '// Die wichtigsten Hotkeys', '// Key hotkeys'}"/>
+                <Grid x:Name="HotkeyGrid">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="170"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                </Grid>
+                <TextBlock x:Name="TakenText" Visibility="Collapsed" TextWrapping="Wrap" Foreground="{StaticResource Error}" Margin="0,8,0,0"/>
+
+                <TextBlock Style="{StaticResource SectionHeader}" Text="{c:Tr '// Deine KI', '// Your AI'}"/>
+                <WrapPanel x:Name="AiPanel"/>
+
+                <TextBlock Style="{StaticResource SectionHeader}" Text="{c:Tr '// Auf Wunsch', '// Optional'}"/>
+                <CheckBox x:Name="ChkAutostart" Content="{c:Tr 'Glut mit Windows starten', 'Start Glut with Windows'}"/>
+                <CheckBox x:Name="ChkStartMenu" Margin="0,8,0,0" Content="{c:Tr 'Glut im Startmenü anzeigen', 'Show Glut in the Start menu'}"/>
+                <CheckBox x:Name="ChkUpdates" Margin="0,8,0,0" Content="{c:Tr 'Einmal täglich bei GitHub nach neuen Versionen suchen', 'Look for new versions on GitHub once a day'}"/>
+                <TextBlock Style="{StaticResource MutedText}" Margin="0,12,0,0" TextWrapping="Wrap"
+                           Text="{c:Tr 'Alles lässt sich später in den Einstellungen ändern.', 'You can change all of this later in the settings.'}"/>
+            </StackPanel>
+        </Grid>
+    </DockPanel>
+</Window>

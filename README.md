@@ -11,14 +11,14 @@ The user interface is available in English and German. It follows your Windows l
 
 1. Download `Glut-…-win-x64.zip` from [Releases](https://github.com/ezlikeasundaymorning/glut-screenshot/releases/latest).
 2. Extract it to any folder, e.g. `C:\Tools\Glut`.
-3. Run `Glut.exe`. Glut then lives in the notification area of the taskbar (right-click the icon for the menu).
+3. Run `Glut.exe`. The first time, a welcome window shows the essentials. Glut then lives in the notification area of the taskbar (right-click the icon for the menu).
 
 Nothing gets installed and no .NET runtime is required. Requirements: Windows 10 (2004 or later) or Windows 11, 64-bit.
 
 **About the Windows warning:** Glut is not signed with a paid code-signing certificate. On first launch Windows may show
 "Windows protected your PC". Click **More info → Run anyway**. If you prefer, you can build Glut from source yourself (see below).
 
-**Start with Windows:** enable it in the settings under "// System".
+**Start with Windows, Start menu entry:** enable them in the settings under "// System".
 
 **Updates:** also under "// System" you can look for a new version, or have Glut do it once a day (off by default).
 Glut only requests the release page on GitHub (which sees your IP address, as with any visit) and downloads nothing by itself. To update, quit Glut and replace both `.exe` files.
@@ -47,6 +47,15 @@ A magnifier next to the pointer helps you hit the exact pixel.
 
 Every hotkey can be set freely. Glut warns you if a combination is used twice or already taken by another app.
 Up to version 0.2.1, "straight to the AI", "recognize text" and "delayed capture" were on Ctrl+Shift+C/T/D. Hotkeys you already saved stay as they are.
+
+## Terminal commands
+
+`Glut.exe region` starts a capture. If Glut is already running, the running app takes over the command; otherwise it starts.
+
+`region` · `ai` (region to your AI) · `ocr` · `pin` · `scroll` · `history` · `settings` · `quit`
+
+You always pick the region yourself, here with `Ctrl+click` for a window and `Ctrl+Enter` for the whole monitor. Commands that capture without
+a selection are left out on purpose: otherwise another program, or an AI with terminal access, could read your screen unnoticed.
 
 ## Editor
 

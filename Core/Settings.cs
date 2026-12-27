@@ -181,10 +181,14 @@ namespace Glut.Core
         /// <summary>Gesetzt, wenn die Einstellungen beim Start unlesbar waren: hierhin wurde die alte Datei gelegt.</summary>
         public static string BrokenFile { get; private set; }
 
+        /// <summary>Beim Laden gab es noch keine Einstellungen: Glut startet zum ersten Mal.</summary>
+        public static bool FirstRun { get; private set; }
+
         public static AppSettings Load(string path = null)
         {
             path ??= FilePath;
             BrokenFile = null;
+            FirstRun = !File.Exists(path);
             try
             {
                 if (File.Exists(path))
