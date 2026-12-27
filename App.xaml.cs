@@ -74,6 +74,7 @@ namespace Glut
             _windows = new WindowCapture();
             _mcp = new McpBridge(HandleMcpRequest);
             _mcp.Start();
+            StartUpdateTimer();
 
             if (AppSettings.BrokenFile != null)
                 Toast.Show(Lang.T("Einstellungen zurückgesetzt", "Settings were reset"), Lang.T($"Die Einstellungsdatei war beschädigt. Glut läuft mit Standardwerten, die alte Datei liegt hier: {AppSettings.BrokenFile}", $"The settings file was damaged. Glut is using the defaults, the old file is here: {AppSettings.BrokenFile}"), ToastKind.Error, 15);
@@ -83,6 +84,46 @@ namespace Glut
                 Toast.Show(Lang.T("Glut läuft", "Glut is running"), Lang.T($"Bereich aufnehmen mit {Settings.Hotkeys[Actions.Region]}, an {Ai.Name} senden mit {Settings.Hotkeys[Actions.Claude]}.",
                     $"Capture a region with {Settings.Hotkeys[Actions.Region]}, send to {Ai.Name} with {Settings.Hotkeys[Actions.Claude]}."), ToastKind.Info, 5);
         }
+
+        // ================= Updates =================
+
+        /// <summary>Neuere Version, die bei einer Suche gefunden wurde; steht dann im Tray-Menü.</summary>
+        private Version _newVersion;
+        private System.Windows.Threading.DispatcherTimer _updateTimer;
+
+        private void StartUpdateTimer()
+        {
+            // Kurz nach dem Start und dann stündlich nachsehen, ob die tägliche Suche fällig ist
+            _updateTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+            _updateTimer.Tick += async (_, _) =>
+            {
+                _updateTimer.Interval = TimeSpan.FromHours(1);
+                if (!Settings.CheckForUpdates || !UpdateCheck.IsDue(Settings.LastUpdateCheck, DateTime.Now)) return;
+                try
+                {
+                    var known = _newVersion;
+                    var found = await SearchUpdate();
+                    if (found != null && found != known)
+                        Toast.Show(Lang.T("Neue Version", "New version"), Lang.T($"Glut {found} ist verfügbar. Herunterladen über das Tray-Menü.", $"Glut {found} is available. Download it from the tray menu."), ToastKind.Info, 10);
+                }
+                catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException) { /* offline → später noch einmal */ }
+                catch (Exception ex) { Log.Error("Update-Suche", ex); }
+            };
+            _updateTimer.Start();
+        }
+
+        /// <summary>Fragt GitHub. Gibt die neuere Version zurück oder null, wenn Glut aktuell ist.</summary>
+        public async Task<Version> SearchUpdate()
+        {
+            var latest = await UpdateCheck.LatestAsync();
+            Settings.LastUpdateCheck = DateTime.Now;
+            Settings.Save();
+            _newVersion = UpdateCheck.IsNewer(latest, UpdateCheck.Current) ? latest : null;
+            RebuildTrayMenu();
+            return _newVersion;
+        }
+
+        public static void OpenDownloadPage() => Process.Start(new ProcessStartInfo(UpdateCheck.LatestUrl) { UseShellExecute = true });
 
         /// <summary>Keine Rückfragen beim Schließen (Selbsttest, Windows wird heruntergefahren).</summary>
         public bool SuppressPrompts { get; private set; }
@@ -142,6 +183,9 @@ namespace Glut
 
         public List<string> ApplySettings(AppSettings s)
         {
+            // Was während des offenen Einstellungsfensters anderswo geändert wurde, bleibt erhalten
+            s.EditorSize = Settings.EditorSize;
+            s.LastUpdateCheck = Settings.LastUpdateCheck;
             Settings = s;
             Lang.Set(s.Language);
             Settings.Save();
@@ -200,6 +244,7 @@ namespace Glut
                 }
             }
             menu.Items.Add(new WinForms.ToolStripSeparator());
+            if (_newVersion != null) Add(Lang.T($"Glut {_newVersion} herunterladen …", $"Download Glut {_newVersion} …"), "", OpenDownloadPage);
             Add(Lang.T("Einstellungen …", "Settings …"), "", OpenSettings);
             Add(Lang.T("Speicherordner öffnen", "Open save folder"), "", OpenSaveFolder);
             menu.Items.Add(new WinForms.ToolStripSeparator());

@@ -21,6 +21,9 @@ klicken. Wer sichergehen will, kann Glut auch selbst aus dem Quellcode bauen (si
 
 **Mit Windows starten:** In den Einstellungen unter „// System“ einschalten.
 
+**Updates:** Ebenfalls unter „// System“ kannst du nach einer neuen Version suchen, auf Wunsch einmal täglich automatisch (ab Werk aus).
+Glut ruft dafür nur die Release-Seite auf GitHub auf (GitHub sieht dabei wie bei jedem Aufruf deine IP-Adresse) und lädt nichts selbst herunter. Zum Aktualisieren Glut beenden und beide `.exe`-Dateien ersetzen.
+
 ## Standard-Hotkeys (in den Einstellungen änderbar)
 
 | Aktion | Hotkey |
@@ -40,6 +43,8 @@ Eine Lupe neben dem Mauszeiger hilft, den Pixel genau zu treffen.
 
 **Nachjustieren:** Beim Loslassen der Maus Umschalt gedrückt halten, dann bleibt der Bereich stehen. Kanten ziehen oder Pfeiltasten benutzen
 (Umschalt+Pfeile = Größe, mit Strg 10 Pixel). Eingabe oder Doppelklick nimmt auf.
+
+**Letzter Bereich:** `L` nimmt in der Auswahl noch einmal genau die Stelle vom letzten Mal, praktisch für Vorher-Nachher-Bilder.
 
 Bis Version 0.2.1 lagen „direkt an die KI“, „Text erkennen“ und „Verzögerte Aufnahme“ auf Strg+Umschalt+C/T/D. Bereits gespeicherte Hotkeys bleiben, wie sie sind.
 

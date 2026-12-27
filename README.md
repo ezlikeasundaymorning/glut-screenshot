@@ -20,6 +20,9 @@ Nothing gets installed and no .NET runtime is required. Requirements: Windows 10
 
 **Start with Windows:** enable it in the settings under "// System".
 
+**Updates:** also under "// System" you can look for a new version, or have Glut do it once a day (off by default).
+Glut only requests the release page on GitHub (which sees your IP address, as with any visit) and downloads nothing by itself. To update, quit Glut and replace both `.exe` files.
+
 ## Default hotkeys (changeable in the settings)
 
 | Action | Hotkey |
@@ -39,6 +42,8 @@ A magnifier next to the pointer helps you hit the exact pixel.
 
 **Fine-tuning:** hold Shift while releasing the mouse and the region stays in place. Drag its edges or use the arrow keys
 (Shift+arrows = size, with Ctrl 10 pixels). Enter or a double-click captures it.
+
+**Last region:** press `L` while selecting to capture exactly the same spot as last time, handy for before-and-after shots.
 
 Every hotkey can be set freely. Glut warns you if a combination is used twice or already taken by another app.
 Up to version 0.2.1, "straight to the AI", "recognize text" and "delayed capture" were on Ctrl+Shift+C/T/D. Hotkeys you already saved stay as they are.

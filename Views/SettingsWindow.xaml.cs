@@ -41,6 +41,7 @@ namespace Glut.Views
             ChkMcpHistory.IsChecked = _s.AllowMcpHistory;
             (_s.HistorySize switch { <= 1 => Hist1, <= 5 => Hist5, <= 10 => Hist10, _ => Hist20 }).IsChecked = true;
             ChkAutostart.IsChecked = Autostart.IsEnabled(); // echter Zustand aus der Registry
+            ChkUpdates.IsChecked = _s.CheckForUpdates;
             Delay3.IsChecked = _s.DelaySeconds == 3;
             Delay5.IsChecked = _s.DelaySeconds == 5;
             Delay10.IsChecked = _s.DelaySeconds == 10;
@@ -240,6 +241,30 @@ namespace Glut.Views
             for (int i = 0; i < _s.Templates.Count; i++) Add(_s.Templates[i].Name, i);
         }
 
+        private bool _updateFound;
+
+        private async void OnCheckUpdate(object sender, RoutedEventArgs e)
+        {
+            if (_updateFound) { App.OpenDownloadPage(); return; }
+            BtnUpdate.IsEnabled = false;
+            Status.Foreground = (Brush)FindResource("Muted");
+            Status.Text = Lang.T("Suche …", "Checking …");
+            try
+            {
+                var found = await App.Instance.SearchUpdate();
+                _updateFound = found != null;
+                if (_updateFound) BtnUpdate.Content = Lang.T($"Glut {found} herunterladen →", $"Download Glut {found} →");
+                Status.Text = _updateFound ? Lang.T($"Glut {found} ist verfügbar, du hast {UpdateCheck.Current}.", $"Glut {found} is available, you have {UpdateCheck.Current}.")
+                    : Lang.T($"Glut {UpdateCheck.Current} ist aktuell.", $"Glut {UpdateCheck.Current} is up to date.");
+            }
+            catch (Exception ex)
+            {
+                Status.Text = Lang.T("✕ Suche nicht möglich: ", "✕ Could not check: ") + ex.Message;
+                Status.Foreground = (Brush)FindResource("Error");
+            }
+            BtnUpdate.IsEnabled = true;
+        }
+
         private void OnOpenLog(object sender, RoutedEventArgs e)
         {
             if (System.IO.File.Exists(Log.FilePath)) Process.Start(new ProcessStartInfo("notepad.exe", $"\"{Log.FilePath}\"") { UseShellExecute = true });
@@ -292,6 +317,7 @@ namespace Glut.Views
             _s.HistorySize = Hist1.IsChecked == true ? 1 : Hist5.IsChecked == true ? 5 : Hist20.IsChecked == true ? 20 : 10;
             try { Autostart.Set(ChkAutostart.IsChecked == true); }
             catch (Exception ex) { Toast.Show(Lang.T("Autostart", "Start with Windows"), ex.Message, ToastKind.Error, 6); }
+            _s.CheckForUpdates = ChkUpdates.IsChecked == true;
             _s.DelaySeconds = Delay10.IsChecked == true ? 10 : Delay5.IsChecked == true ? 5 : 3;
             _s.SaveFolder = string.IsNullOrWhiteSpace(TxtFolder.Text) ? new AppSettings().SaveFolder : TxtFolder.Text.Trim();
             _s.Format = FmtJpg.IsChecked == true ? "jpg" : "png";

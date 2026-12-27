@@ -136,6 +136,10 @@
 
                     <TextBlock Style="{StaticResource SectionHeader}" Text="// System"/>
                     <CheckBox x:Name="ChkAutostart" Content="{c:Tr 'Glut mit Windows starten', 'Start Glut with Windows'}"/>
+                    <CheckBox x:Name="ChkUpdates" Margin="0,8,0,0" Content="{c:Tr 'Einmal täglich nach neuen Versionen suchen', 'Look for new versions once a day'}"/>
+                    <TextBlock Style="{StaticResource MutedText}" Margin="26,4,0,0" TextWrapping="Wrap"
+                               Text="{c:Tr 'Glut fragt dafür die Release-Seite auf GitHub ab, wie beim Öffnen im Browser. Heruntergeladen wird nichts.', 'Glut asks the release page on GitHub, just like opening it in a browser. Nothing is downloaded.'}"/>
+                    <Button x:Name="BtnUpdate" Style="{StaticResource LinkButton}" Content="{c:Tr 'Jetzt suchen →', 'Check now →'}" Click="OnCheckUpdate" Margin="0,8,0,0" HorizontalAlignment="Left"/>
                     <Button Style="{StaticResource LinkButton}" Content="{c:Tr 'Fehlerprotokoll öffnen →', 'Open error log →'}" Click="OnOpenLog" Margin="0,8,0,0" HorizontalAlignment="Left"
                             ToolTip="{c:Tr 'Liegt nur auf deinem Rechner und enthält keine Bilder.', 'Stays on your computer and contains no images.'}"/>
 

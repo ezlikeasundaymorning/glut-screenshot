@@ -23,6 +23,8 @@ namespace Glut.Views
         private Point? _start;       // in Bildpixeln
         private const int LoupePixels = 21; // ungerade, damit ein Pixel genau in der Mitte liegt
         private ImageBrush _loupe;
+        /// <summary>Zuletzt aufgenommener Bereich in Bildschirmpixeln; bleibt nur, solange Glut läuft.</summary>
+        internal static Int32Rect? LastArea;
         private Int32Rect? _adjust;     // gesetzt = der Bereich steht und wird nur noch angepasst
         private Grip _grip;             // was beim Anpassen gerade gezogen wird
         private Int32Rect _gripFrom;
@@ -35,7 +37,8 @@ namespace Glut.Views
             _requestedByAi = requestedByAi;
             _shot = shot;
             Shot.Source = shot.Image;
-            HintText.Text = hint == "" ? "" : hint + "\n" + Lang.T("Umschalt beim Loslassen halten = nachjustieren", "Hold Shift while releasing = fine-tune");
+            HintText.Text = hint == "" ? "" : hint + "\n" + Lang.T("Umschalt beim Loslassen halten = nachjustieren", "Hold Shift while releasing = fine-tune")
+                + (!requestedByAi && LastInImage(shot) != null ? Lang.T("  ·  L = letzter Bereich", "  ·  L = last region") : "");
             _loupe = new ImageBrush(shot.Image) { ViewboxUnits = BrushMappingMode.Absolute, Stretch = Stretch.Fill };
             RenderOptions.SetBitmapScalingMode(_loupe, BitmapScalingMode.NearestNeighbor);
             RenderOptions.SetBitmapScalingMode(Loupe, BitmapScalingMode.NearestNeighbor);
@@ -319,6 +322,8 @@ namespace Glut.Views
                 if (e.Key == Key.Enter) Finish(area);
                 else e.Handled = Nudge(e.Key);
             }
+            // Bei Anfragen einer KI gesperrt: dort könnte das L beim Tippen in einem anderen Programm fallen
+            else if (e.Key == Key.L && _start == null && !_requestedByAi && LastInImage(_shot) is { } last) TakeOrAdjust(last);
             // Eingabe ohne Auswahl = ganzer Monitor unter dem Mauszeiger
             else if (ConfirmsWholeMonitor(e.Key, Keyboard.Modifiers, _requestedByAi))
             {
@@ -331,10 +336,19 @@ namespace Glut.Views
         internal static bool ConfirmsWholeMonitor(Key key, ModifierKeys modifiers, bool requestedByAi) =>
             requestedByAi ? key == Key.Enter && modifiers == ModifierKeys.Control : key is Key.Enter or Key.Space;
 
+        /// <summary>Der letzte Bereich in Bildpixeln oder null, wenn er nicht mehr ganz auf dem Bildschirm liegt (z. B. Monitor abgesteckt).</summary>
+        internal static Int32Rect? LastInImage(ScreenShot shot)
+        {
+            if (LastArea is not { } a) return null;
+            var r = new Int32Rect(a.X - shot.Left, a.Y - shot.Top, a.Width, a.Height);
+            return Img.Clamp(shot.Image, r) == r ? r : null;
+        }
+
         private void Finish(Int32Rect? r)
         {
             if (_done) return;
             _done = true;
+            if (r is { } taken) LastArea = new Int32Rect(taken.X + _shot.Left, taken.Y + _shot.Top, taken.Width, taken.Height);
             _tcs.TrySetResult(r);
             Close();
         }

@@ -292,6 +292,23 @@ namespace Glut.Core
                     && SelectionOverlay.Adjusted(box, SelectionOverlay.Grip.Right | SelectionOverlay.Grip.Bottom, -900, 900, 760, 280) == new Int32Rect(100, 50, 4, 230));
                 Save(SelectionOverlay.RenderPreview(new ScreenShot { Image = sample, Windows = wins }, new Point(420, 60), new Int32Rect(60, 40, 300, 180)), Path.Combine(outDir, "auswahl_nachjustieren.png"));
 
+                // Letzter Bereich, auch bei einem Monitor links vom Hauptmonitor
+                var shifted = new ScreenShot { Image = sample, Left = -300, Top = 10 };
+                SelectionOverlay.LastArea = new Int32Rect(-200, 60, 200, 100);
+                Check("Letzter Bereich: gleiche Stelle auf dem Bildschirm", SelectionOverlay.LastInImage(shifted) == new Int32Rect(100, 50, 200, 100));
+                SelectionOverlay.LastArea = new Int32Rect(400, 60, 200, 100);
+                Check("Letzter Bereich: nicht mehr ganz sichtbar → nicht angeboten", SelectionOverlay.LastInImage(shifted) == null);
+                SelectionOverlay.LastArea = null;
+
+                // Update-Hinweis (Vergleich ohne Netz)
+                Check("Update: Version aus der Weiterleitung", UpdateCheck.VersionFrom(new Uri("https://github.com/a/b/releases/tag/v1.10.2")) == new Version(1, 10, 2)
+                    && UpdateCheck.VersionFrom(new Uri("https://github.com/login")) == null && UpdateCheck.VersionFrom(null) == null);
+                Check("Update: Vergleich", UpdateCheck.IsNewer(new Version(0, 10, 0), new Version(0, 9, 1)) && !UpdateCheck.IsNewer(UpdateCheck.Current, UpdateCheck.Current) && !UpdateCheck.IsNewer(new Version(0, 1, 0), UpdateCheck.Current));
+                var day = new DateTime(2026, 1, 2, 12, 0, 0);
+                Check("Update: höchstens einmal täglich und nur auf Wunsch", !new AppSettings().CheckForUpdates && UpdateCheck.IsDue(null, day) && !UpdateCheck.IsDue(day.AddHours(-3), day) && UpdateCheck.IsDue(day.AddHours(-25), day));
+                try { var online = await UpdateCheck.LatestAsync(); Check("Update: Abfrage bei GitHub", true, $"neueste Version {online}"); }
+                catch (Exception ex) { Skip("Update: Abfrage bei GitHub", ex.Message); }
+
                 // 5h) Verlauf im Arbeitsspeicher
                 var history = App.Instance.History;
                 var cfg = App.Instance.Settings;
@@ -490,13 +507,19 @@ namespace Glut.Core
                 settings.Show();
                 await Task.Delay(800);
                 SaveWindow(settings, Path.Combine(outDir, "einstellungen.png"));
+                if (settings.FindName("BtnUpdate") is FrameworkElement updateButton)
+                {
+                    updateButton.BringIntoView(new Rect(0, -160, 10, 320));
+                    await Task.Delay(300);
+                    SaveWindow(settings, Path.Combine(outDir, "einstellungen_system.png"));
+                }
                 if (settings.FindName("AiTargetPanel") is FrameworkElement aiPanel)
                 {
                     aiPanel.BringIntoView(new Rect(0, -40, 10, 400));
                     await Task.Delay(400);
                     SaveWindow(settings, Path.Combine(outDir, "einstellungen_ki.png"));
                 }
-                foreach (var name in new[] { "ChkSensitive", "ChkRestore", "ChkMcp", "ChkMcpHistory", "ChkAutostart" })
+                foreach (var name in new[] { "ChkSensitive", "ChkRestore", "ChkMcp", "ChkMcpHistory", "ChkAutostart", "ChkUpdates" })
                 {
                     var chk = (FrameworkElement)settings.FindName(name);
                     var parent = (FrameworkElement)chk.Parent;

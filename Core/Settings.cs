@@ -126,6 +126,9 @@ namespace Glut.Core
         public int DelaySeconds { get; set; } = 3;
         public bool CheckSensitiveBeforeSend { get; set; } = true;
         public bool RestoreClipboard { get; set; } = true;
+        /// <summary>Einmal täglich bei GitHub nach einer neuen Version fragen? Bewusst aus, bis der Nutzer es einschaltet.</summary>
+        public bool CheckForUpdates { get; set; }
+        public DateTime? LastUpdateCheck { get; set; }
         /// <summary>Strichstärke im Editor: 0 = fein, 1 = mittel, 2 = kräftig.</summary>
         public int EditorSize { get; set; } = 1;
         /// <summary>An welche KI „Senden“ geht (Id aus <see cref="AiTargets.Known"/> oder „custom“).</summary>
