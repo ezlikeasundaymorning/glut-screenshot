@@ -467,11 +467,31 @@ namespace Glut.Core
                 Check("Scrollen: zu schnell → kein Anschluss, nichts angefügt", st.Add(View(3000)) == ScrollStep.Lost && st.Height == 1950);
                 Check("Scrollen: nach dem Zurückscrollen geht es weiter", st.Add(View(1700)) == ScrollStep.Added && SamePixels(st.Build(), View(0, 2400)));
 
+                // Halb gezeichnete Aufnahmen: ein Teil zeigt noch den alten Stand, der andere schon den neuen
+                BitmapSource Torn(int above, int below) => Paste(View(below), Img.Crop(View(above), new Int32Rect(0, 0, 640, 300)), 0);
+                st = new ScrollStitcher();
+                foreach (var v in new[] { View(0), Torn(0, 150), View(150), View(300) }) st.Add(v);
+                Check("Scrollen: halb gezeichnet (oben alt) verdoppelt nichts", SamePixels(st.Build(), View(0, 1000)), $"{st.Height} statt 1000 px");
+                st = new ScrollStitcher();
+                foreach (var v in new[] { View(0), Torn(150, 0), View(150), View(300) }) st.Add(v);
+                Check("Scrollen: halb gezeichnet (unten alt) verdoppelt nichts", SamePixels(st.Build(), View(0, 1000)), $"{st.Height} statt 1000 px");
+
+                st = new ScrollStitcher();
+                foreach (var v in new[] { View(0), Torn(0, 150), View(150), Torn(300, 150), View(300), Torn(300, 450) }) st.Add(v);
+                Check("Scrollen: letzte Aufnahme halb gezeichnet, dann bestätigt", st.Add(View(450)) == ScrollStep.Added && SamePixels(st.Build(), View(0, 1150)), $"{st.Height} statt 1150 px");
+
                 // Feste Kopf- und Fußzeile, wandernde Bildlaufleiste
                 var header = Img.Crop(RenderPage(640, 60, 900), new Int32Rect(0, 0, 640, 60));
                 BitmapSource Sticky(int y) => Compose(View(y, 600), header, y);
                 st = new ScrollStitcher();
-                foreach (var y in new[] { 0, 210, 480, 600, 1000 }) st.Add(Sticky(y));
+                foreach (var y in new[] { 0, 210, 480, 600, 1000 }) { if (st.Add(Sticky(y)) == ScrollStep.Unsure) st.Add(Sticky(y)); }
+                Check("Scrollen: bekannte Kopfzeile braucht keine neue Bestätigung", st.Add(Sticky(1210)) == ScrollStep.Added && st.Height == 1930);
+                // 200 px = genau fünf Textzeilen: zufällig gleiche Zeilen kosten höchstens eine Aufnahme
+                var aligned = st.Add(Sticky(1410));
+                if (aligned == ScrollStep.Unsure) aligned = st.Add(Sticky(1410));
+                Check("Scrollen: zufällig gleiche Zeilen halten nicht auf", aligned == ScrollStep.Added && st.Height == 2130, $"{aligned}, {st.Height} px");
+                st = new ScrollStitcher();
+                foreach (var y in new[] { 0, 210, 210, 480, 600, 1000 }) st.Add(Sticky(y));
                 var sticky = st.Build();
                 Save(sticky, Path.Combine(outDir, "scrollaufnahme.png"));
                 Check("Scrollen: feste Kopf- und Fußzeile nur einmal", sticky.PixelHeight == 1720, $"{sticky.PixelHeight} statt 1720 px");

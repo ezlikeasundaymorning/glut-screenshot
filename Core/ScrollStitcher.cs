@@ -5,7 +5,7 @@ using System.Windows.Media.Imaging;
 
 namespace Glut.Core
 {
-    public enum ScrollStep { First, Same, Added, Up, Lost, Full }
+    public enum ScrollStep { First, Same, Added, Up, Lost, Full, Unsure }
 
     /// <summary>
     /// Setzt Aufnahmen desselben Bereichs beim Herunterscrollen zu einem langen Bild zusammen.
@@ -31,6 +31,8 @@ namespace Glut.Core
 
         private int _w, _h, _cols;
         private Frame _last;
+        private int _head, _foot;               // bestätigte feste Zeilen mit Inhalt oben und unten
+        private int _pendingHead, _pendingFoot; // in der vorigen Aufnahme zum ersten Mal gesehen
         private readonly List<byte[]> _rows = new();
 
         public int Height => _rows.Count;
@@ -50,13 +52,22 @@ namespace Glut.Core
             if (image.PixelWidth != _w || image.PixelHeight != _h) throw new ArgumentException("Bildgröße hat sich geändert.");
 
             var cur = Analyze(image);
-            if (Score(_last, cur, 0, 0, _h, 0) >= SameScore) return ScrollStep.Same;
+            if (Score(_last, cur, 0, 0, _h, 0) >= SameScore) { _pendingHead = _pendingFoot = 0; return ScrollStep.Same; }
 
             // Gleich gebliebene Zeilen oben und unten: feste Kopf-/Fußzeile (oder zufällig leere Fläche, das schadet nicht)
             int top = 0, bottom = 0;
             while (top < _h && RowEquals(_last, cur, top)) top++;
             if (top == _h) return ScrollStep.Same;
             while (bottom < _h - top && RowEquals(_last, cur, _h - 1 - bottom)) bottom++;
+
+            // Eine halb gezeichnete Aufnahme (ein Teil alt, ein Teil neu) sieht aus wie eine große feste Kopf- oder Fußzeile
+            // und würde Inhalt verdoppeln. Neue feste Zeilen zählen deshalb erst, wenn die nächste Aufnahme sie bestätigt.
+            int head = top, foot = bottom;
+            while (head > 0 && !HasContent(cur, head - 1)) head--;
+            while (foot > 0 && !HasContent(cur, _h - foot)) foot--;
+            bool confirmed = head <= Math.Max(_head, _pendingHead) && foot <= Math.Max(_foot, _pendingFoot);
+            (_pendingHead, _pendingFoot) = (head, foot);
+            if (!confirmed) return ScrollStep.Unsure;
 
             // Zweiter Versuch ohne feste Zeilen, dann mit ausgeblendetem oberen Teil: manche Kopfzeilen erscheinen erst beim Scrollen
             int skip = Math.Max(top, _h / 5);
@@ -68,6 +79,7 @@ namespace Glut.Core
                 _rows.RemoveRange(_rows.Count - b, b);
                 AppendRows(cur, _h - b - d, _h);
                 _last = cur;
+                (_head, _foot, _pendingHead, _pendingFoot) = (head, foot, 0, 0);
                 return ScrollStep.Added;
             }
             return FindShift(cur, _last, top, bottom) > 0 || FindShift(cur, _last, 0, 0) > 0 ? ScrollStep.Up : ScrollStep.Lost;
@@ -122,6 +134,13 @@ namespace Glut.Core
             for (int c = 0; c < _cols; c++)
                 if (a.Hash[y * Cols + c] != b.Hash[y * Cols + c]) return false;
             return true;
+        }
+
+        private bool HasContent(Frame f, int y)
+        {
+            for (int c = 0; c < _cols; c++)
+                if (!f.Flat[y * Cols + c]) return true;
+            return false;
         }
 
         /// <summary>Um wie viele Zeilen ist der Inhalt von a nach b hochgerutscht? 0 = keine sichere Übereinstimmung.</summary>

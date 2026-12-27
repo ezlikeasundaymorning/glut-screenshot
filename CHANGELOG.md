@@ -11,10 +11,12 @@
 - **DE:** Zuschneiden ließ offene Hinweise auf sensible Stellen verschwinden. Der Ausschnitt wird jetzt vor dem Senden neu geprüft.
 
 ### Fixed / Behoben
+- **EN:** Scrolling capture could repeat a piece of the page when the window was only half redrawn at the moment of capture.
 - **EN:** Switching tools or windows while dragging in the editor could leave stray marks or block undo. Esc now cancels only the drag.
 - **EN:** Saving no longer overwrites a file from another screenshot taken in the same second.
 - **EN:** Enter or Space while dragging a region no longer captures the whole monitor.
 - **EN:** The MCP server no longer stops on batch requests, and extremely narrow images are scaled down safely.
+- **DE:** Die Scrollaufnahme konnte ein Stück der Seite doppelt zeigen, wenn das Fenster im Moment der Aufnahme erst halb neu gezeichnet war.
 - **DE:** Ein Werkzeug- oder Fensterwechsel mitten im Ziehen konnte im Editor Reste hinterlassen oder Rückgängig blockieren. Esc bricht jetzt nur das Ziehen ab.
 - **DE:** Speichern überschreibt keine Datei eines anderen Screenshots aus derselben Sekunde mehr.
 - **DE:** Eingabe oder Leertaste während des Aufziehens nimmt nicht mehr den ganzen Monitor auf.

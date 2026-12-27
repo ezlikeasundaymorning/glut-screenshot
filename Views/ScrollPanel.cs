@@ -71,7 +71,8 @@ namespace Glut.Views
                     await Task.Delay(60);
                 }
                 if (_cancelled) return null;
-                if (_finished) await Grab(); // was seit der letzten Aufnahme dazukam
+                // Was seit der letzten Aufnahme dazukam; eine unsichere Aufnahme braucht noch eine Bestätigung
+                for (int i = 0; _finished && i < 4 && await Grab() == ScrollStep.Unsure; i++) await Task.Delay(60);
                 return await Task.Run(_stitcher.Build);
             }
             finally
