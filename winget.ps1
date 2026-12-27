@@ -18,8 +18,8 @@ if ($hash -notmatch '^[0-9A-F]{64}$') { throw 'No valid SHA-256 found for this r
 $dir = Join-Path $OutDir "$Version"
 New-Item -ItemType Directory -Force $dir | Out-Null
 function Write-Manifest([string]$suffix, [string]$type, [string]$body) {
-    $text = "# yaml-language-server: `$schema=https://aka.ms/winget-manifest.$type.1.10.0.schema.json`n`n" +
-        "PackageIdentifier: $id`nPackageVersion: $Version`n$($body.Trim())`nManifestType: $type`nManifestVersion: 1.10.0`n"
+    $text = "# yaml-language-server: `$schema=https://aka.ms/winget-manifest.$type.1.28.0.schema.json`n`n" +
+        "PackageIdentifier: $id`nPackageVersion: $Version`n$($body.Trim())`nManifestType: $type`nManifestVersion: 1.28.0`n"
     [IO.File]::WriteAllText((Join-Path $dir "$id$suffix.yaml"), $text.Replace("`r`n", "`n"))
 }
 
