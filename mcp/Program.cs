@@ -16,7 +16,7 @@ namespace GlutMcp
     internal static class Program
     {
         private const string PipeName = "Glut.Screenshot.Mcp";
-        private const string ServerVersion = "0.2.1";
+        private const string ServerVersion = "0.2.2";
         private static readonly string[] KnownProtocols = { "2025-06-18", "2025-03-26", "2024-11-05" };
 
         private static TextWriter _out;
@@ -102,7 +102,7 @@ namespace GlutMcp
                 {
                     ["name"] = "capture_screenshot",
                     ["title"] = "Neuen Screenshot anfordern",
-                    ["description"] = "Nimmt jetzt einen neuen Screenshot auf. mode=\"region\" (Standard): Der Nutzer zieht einen Bereich auf und kann mit Esc ablehnen – die Antwort kommt erst danach. mode=\"screen\": nimmt sofort den ganzen Monitor unter dem Mauszeiger auf. Nur aufrufen, wenn der Nutzer etwas auf seinem Bildschirm zeigen möchte.",
+                    ["description"] = "Nimmt jetzt einen neuen Screenshot auf. mode=\"region\" (Standard): Der Nutzer zieht einen Bereich auf und kann mit Esc ablehnen – die Antwort kommt erst danach. mode=\"screen\": bittet um den ganzen Monitor, der Nutzer muss das mit Strg+Eingabe erlauben. Nur aufrufen, wenn der Nutzer etwas auf seinem Bildschirm zeigen möchte.",
                     ["inputSchema"] = new JsonObject
                     {
                         ["type"] = "object",
@@ -112,7 +112,7 @@ namespace GlutMcp
                             {
                                 ["type"] = "string",
                                 ["enum"] = new JsonArray("region", "screen"),
-                                ["description"] = "region = Nutzer wählt Bereich (Standard), screen = ganzer Monitor"
+                                ["description"] = "region = Nutzer wählt Bereich (Standard), screen = ganzer Monitor (Nutzer muss zustimmen)"
                             }
                         }
                     },

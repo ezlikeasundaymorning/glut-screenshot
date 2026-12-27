@@ -86,7 +86,7 @@
                     <CheckBox x:Name="ChkRestore" Content="Vorherigen Inhalt der Zwischenablage danach wiederherstellen" Margin="0,0,0,8"/>
                     <CheckBox x:Name="ChkMcp" Content="Claude darf Screenshots abrufen und anfordern (MCP-Server)" Margin="0,0,0,2"/>
                     <TextBlock Style="{StaticResource MutedText}" Margin="24,0,0,14"
-                               Text="Nur der letzte Screenshot aus dem Arbeitsspeicher. Bei aktiver Prüfung werden sensible Stellen vorher automatisch geschwärzt. Funktioniert nur mit Claude, unabhängig von der Auswahl oben."/>
+                               Text="Nur der letzte Screenshot aus dem Arbeitsspeicher. Neue Aufnahmen gibst du jedes Mal selbst frei. Bei aktiver Prüfung werden sensible Stellen vorher automatisch geschwärzt. Unabhängig von der Auswahl oben."/>
                     <TextBlock x:Name="DefaultTemplateLabel" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
                     <WrapPanel x:Name="DefaultTemplatePanel" Margin="0,0,0,16"/>
 

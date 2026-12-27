@@ -37,6 +37,7 @@ namespace Glut
             {
                 Settings = AppSettings.Load();
                 Hotkeys = new HotkeyManager();
+                SuppressPrompts = true;
                 Dispatcher.InvokeAsync(async () => { await SelfTest.Run(e.Args[1]); Shutdown(); });
                 return;
             }
@@ -70,6 +71,26 @@ namespace Glut
                 Toast.Show("Hotkey belegt", $"{string.Join(", ", failed)} – bitte in den Einstellungen eine andere Kombination wählen.", ToastKind.Error, 8);
             else
                 Toast.Show("Glut läuft", $"Bereich aufnehmen mit {Settings.Hotkeys[Actions.Region]}, an {Ai.Name} senden mit {Settings.Hotkeys[Actions.Claude]}.", ToastKind.Info, 5);
+        }
+
+        /// <summary>Keine Rückfragen beim Schließen (Selbsttest, Windows wird heruntergefahren).</summary>
+        public bool SuppressPrompts { get; private set; }
+
+        protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+        {
+            SuppressPrompts = true;
+            base.OnSessionEnding(e);
+        }
+
+        /// <summary>Beendet Glut. Offene Editoren mit ungesicherten Markierungen fragen vorher nach.</summary>
+        private void Quit()
+        {
+            foreach (var w in Windows.OfType<EditorWindow>().ToList())
+            {
+                w.Close();
+                if (w.IsVisible) return; // „Abbrechen“ gewählt
+            }
+            Shutdown();
         }
 
         protected override void OnExit(ExitEventArgs e)
@@ -169,7 +190,7 @@ namespace Glut
             Add("Einstellungen …", "", OpenSettings);
             Add("Speicherordner öffnen", "", OpenSaveFolder);
             menu.Items.Add(new WinForms.ToolStripSeparator());
-            Add("Beenden", "", Shutdown);
+            Add("Beenden", "", Quit);
         }
 
         public void OpenSettings()
@@ -221,18 +242,29 @@ namespace Glut
         private readonly object _latestLock = new();
         private BitmapSource _latest;
         private DateTime _latestAt;
+        private EditorWindow _latestEditor; // solange offen: der letzte Screenshot ist der aktuelle Stand dieses Editors
 
         /// <summary>Merkt sich den letzten Screenshot für den MCP-Server. Wird nie auf die Festplatte geschrieben.</summary>
-        public void SetLatest(BitmapSource img)
+        public void SetLatest(BitmapSource img, EditorWindow editor = null)
         {
             if (img == null) return;
             if (!img.IsFrozen) img.Freeze();
-            lock (_latestLock) { _latest = img; _latestAt = DateTime.Now; }
+            lock (_latestLock) { _latest = img; _latestAt = DateTime.Now; _latestEditor = editor; }
         }
 
+        /// <summary>Letzter Screenshot mit allen Schwärzungen und Markierungen aus dem Editor. Nur im UI-Thread aufrufen.</summary>
         public (BitmapSource Image, DateTime At) GetLatest()
         {
+            if (_latestEditor != null) _latest = _latestEditor.Flatten(commitText: false);
             lock (_latestLock) return (_latest, _latestAt);
+        }
+
+        /// <summary>Der Editor schließt: seinen letzten Stand behalten, nicht das unbearbeitete Original.</summary>
+        public void ReleaseEditor(EditorWindow editor)
+        {
+            if (_latestEditor != editor) return;
+            _latest = editor.Flatten(commitText: false);
+            _latestEditor = null;
         }
 
         // ================= MCP: Anfragen von Claude =================
@@ -257,17 +289,12 @@ namespace Glut
                 _busy = true;
                 try
                 {
-                    if (mode == "screen")
-                    {
-                        var m = ScreenCapture.MonitorUnderCursor();
-                        img = ScreenCapture.CaptureRect(m.X, m.Y, m.Width, m.Height);
-                        SetLatest(img);
-                    }
-                    else
-                    {
-                        img = await SelectRegion("Claude möchte einen Screenshot  ·  Bereich aufziehen  ·  Esc = ablehnen");
-                        if (img == null) return McpReply.Fail("Der Nutzer hat die Aufnahme abgebrochen.");
-                    }
+                    // Nie ohne Zustimmung: auch den ganzen Bildschirm muss der Nutzer freigeben
+                    img = await SelectRegion(mode == "screen"
+                        ? "Claude möchte den ganzen Bildschirm sehen  ·  Strg+Eingabe = erlauben  ·  Bereich aufziehen = nur diesen zeigen  ·  Esc = ablehnen"
+                        : "Claude möchte einen Screenshot  ·  Bereich aufziehen  ·  Strg+Eingabe = ganzer Monitor  ·  Esc = ablehnen",
+                        requestedByAi: true);
+                    if (img == null) return McpReply.Fail("Der Nutzer hat die Aufnahme abgelehnt.");
                     at = DateTime.Now;
                 }
                 finally { _busy = false; }
@@ -294,7 +321,13 @@ namespace Glut
                         kinds = string.Join(", ", hits.Select(h => h.Kind).Distinct());
                     }
                 }
-                catch { /* ohne Texterkennung weiter */ }
+                catch (Exception ex)
+                {
+                    // Ungeprüft wird nichts übergeben
+                    Toast.Show("Screenshot nicht übergeben", "Die Prüfung auf sensible Daten hat nicht funktioniert: " + ex.Message, ToastKind.Error, 8);
+                    return McpReply.Fail("Die Prüfung auf sensible Daten hat nicht funktioniert, deshalb wurde der Screenshot nicht übergeben: " + ex.Message
+                        + " Der Nutzer kann die Prüfung in Glut unter Einstellungen → An KI senden ausschalten.");
+                }
             }
 
             int ow = img.PixelWidth, oh = img.PixelHeight;
@@ -315,10 +348,10 @@ namespace Glut
             };
         }
 
-        private async Task<BitmapSource> SelectRegion(string hint)
+        private async Task<BitmapSource> SelectRegion(string hint, bool requestedByAi = false)
         {
             var shot = ScreenCapture.CaptureVirtualScreen();
-            var rect = await SelectionOverlay.SelectAsync(shot, hint);
+            var rect = await SelectionOverlay.SelectAsync(shot, hint, requestedByAi);
             var img = rect == null ? null : Img.Crop(shot.Image, rect.Value);
             SetLatest(img);
             return img;
@@ -407,7 +440,13 @@ namespace Glut
             {
                 List<SensitiveHit> hits;
                 try { hits = Ocr.FindSensitive(await Ocr.RecognizeAsync(img)); }
-                catch { hits = new List<SensitiveHit>(); } // ohne Texterkennung trotzdem senden
+                catch (Exception ex)
+                {
+                    // Nicht ungeprüft senden: Bild zeigen, der Nutzer entscheidet
+                    new EditorWindow(img, null, templateIndex).Show();
+                    Toast.Show("Noch nicht gesendet", $"Die Prüfung auf sensible Daten hat nicht funktioniert ({ex.Message}). Sieh dir das Bild an und sende es dann selbst.", ToastKind.Error, 10);
+                    return;
+                }
                 if (hits.Count > 0)
                 {
                     // Erst prüfen lassen, dann senden

@@ -34,6 +34,10 @@ namespace Glut.Core
                 var clone = s.Clone();
                 Check("Einstellungen: Standard-Hotkeys", clone.Hotkeys[Actions.Region].ToString() == "Strg+Umschalt+1", clone.Hotkeys[Actions.Region].ToString());
                 Check("Einstellungen: Vorlagen", clone.Templates.Count == 4);
+                var defs = Actions.Defaults().Values.ToList();
+                Check("Einstellungen: Standard-Hotkeys ohne Buchstaben und ohne Doppelte",
+                    defs.All(h => h.Key >= 0x31 && h.Key <= 0x39) && defs.Select(h => h.ToString()).Distinct().Count() == defs.Count,
+                    string.Join(", ", defs));
 
                 // 2) Hotkeys
                 using (var hm = new HotkeyManager())
@@ -136,7 +140,52 @@ namespace Glut.Core
                 Save(flat, Path.Combine(outDir, "geschwaerzt.png"));
                 await Task.Delay(300);
                 SaveWindow(editor, Path.Combine(outDir, "editor_nach_schwaerzen.png"));
+                // 5b) Verpixeln über einer Schwärzung darf das Original nicht wieder zeigen
+                var fb = hits.First().Box;
+                editor.PixelateRegion(new Int32Rect((int)fb.X + 4, (int)fb.Y + 4, (int)fb.Width - 8, (int)fb.Height - 8));
+                bool AllBlack(BitmapSource b)
+                {
+                    for (int x = (int)fb.X + 6; x < fb.Right - 6; x += 3)
+                    for (int y = (int)fb.Y + 6; y < fb.Bottom - 6; y += 3)
+                    {
+                        var c = PixelAt(b, x, y);
+                        if (c.R > 10 || c.G > 10 || c.B > 10) return false;
+                    }
+                    return true;
+                }
+                Check("Editor: Testbild ist an dieser Stelle nicht schwarz", !AllBlack(sample));
+                Check("Editor: Verpixeln zeigt Geschwärztes nicht wieder", AllBlack(editor.Flatten()));
+
+                // 5c) Der „letzte Screenshot“ enthält die Schwärzung, auch ohne Kopieren/Speichern/Senden
+                Check("Letzter Screenshot: Schwärzung bei offenem Editor", AllBlack(App.Instance.GetLatest().Image));
+                Check("Editor: ungesicherte Markierungen erkannt", editor.HasUnsavedChanges);
                 editor.Close();
+                Check("Letzter Screenshot: Schwärzung nach dem Schließen", AllBlack(App.Instance.GetLatest().Image));
+
+                // 5d) Prüfung vor dem Senden: Funde und Ausfälle halten das Senden an (Einstellungen nur im Speicher)
+                App.Instance.Settings.CheckSensitiveBeforeSend = true;
+                App.Instance.Settings.AllowMcp = true;
+                var plain = new EditorWindow(sample) { ShowActivated = false };
+                plain.Show();
+                await Task.Delay(300);
+                Check("Editor: unverändert = nichts ungesichert", !plain.HasUnsavedChanges);
+                Ocr.SimulateFailure = true;
+                Check("Senden: ohne Texterkennung nicht still senden", !await plain.CheckBeforeSend(sample, -1));
+                var refused = await App.Instance.HandleMcpRequest("latest", "");
+                Check("MCP: ohne Texterkennung wird nichts übergeben", !refused.Ok && refused.Data == null, refused.Error);
+                Ocr.SimulateFailure = false;
+                Check("Senden: Funde halten das Senden an", !await plain.CheckBeforeSend(sample, -1));
+                Check("Senden: nach der Prüfung geht es weiter", await plain.CheckBeforeSend(sample, -1));
+                var given = await App.Instance.HandleMcpRequest("latest", "");
+                Check("MCP: mit Texterkennung automatisch geschwärzt", given.Ok && given.Redacted == hits.Count, $"{given.Redacted} von {hits.Count}");
+                plain.Close();
+
+                // 5e) Anfragen einer KI: Tippen gibt den Bildschirm nicht frei
+                const System.Windows.Input.ModifierKeys none = System.Windows.Input.ModifierKeys.None, ctrl = System.Windows.Input.ModifierKeys.Control;
+                Check("MCP: Eingabe/Leertaste geben den Bildschirm nicht frei",
+                    !SelectionOverlay.ConfirmsWholeMonitor(System.Windows.Input.Key.Enter, none, true) && !SelectionOverlay.ConfirmsWholeMonitor(System.Windows.Input.Key.Space, none, true));
+                Check("MCP: Strg+Eingabe gibt den Bildschirm frei", SelectionOverlay.ConfirmsWholeMonitor(System.Windows.Input.Key.Enter, ctrl, true));
+                Check("Auswahl: Eingabe = ganzer Monitor bei eigener Aufnahme", SelectionOverlay.ConfirmsWholeMonitor(System.Windows.Input.Key.Enter, none, false));
 
                 // 6) Einstellungen
                 var settings = new SettingsWindow { ShowActivated = false };

@@ -20,10 +20,12 @@ namespace Glut.Views
         private double _scale = 1;   // physische Pixel pro WPF-Einheit
         private Point? _start;       // in Bildpixeln
         private bool _done;
+        private readonly bool _requestedByAi; // Anfrage kam von außen, das Fenster kann mitten beim Tippen aufgehen
 
-        private SelectionOverlay(ScreenShot shot, string hint)
+        private SelectionOverlay(ScreenShot shot, string hint, bool requestedByAi)
         {
             InitializeComponent();
+            _requestedByAi = requestedByAi;
             _shot = shot;
             Shot.Source = shot.Image;
             HintText.Text = hint;
@@ -44,9 +46,9 @@ namespace Glut.Views
             Closed += (_, _) => _tcs.TrySetResult(null);
         }
 
-        public static Task<Int32Rect?> SelectAsync(ScreenShot shot, string hint)
+        public static Task<Int32Rect?> SelectAsync(ScreenShot shot, string hint, bool requestedByAi = false)
         {
-            var w = new SelectionOverlay(shot, hint);
+            var w = new SelectionOverlay(shot, hint, requestedByAi);
             w.Show();
             return w._tcs.Task;
         }
@@ -147,12 +149,16 @@ namespace Glut.Views
         {
             if (e.Key == Key.Escape) Finish(null);
             // Eingabe ohne Auswahl = ganzer Monitor unter dem Mauszeiger
-            else if (e.Key == Key.Enter || e.Key == Key.Space)
+            else if (ConfirmsWholeMonitor(e.Key, Keyboard.Modifiers, _requestedByAi))
             {
                 var m = ScreenCapture.MonitorUnderCursor();
                 Finish(new Int32Rect(m.X - _shot.Left, m.Y - _shot.Top, m.Width, m.Height));
             }
         }
+
+        /// <summary>Bei Anfragen einer KI nur Strg+Eingabe, damit Tippen nicht versehentlich den Bildschirm freigibt.</summary>
+        internal static bool ConfirmsWholeMonitor(Key key, ModifierKeys modifiers, bool requestedByAi) =>
+            requestedByAi ? key == Key.Enter && modifiers == ModifierKeys.Control : key is Key.Enter or Key.Space;
 
         private void Finish(Int32Rect? r)
         {

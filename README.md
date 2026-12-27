@@ -27,13 +27,14 @@ Nothing gets installed and no .NET runtime is required. Requirements: Windows 10
 | Capture region | Ctrl+Shift+1 |
 | Active window | Ctrl+Shift+2 |
 | Full screen | Ctrl+Shift+3 |
-| Region → straight to your AI | Ctrl+Shift+C |
-| Region → recognize text (OCR) | Ctrl+Shift+T |
-| Delayed capture | Ctrl+Shift+D |
+| Region → straight to your AI | Ctrl+Shift+4 |
+| Region → recognize text (OCR) | Ctrl+Shift+5 |
+| Delayed capture | Ctrl+Shift+6 |
 
 While selecting: Enter = whole monitor, Esc/right-click = cancel.
 
 Every hotkey can be set freely. Glut warns you if a combination is used twice or already taken by another app.
+Up to version 0.2.1 the last three were Ctrl+Shift+C/T/D. Hotkeys you already saved stay as they are.
 
 ## Editor
 
@@ -52,7 +53,7 @@ No file is created, and the image is excluded from the Windows clipboard history
 content is restored afterwards. Prompt templates (e.g. "Explain this error") can be sent along, each with its own hotkey.
 
 Before sending, Glut runs offline text recognition to look for e-mail addresses, IBANs, phone numbers and API keys,
-and suggests redacting them.
+and suggests redacting them. If the check cannot run, nothing is sent without asking you.
 
 ## MCP server: let Claude fetch the screenshot itself
 
@@ -62,10 +63,11 @@ that only your own Windows user can access. No file is created.
 | Tool | What it does |
 |---|---|
 | `get_latest_screenshot` | Latest screenshot from Glut (including editor annotations) |
-| `capture_screenshot` | New screenshot: `mode=region` (you drag a region, Esc declines) or `mode=screen` |
+| `capture_screenshot` | New screenshot: `mode=region` (you drag a region, Esc declines) or `mode=screen` (whole monitor, only after you allow it with Ctrl+Enter) |
 
 Images are scaled down to at most 1568 px. If the sensitive-data check is enabled, findings are redacted automatically
-first. Access can be switched off in the settings under "An KI senden". The MCP server works with Claude only.
+first. Access can be switched off in the settings under "An KI senden". The server speaks the open
+MCP standard; it has been tested with Claude.
 
 **Add to Claude Desktop:** Settings → Developer → "Edit Config" and add:
 

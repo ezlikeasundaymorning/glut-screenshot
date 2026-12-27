@@ -21,8 +21,12 @@ namespace Glut.Core
     /// <summary>Texterkennung mit der eingebauten Windows-OCR – läuft komplett offline.</summary>
     public static class Ocr
     {
+        /// <summary>Nur für den Selbsttest: tut so, als wäre keine Texterkennung verfügbar.</summary>
+        internal static bool SimulateFailure;
+
         public static async Task<List<OcrLine>> RecognizeAsync(BitmapSource image)
         {
+            if (SimulateFailure) throw new InvalidOperationException("Texterkennung nicht verfügbar (Selbsttest).");
             var engine = OcrEngine.TryCreateFromUserProfileLanguages()
                          ?? OcrEngine.TryCreateFromLanguage(new Language("en-US"))
                          ?? throw new InvalidOperationException(

@@ -26,11 +26,13 @@ klicken. Wer sichergehen will, kann Glut auch selbst aus dem Quellcode bauen (si
 | Bereich aufnehmen | Strg+Umschalt+1 |
 | Aktives Fenster | Strg+Umschalt+2 |
 | Ganzer Bildschirm | Strg+Umschalt+3 |
-| Bereich → direkt an die KI | Strg+Umschalt+C |
-| Bereich → Text erkennen | Strg+Umschalt+T |
-| Verzögerte Aufnahme | Strg+Umschalt+D |
+| Bereich → direkt an die KI | Strg+Umschalt+4 |
+| Bereich → Text erkennen | Strg+Umschalt+5 |
+| Verzögerte Aufnahme | Strg+Umschalt+6 |
 
 Bei der Auswahl: Eingabe = ganzer Monitor, Esc/Rechtsklick = abbrechen.
+
+Bis Version 0.2.1 waren die letzten drei Strg+Umschalt+C/T/D. Bereits gespeicherte Hotkeys bleiben, wie sie sind.
 
 ## Editor
 
@@ -50,6 +52,7 @@ der Zwischenablage wird danach wiederhergestellt. Prompt-Vorlagen (z. B. „Erkl
 jede auch mit eigenem Hotkey.
 
 Vorher prüft Glut per Texterkennung (offline) auf E-Mails, IBANs, Telefonnummern und API-Schlüssel und schlägt Schwärzungen vor.
+Kann die Prüfung nicht laufen, wird nichts ohne Rückfrage gesendet.
 
 ## MCP-Server: Claude holt sich den Screenshot selbst
 
@@ -59,10 +62,11 @@ die nur für den eigenen Windows-Benutzer erreichbar ist. Es entsteht keine Date
 | Tool | Was es tut |
 |---|---|
 | `get_latest_screenshot` | Letzter Screenshot aus Glut (mit Editor-Markierungen) |
-| `capture_screenshot` | Neuer Screenshot: `mode=region` (du ziehst einen Bereich auf, Esc lehnt ab) oder `mode=screen` |
+| `capture_screenshot` | Neuer Screenshot: `mode=region` (du ziehst einen Bereich auf, Esc lehnt ab) oder `mode=screen` (ganzer Monitor, erst nach deiner Freigabe mit Strg+Eingabe) |
 
 Bilder werden auf höchstens 1568 px verkleinert. Ist die Prüfung auf sensible Daten aktiv, werden Funde vorher
-automatisch geschwärzt. Abschaltbar in den Einstellungen unter „An KI senden“. Der MCP-Server funktioniert nur mit Claude.
+automatisch geschwärzt. Abschaltbar in den Einstellungen unter „An KI senden“. Der Server nutzt den offenen
+MCP-Standard; getestet ist er mit Claude.
 
 **In Claude Desktop eintragen:** Einstellungen → Entwickler → „Konfiguration bearbeiten“ und ergänzen:
 

@@ -98,9 +98,10 @@ namespace Glut.Core
             [Region] = new HotkeyBinding(Native.MOD_CONTROL | Native.MOD_SHIFT, 0x31),     // Strg+Umschalt+1
             [Window] = new HotkeyBinding(Native.MOD_CONTROL | Native.MOD_SHIFT, 0x32),     // Strg+Umschalt+2
             [Fullscreen] = new HotkeyBinding(Native.MOD_CONTROL | Native.MOD_SHIFT, 0x33), // Strg+Umschalt+3
-            [Claude] = new HotkeyBinding(Native.MOD_CONTROL | Native.MOD_SHIFT, 0x43),     // Strg+Umschalt+C
-            [Ocr] = new HotkeyBinding(Native.MOD_CONTROL | Native.MOD_SHIFT, 0x54),        // Strg+Umschalt+T
-            [Delayed] = new HotkeyBinding(Native.MOD_CONTROL | Native.MOD_SHIFT, 0x44),    // Strg+Umschalt+D
+            // Bewusst keine Buchstaben: Strg+Umschalt+C/T/D brauchen Browser und Terminals selbst
+            [Claude] = new HotkeyBinding(Native.MOD_CONTROL | Native.MOD_SHIFT, 0x34),     // Strg+Umschalt+4
+            [Ocr] = new HotkeyBinding(Native.MOD_CONTROL | Native.MOD_SHIFT, 0x35),        // Strg+Umschalt+5
+            [Delayed] = new HotkeyBinding(Native.MOD_CONTROL | Native.MOD_SHIFT, 0x36),    // Strg+Umschalt+6
         };
     }
 

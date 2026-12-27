@@ -31,7 +31,9 @@ namespace Glut.Views
         private TextBox _editingText;
 
         private readonly List<(SensitiveHit Hit, Rectangle Rect)> _suggestions = new();
-        private readonly int? _reviewTemplate;   // gesetzt = Fenster wurde vor dem Senden zur Prüfung geöffnet
+        private int? _reviewTemplate;   // gesetzt = das Bild wartet auf die Prüfung vor dem Senden
+        private bool _checked;          // Prüfung auf sensible Daten ist für dieses Bild gelaufen
+        private bool _unsaved;          // Markierungen, die noch nirgends gesichert sind
 
         private double _dpi = 1;  // physische Pixel pro WPF-Einheit
         private double _zoom = 1; // 1 = 100 % (1 Bildpixel = 1 Bildschirmpixel)
@@ -51,12 +53,13 @@ namespace Glut.Views
             BtnClaude.Content = $"An {ai.Name}";
             BtnRedactSend.Content = $"Schwärzen & an {ai.Name} senden";
             _color = ColOrange.Background;
-            _reviewTemplate = sensitive != null ? reviewTemplateIndex ?? -1 : null;
+            _reviewTemplate = reviewTemplateIndex ?? (sensitive != null ? -1 : null);
+            _checked = sensitive != null;
 
             TabTitle.Text = $"screenshot_{_created:HH-mm-ss}.png";
             Title = $"Glut – {TabTitle.Text}";
             SetBase(image);
-            App.Instance?.SetLatest(image);
+            App.Instance?.SetLatest(image, this);
 
             foreach (var tb in ToolPanel.Children.OfType<ToggleButton>())
                 tb.Click += (s, _) => SelectTool((string)((ToggleButton)s).Tag);
@@ -137,7 +140,31 @@ namespace Glut.Views
             StatusText.ToolTip = "Strg+Mausrad = Zoom, Strg+0 = 100 %";
         }
 
-        private void MarkDirty() => DirtyMark.Visibility = Visibility.Visible;
+        private void MarkDirty()
+        {
+            DirtyMark.Visibility = Visibility.Visible;
+            _unsaved = true;
+        }
+
+        internal bool HasUnsavedChanges => _unsaved;
+
+        protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+        {
+            CommitText();
+            if (_unsaved && !App.Instance.SuppressPrompts)
+            {
+                var answer = MessageBox.Show(this, "Deine Markierungen sind noch nicht gespeichert, kopiert oder gesendet.\n\nJetzt speichern?",
+                    "Glut", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Yes);
+                if (answer == MessageBoxResult.Cancel) e.Cancel = true;
+                else if (answer == MessageBoxResult.Yes)
+                {
+                    try { Save(null); }
+                    catch (Exception ex) { e.Cancel = true; Toast.Show("Nicht gespeichert", ex.Message, ToastKind.Error, 6); }
+                }
+            }
+            base.OnClosing(e);
+            if (!e.Cancel) App.Instance.ReleaseEditor(this);
+        }
 
         // ================= Werkzeuge =================
 
@@ -166,6 +193,9 @@ namespace Glut.Views
             foreach (var el in Annotations().ToList()) Board.Children.Remove(el);
             if (b != _base) { SetBase(b); ClearSuggestions(); }
             foreach (var el in elements) Board.Children.Add(el);
+            _checked = false; // eine Schwärzung kann wieder weg sein → vor dem Senden neu prüfen
+            if (_undo.Count > 0) MarkDirty();
+            else { _unsaved = false; DirtyMark.Visibility = Visibility.Collapsed; }
         }
 
         private Point Clamp(Point p) => new(Math.Clamp(p.X, 0, Board.Width), Math.Clamp(p.Y, 0, Board.Height));
@@ -251,13 +281,7 @@ namespace Glut.Views
                     break;
 
                 case "pixel":
-                    var px = Img.Pixelate(_base, ir, Math.Max(8, (int)(Math.Min(_base.PixelWidth, _base.PixelHeight) / 80.0)));
-                    if (px == null) return;
-                    PushUndo();
-                    var img = new Image { Source = px, Stretch = Stretch.Fill };
-                    RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.NearestNeighbor);
-                    Place(img, new Rect(ir.X, ir.Y, ir.Width, ir.Height));
-                    Board.Children.Add(img);
+                    if (!PixelateRegion(ir)) return;
                     break;
 
                 default:
@@ -266,6 +290,21 @@ namespace Glut.Views
                     break;
             }
             MarkDirty();
+        }
+
+        /// <summary>Verpixelt, was gerade zu sehen ist – nicht das Original, sonst käme Geschwärztes wieder zum Vorschein.</summary>
+        internal bool PixelateRegion(Int32Rect ir)
+        {
+            ir = Img.Clamp(_base, ir);
+            var px = Img.Pixelate(Flatten(), ir, Math.Max(8, (int)(Math.Min(_base.PixelWidth, _base.PixelHeight) / 80.0)));
+            if (px == null) return false;
+            PushUndo();
+            var img = new Image { Source = px, Stretch = Stretch.Fill };
+            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.NearestNeighbor);
+            Place(img, new Rect(ir.X, ir.Y, ir.Width, ir.Height));
+            Board.Children.Add(img);
+            MarkDirty();
+            return true;
         }
 
         private static Brush WithAlpha(Brush b, byte a)
@@ -349,9 +388,9 @@ namespace Glut.Views
         // ================= Rendern =================
 
         /// <summary>Bild mit allen Markierungen als ein Bitmap (in Originalpixeln).</summary>
-        internal BitmapSource Flatten()
+        internal BitmapSource Flatten(bool commitText = true)
         {
-            CommitText();
+            if (commitText) CommitText();
             if (!Annotations().Any()) return _base; // unverändert → exakte Originalpixel
 
             foreach (var s in _suggestions) s.Rect.Visibility = Visibility.Hidden;
@@ -477,8 +516,9 @@ namespace Glut.Views
         private void Copy()
         {
             var flat = Flatten();
-            App.Instance.SetLatest(flat);
+            App.Instance.SetLatest(flat, this);
             PrivateClipboard.SetImage(flat, false);
+            _unsaved = false;
             Toast.Show("Kopiert", "Screenshot liegt in der Zwischenablage.", ToastKind.Success, 2.5);
         }
 
@@ -510,8 +550,9 @@ namespace Glut.Views
             }
             var fmt = path.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase) ? "jpg" : "png";
             var flat = Flatten();
-            App.Instance.SetLatest(flat);
+            App.Instance.SetLatest(flat, this);
             File.WriteAllBytes(path, Img.Encode(flat, fmt, s.JpegQuality));
+            _unsaved = false;
             DirtyMark.Visibility = Visibility.Collapsed;
             Toast.Show("Gespeichert", path, ToastKind.Success, 4);
         }
@@ -558,13 +599,37 @@ namespace Glut.Views
             var templates = App.Instance.Settings.Templates;
             var prompt = templateIndex >= 0 && templateIndex < templates.Count ? templates[templateIndex].Text : null;
             var img = Flatten();
-            App.Instance.SetLatest(img);
+            App.Instance.SetLatest(img, this);
             IsEnabled = false;
             try
             {
-                if (await App.Instance.SendToClaude(img, prompt) == SendResult.Pasted) Close();
+                if (!await CheckBeforeSend(img, templateIndex)) return;
+                if (await App.Instance.SendToClaude(img, prompt) == SendResult.Pasted)
+                {
+                    _unsaved = false;
+                    Close();
+                }
             }
             finally { IsEnabled = true; }
+        }
+
+        /// <summary>Prüft einmal vor dem Senden. Bei Funden erscheint die Leiste zum Schwärzen, gesendet wird dann noch nicht.</summary>
+        internal async Task<bool> CheckBeforeSend(BitmapSource img, int templateIndex)
+        {
+            if (_checked || !App.Instance.Settings.CheckSensitiveBeforeSend) return true;
+            List<SensitiveHit> hits;
+            try { hits = Ocr.FindSensitive(await Ocr.RecognizeAsync(img)); }
+            catch (Exception ex)
+            {
+                if (App.Instance.SuppressPrompts) return false;
+                return MessageBox.Show(this, $"Die Prüfung auf sensible Daten hat nicht funktioniert:\n{ex.Message}\n\nTrotzdem ungeprüft senden?",
+                    "Glut", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+            }
+            _checked = true;
+            if (hits.Count == 0) return true;
+            _reviewTemplate = templateIndex;
+            ShowSuggestions(hits);
+            return false;
         }
 
         // ================= Tastatur =================
