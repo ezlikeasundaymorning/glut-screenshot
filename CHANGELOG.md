@@ -1,0 +1,143 @@
+# Changelog / Änderungen
+
+## 1.0.0
+
+### Privacy fixes / Datenschutz
+- **EN:** After sending to an AI, Glut put your previous clipboard content back without protection. A password copied from a password manager could end up in the Windows clipboard history (Win+V). Now it stays out of the history and the cloud.
+- **EN:** "Send to AI" in the editor sent the image unredacted while the warning about sensitive items was still open. Now you decide first: redact or ignore.
+- **EN:** Cropping dropped open warnings about sensitive items. The cropped image is now checked again before sending.
+- **DE:** Nach dem Senden an eine KI legte Glut den vorherigen Inhalt der Zwischenablage ungeschützt zurück. Ein Passwort aus einem Passwortmanager konnte so im Windows-Verlauf (Win+V) landen. Jetzt bleibt es aus Verlauf und Cloud heraus.
+- **DE:** „An KI senden“ im Editor schickte das Bild ungeschwärzt los, solange der Hinweis auf sensible Stellen noch offen war. Jetzt entscheidest du zuerst: schwärzen oder ignorieren.
+- **DE:** Zuschneiden ließ offene Hinweise auf sensible Stellen verschwinden. Der Ausschnitt wird jetzt vor dem Senden neu geprüft.
+
+### Fixed / Behoben
+- **EN:** Switching tools or windows while dragging in the editor could leave stray marks or block undo. Esc now cancels only the drag.
+- **EN:** Saving no longer overwrites a file from another screenshot taken in the same second.
+- **EN:** Enter or Space while dragging a region no longer captures the whole monitor.
+- **EN:** The MCP server no longer stops on batch requests, and extremely narrow images are scaled down safely.
+- **DE:** Ein Werkzeug- oder Fensterwechsel mitten im Ziehen konnte im Editor Reste hinterlassen oder Rückgängig blockieren. Esc bricht jetzt nur das Ziehen ab.
+- **DE:** Speichern überschreibt keine Datei eines anderen Screenshots aus derselben Sekunde mehr.
+- **DE:** Eingabe oder Leertaste während des Aufziehens nimmt nicht mehr den ganzen Monitor auf.
+- **DE:** Der MCP-Server bricht bei Sammelanfragen nicht mehr ab, und extrem schmale Bilder werden sicher verkleinert.
+
+## 0.9.0 (2026-12-27)
+
+### New / Neu
+- **EN:** A welcome window on first launch shows the key hotkeys and lets you pick your AI. Everything else in it is optional and off.
+- **EN:** Terminal commands such as `Glut.exe region`; a running Glut takes them over. You always pick the region yourself.
+- **EN:** Optional Start menu entry. Starting Glut again opens the settings.
+- **DE:** Ein Willkommensfenster beim ersten Start zeigt die wichtigsten Hotkeys und die Auswahl der KI. Alles Weitere darin ist freiwillig und aus.
+- **DE:** Befehle im Terminal wie `Glut.exe region`; ein laufendes Glut übernimmt sie. Den Bereich wählst du immer selbst.
+- **DE:** Eintrag im Startmenü auf Wunsch. Ein zweiter Start öffnet die Einstellungen.
+
+## 0.8.0 (2026-12-27)
+
+### New / Neu
+- **EN:** Look for new versions in the settings, on demand or once a day (off by default). Glut only opens the download page and never downloads by itself.
+- **EN:** Press `L` while selecting to capture exactly the same region as last time.
+- **DE:** In den Einstellungen nach neuen Versionen suchen, auf Knopfdruck oder einmal täglich (ab Werk aus). Glut öffnet nur die Download-Seite und lädt nichts selbst herunter.
+- **DE:** `L` nimmt in der Auswahl noch einmal genau den letzten Bereich auf.
+
+## 0.7.0 (2026-12-27)
+
+### New / Neu
+- **EN:** Fine-tune the selection: hold Shift while releasing the mouse, then drag the edges or use the arrow keys. Enter captures.
+- **EN:** Three line thicknesses in the editor (keys − / +), also for text and step numbers.
+- **EN:** Safer sending to an AI in the browser: the domain in the address bar decides, not just the tab title. It is only compared locally and never stored.
+- **DE:** Auswahl nachjustieren: beim Loslassen der Maus Umschalt halten, dann Kanten ziehen oder Pfeiltasten benutzen. Eingabe nimmt auf.
+- **DE:** Drei Strichstärken im Editor (Tasten − / +), auch für Text und Schrittnummern.
+- **DE:** Sichereres Senden an eine KI im Browser: Es zählt die Domain in der Adresszeile, nicht nur der Tab-Titel. Sie wird nur lokal verglichen und nie gespeichert.
+
+## 0.6.0 (2026-12-27)
+
+### New / Neu
+- **EN:** Scrolling capture (Ctrl+Shift+9): drag a region, scroll down slowly yourself, and Glut joins everything into one long image (up to 16,000 px).
+- **EN:** Pin screenshots on top of all windows (Ctrl+Shift+8, key P in the editor, or from the history).
+- **EN:** Very long images are sent to the AI in readable sections, and text recognition reads them at full resolution.
+- **EN:** A damaged settings file is kept and reported instead of being silently replaced. Local error log without images or recognized text.
+- **DE:** Scrollaufnahme (Strg+Umschalt+9): Bereich aufziehen, selbst langsam nach unten scrollen, Glut setzt alles zu einem langen Bild zusammen (bis 16.000 px).
+- **DE:** Screenshots über allen Fenstern anheften (Strg+Umschalt+8, Taste P im Editor oder aus dem Verlauf).
+- **DE:** Sehr lange Bilder gehen in lesbaren Abschnitten an die KI, und die Texterkennung liest sie in voller Auflösung.
+- **DE:** Eine beschädigte Einstellungsdatei wird aufgehoben und gemeldet statt still ersetzt. Lokales Fehlerprotokoll ohne Bilder und erkannten Text.
+
+## 0.5.0 (2026-12-27)
+
+### New / Neu
+- **EN:** History (Ctrl+Shift+7): Glut keeps the last screenshots in memory (10 by default, never on disk). Reopen them in the editor or remove them.
+- **EN:** Send several images to your AI at once. Each one is checked for sensitive data first (if enabled), and sending stops if another window comes to the front.
+- **EN:** New MCP tools: `read_screenshot_text`, `list_screenshots` and `get_screenshot`. Older screenshots are locked until you allow them in the settings.
+- **DE:** Verlauf (Strg+Umschalt+7): Glut behält die letzten Screenshots im Arbeitsspeicher (Standard: 10, nie auf der Festplatte). Du kannst sie wieder im Editor öffnen oder entfernen.
+- **DE:** Mehrere Bilder auf einmal an die KI senden. Jedes wird vorher auf sensible Daten geprüft (falls aktiviert), und das Senden stoppt, wenn ein anderes Fenster nach vorn kommt.
+- **DE:** Neue MCP-Werkzeuge: `read_screenshot_text`, `list_screenshots` und `get_screenshot`. Ältere Screenshots sind gesperrt, bis du sie in den Einstellungen freigibst.
+
+## 0.4.0 (2026-12-27)
+
+### New / Neu
+- **EN:** Editor: move or delete annotations (key 9, Del), redo (Ctrl+Y) and numbered steps (key 8).
+- **EN:** Selection: a magnifier next to the pointer, and one click captures the highlighted window.
+- **EN:** After you move or delete an annotation, the check for sensitive data (if enabled) runs again before sending.
+- **EN:** When an AI asks for a screenshot, only Ctrl+click releases a window.
+- **DE:** Editor: Markierungen verschieben oder löschen (Taste 9, Entf), Wiederholen (Strg+Y) und Schrittnummern (Taste 8).
+- **DE:** Auswahl: Lupe neben dem Mauszeiger, und ein Klick nimmt das hervorgehobene Fenster auf.
+- **DE:** Nach dem Verschieben oder Löschen einer Markierung läuft die Prüfung auf sensible Daten (falls aktiviert) vor dem Senden erneut.
+- **DE:** Fragt eine KI nach einem Screenshot, gibt nur Strg+Klick ein Fenster frei.
+
+## 0.3.0 (2026-12-27)
+
+### New / Neu
+- **EN:** The user interface is now available in **English** and German. It follows your Windows language; you can change it at the top of the settings.
+- **EN:** Glut now runs on .NET 10, which receives current security updates.
+- **EN:** The MCP server describes its tools in English.
+- **EN:** Builds are created and tested automatically on GitHub. The ZIP below comes straight from that build.
+- **DE:** Die Oberfläche gibt es jetzt auf Deutsch und **Englisch**. Sie richtet sich nach der Windows-Sprache; ändern kannst du das ganz oben in den Einstellungen.
+- **DE:** Glut läuft jetzt auf .NET 10 mit aktuellen Sicherheitsupdates.
+- **DE:** Der MCP-Server beschreibt seine Tools auf Englisch.
+- **DE:** Glut wird automatisch auf GitHub gebaut und getestet. Die ZIP unten stammt direkt aus diesem Build.
+
+## 0.2.2 (2026-12-27)
+
+### Privacy fixes / Datenschutz
+- **EN:** Pixelating over a redacted area could reveal the original again. Fixed.
+- **EN:** If text recognition was unavailable, images were sent unchecked without notice. Now nothing is sent or handed to Claude without asking you. "Send to AI" in the editor now runs the check too.
+- **EN:** The "latest screenshot" for the MCP server now always includes your redactions, even if you just close the editor.
+- **EN:** Via MCP, the whole screen is only captured after you allow it with Ctrl+Enter.
+- **DE:** Verpixeln über einer geschwärzten Stelle konnte das Original wieder zeigen. Behoben.
+- **DE:** Ohne Texterkennung wurde ungeprüft gesendet, ohne Hinweis. Jetzt wird nichts ohne Rückfrage gesendet oder an Claude übergeben. Auch „An KI“ im Editor prüft jetzt vorher.
+- **DE:** Der „letzte Screenshot“ für den MCP-Server enthält immer deine Schwärzungen, auch wenn du den Editor einfach schließt.
+- **DE:** Über MCP wird der ganze Bildschirm nur noch nach deiner Freigabe mit Strg+Eingabe aufgenommen.
+
+### Changed / Geändert
+- **EN:** The editor asks before closing with unsaved annotations.
+- **EN:** New default hotkeys Ctrl+Shift+4/5/6 (send to AI, OCR, delayed) instead of Ctrl+Shift+C/T/D, which browsers and terminals use. Hotkeys you already saved are kept.
+- **DE:** Der Editor fragt nach, bevor er mit ungesicherten Markierungen schließt.
+- **DE:** Neue Standard-Hotkeys Strg+Umschalt+4/5/6 (an die KI, Text erkennen, verzögert) statt C/T/D, die Browser und Terminals selbst brauchen. Bereits gespeicherte Hotkeys bleiben.
+
+## 0.2.1 (2026-12-25)
+
+### Fixed / Behoben
+- **EN:** Checkboxes in the settings could be toggled by clicking the empty space to the right of the text. Now only the box and its text are clickable.
+- **DE:** Häkchen in den Einstellungen ließen sich durch einen Klick in den leeren Bereich rechts vom Text umschalten. Jetzt sind nur noch Kästchen und Text klickbar.
+
+## 0.2.0 (2026-12-20)
+
+### New / Neu
+- **EN:** **Send to any AI** – choose in the settings under "// An KI senden": Claude, ChatGPT, Gemini, Copilot, Grok, Perplexity, Le Chat (Mistral), DeepSeek, Meta AI, Qwen, Kimi, Poe, or your own target. Glut looks for the desktop app, then for a browser window whose active tab shows the AI; otherwise it opens the web page and keeps the image in the clipboard.
+- **DE:** **An jede KI senden** – Auswahl in den Einstellungen unter „// An KI senden“: Claude, ChatGPT, Gemini, Copilot, Grok, Perplexity, Le Chat (Mistral), DeepSeek, Meta AI, Qwen, Kimi, Poe oder ein eigenes Ziel. Glut sucht die Desktop-App, dann einen Browser-Tab; sonst wird die Webseite geöffnet und das Bild bleibt in der Zwischenablage.
+
+The MCP server (`GlutMcp.exe`) still works with Claude only. / Der MCP-Server funktioniert weiterhin nur mit Claude.
+
+### Fixed / Behoben
+- **EN:** "Capture active window" from the tray menu captured the taskbar instead of your window. Hidden, minimized and tiny helper windows are now skipped, and maximized windows are clipped to the screen.
+- **DE:** „Aktives Fenster aufnehmen“ über das Tray-Menü nahm die Taskleiste statt deines Fensters auf. Versteckte, minimierte und winzige Hilfsfenster werden jetzt übersprungen, maximierte Fenster auf den Bildschirm begrenzt.
+
+## 0.1.1 (2026-12-20)
+
+Bugfix release.
+
+### Fixed / Behoben
+- **EN:** Region selection could occasionally fail with the error *"NaN" is not a valid value for property "X2"* when the mouse moved while the overlay was opening.
+- **DE:** Die Bereichsauswahl konnte gelegentlich mit dem Fehler *„NaN“ ist kein gültiger Wert für die Eigenschaft „X2“* abbrechen, wenn sich die Maus beim Öffnen bewegte.
+
+## 0.1.0 (2026-12-16)
+
+First public version. / Erste öffentliche Version.

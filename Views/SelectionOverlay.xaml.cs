@@ -325,7 +325,7 @@ namespace Glut.Views
             // Bei Anfragen einer KI gesperrt: dort könnte das L beim Tippen in einem anderen Programm fallen
             else if (e.Key == Key.L && _start == null && !_requestedByAi && LastInImage(_shot) is { } last) TakeOrAdjust(last);
             // Eingabe ohne Auswahl = ganzer Monitor unter dem Mauszeiger
-            else if (ConfirmsWholeMonitor(e.Key, Keyboard.Modifiers, _requestedByAi))
+            else if (_start == null && ConfirmsWholeMonitor(e.Key, Keyboard.Modifiers, _requestedByAi))
             {
                 var m = ScreenCapture.MonitorUnderCursor();
                 Finish(new Int32Rect(m.X - _shot.Left, m.Y - _shot.Top, m.Width, m.Height));

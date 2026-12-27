@@ -35,8 +35,11 @@ namespace GlutMcp
                 try { msg = JsonNode.Parse(line); }
                 catch { Send(Error(null, -32700, "Parse error")); continue; }
 
-                var id = msg?["id"]?.DeepClone();
-                var method = msg?["method"]?.GetValue<string>();
+                // Sammelanfragen und einzelne Werte versteht der Server nicht; ablehnen statt abstürzen
+                if (msg is not JsonObject) { Send(Error(null, -32600, "Invalid request")); continue; }
+
+                var id = msg["id"]?.DeepClone();
+                var method = msg["method"] is JsonValue m && m.TryGetValue(out string name) ? name : null;
                 if (method == null) continue;               // Antworten des Clients ignorieren
                 bool isNotification = msg["id"] == null;
 

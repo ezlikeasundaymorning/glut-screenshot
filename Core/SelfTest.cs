@@ -221,6 +221,34 @@ namespace Glut.Core
                 }
                 plain.Close();
 
+                // 5d2) Offene Funde, Zwischenablage, Dateinamen
+                var open = new EditorWindow(sample, hits, -1) { ShowActivated = false };
+                open.Show();
+                await Task.Delay(300);
+                Check("Senden: offene Funde sperren das Senden", open.HasOpenFindings);
+                open.CropTo(new Int32Rect(0, 0, sample.PixelWidth - 10, sample.PixelHeight - 10));
+                Check("Zuschneiden: offene Funde werden danach neu geprüft", !open.HasOpenFindings && open.NeedsCheck);
+                open.Undo();
+                Check("Zuschneiden: rückgängig zeigt wieder das ganze Bild", open.Flatten().PixelWidth == sample.PixelWidth);
+                open.Close();
+                var decided = new EditorWindow(sample, hits, -1) { ShowActivated = false };
+                decided.Show();
+                await Task.Delay(300);
+                decided.Redact();
+                Check("Senden: nach dem Schwärzen wieder frei", !decided.HasOpenFindings && !decided.NeedsCheck);
+                decided.Close();
+                var put = PrivateClipboard.Private(d => d.SetText("geheim", TextDataFormat.UnicodeText));
+                Check("Zwischenablage: Zurückgelegtes bleibt aus Verlauf und Cloud heraus", (string)put.GetData(DataFormats.UnicodeText) == "geheim"
+                    && new[] { "ExcludeClipboardContentFromMonitorProcessing", "CanIncludeInClipboardHistory", "CanUploadToCloudClipboard" }.All(f => put.GetDataPresent(f)));
+                var taken = Path.Combine(outDir, "belegt.png");
+                File.WriteAllText(taken, "x");
+                var next = EditorWindow.FreePath(taken, null);
+                Check("Speichern: überschreibt keine fremde Datei", Path.GetFileName(next) == "belegt_2.png", Path.GetFileName(next));
+                Check("Speichern: eigene Datei wird aktualisiert", EditorWindow.FreePath(taken, next) == next);
+                File.Delete(taken);
+                var strip = Img.FitWithin(Img.Crop(RenderPage(40, 4000), new Int32Rect(0, 0, 4, 4000)), 460);
+                Check("Verkleinern: sehr schmales Bild behält mindestens einen Pixel", strip.PixelWidth >= 1 && strip.PixelHeight <= 461, $"{strip.PixelWidth}×{strip.PixelHeight}");
+
                 // 5e) Anfragen einer KI: Tippen gibt den Bildschirm nicht frei
                 const System.Windows.Input.ModifierKeys none = System.Windows.Input.ModifierKeys.None, ctrl = System.Windows.Input.ModifierKeys.Control;
                 Check("MCP: Eingabe/Leertaste geben den Bildschirm nicht frei",

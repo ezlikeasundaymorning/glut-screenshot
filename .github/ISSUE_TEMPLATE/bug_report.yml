@@ -1,0 +1,38 @@
+name: Bug report / Fehler melden
+description: Something in Glut does not work / Etwas in Glut funktioniert nicht
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report is public. Please check screenshots and log excerpts for private data (names, folders, passwords) first.
+        Diese Meldung ist öffentlich. Bitte prüfe Screenshots und Auszüge aus dem Protokoll vorher auf private Daten (Namen, Ordner, Passwörter).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect? / Was ist passiert, und was hast du erwartet?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / Schritte bis zum Fehler
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Glut version / Glut-Version
+      description: Right-click Glut.exe → Properties → Details / Rechtsklick auf Glut.exe → Eigenschaften → Details
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version, number of monitors and scaling / Windows-Version, Anzahl der Monitore und Skalierung
+  - type: textarea
+    id: log
+    attributes:
+      label: Matching entry from the error log / Passender Eintrag aus dem Fehlerprotokoll
+      description: "%APPDATA%\\Glut\\fehler.log"
+      render: text

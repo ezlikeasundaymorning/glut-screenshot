@@ -82,6 +82,7 @@ namespace Glut.Views
             Board.MouseLeftButtonDown += OnBoardDown;
             Board.MouseMove += OnBoardMove;
             Board.MouseLeftButtonUp += OnBoardUp;
+            Board.LostMouseCapture += (_, _) => CancelDrag(); // z. B. Fensterwechsel mitten im Ziehen
             PreviewKeyDown += OnKey;
             Scroller.PreviewMouseWheel += OnWheel;
 
@@ -323,13 +324,13 @@ namespace Glut.Views
         private void OnBoardUp(object sender, MouseButtonEventArgs e)
         {
             if (_dragStart == null) return;
-            Board.ReleaseMouseCapture();
-            if (_tool == "move") { _dragStart = null; EndMove(); return; }
             var start = _dragStart.Value;
             var end = Clamp(e.GetPosition(Board));
-            _dragStart = null;
             var preview = _preview;
+            _dragStart = null; // vor dem Loslassen, sonst bräche CancelDrag das Ziehen ab
             _preview = null;
+            Board.ReleaseMouseCapture();
+            if (_tool == "move") { EndMove(); return; }
             Board.Children.Remove(preview);
 
             var r = RectOf(start, end);
@@ -340,12 +341,7 @@ namespace Glut.Views
             switch (_tool)
             {
                 case "crop":
-                    var flat = Flatten();
-                    PushUndo();
-                    foreach (var el in Annotations().ToList()) Board.Children.Remove(el);
-                    ClearSuggestions();
-                    SetBase(Img.Crop(flat, ir));
-                    FitZoom();
+                    CropTo(ir);
                     break;
 
                 case "pixel":
@@ -357,6 +353,28 @@ namespace Glut.Views
                     Board.Children.Add(preview);
                     break;
             }
+            MarkDirty();
+        }
+
+        /// <summary>Bricht ein angefangenes Ziehen ab. Eine schon verschobene Markierung bleibt, wo sie ist.</summary>
+        internal void CancelDrag()
+        {
+            if (_dragStart == null) return;
+            _dragStart = null;
+            if (_preview != null) Board.Children.Remove(_preview);
+            _preview = null;
+            EndMove();
+        }
+
+        internal void CropTo(Int32Rect ir)
+        {
+            var flat = Flatten();
+            PushUndo();
+            foreach (var el in Annotations().ToList()) Board.Children.Remove(el);
+            if (HasOpenFindings) _checked = false; // die Vorschläge verschwinden, die Daten im Bild nicht
+            ClearSuggestions();
+            SetBase(Img.Crop(flat, ir));
+            FitZoom();
             MarkDirty();
         }
 
@@ -580,7 +598,7 @@ namespace Glut.Views
             Canvas.SetLeft(tb, p.X); Canvas.SetTop(tb, p.Y - FontSizeForImage * 0.7);
             tb.PreviewKeyDown += (_, e) =>
             {
-                if (e.Key == Key.Escape) { Board.Children.Remove(tb); _editingText = null; e.Handled = true; }
+                if (e.Key == Key.Escape) { _editingText = null; Board.Children.Remove(tb); e.Handled = true; }
                 else if (e.Key == Key.Enter && Keyboard.Modifiers != ModifierKeys.Shift) { CommitText(); e.Handled = true; }
             };
             tb.LostKeyboardFocus += (_, _) => { if (_editingText == tb) CommitText(); };
@@ -731,6 +749,9 @@ namespace Glut.Views
 
         internal bool NeedsCheck => !_checked;
 
+        /// <summary>Gefundene Stellen warten noch auf „schwärzen“ oder „ignorieren“.</summary>
+        internal bool HasOpenFindings => _suggestions.Count > 0;
+
         /// <summary>Für den Selbsttest: ein schwarzer Balken wie mit dem Werkzeug „schwärzen“.</summary>
         internal void AddRedaction(Rect r)
         {
@@ -806,13 +827,26 @@ namespace Glut.Views
 
         private string DefaultFileName(string format) => $"Glut_{_created:yyyy-MM-dd_HH-mm-ss}.{format}";
 
+        private string _savedPath; // automatisch vergebener Name; nochmal speichern aktualisiert dieselbe Datei
+
+        /// <summary>Hängt _2, _3 … an, wenn die Datei schon von einem anderen Screenshot stammt.</summary>
+        internal static string FreePath(string path, string own)
+        {
+            if (own != null && System.IO.Path.GetDirectoryName(own) == System.IO.Path.GetDirectoryName(path)
+                && System.IO.Path.GetExtension(own) == System.IO.Path.GetExtension(path)) return own;
+            var free = path;
+            for (int i = 2; File.Exists(free); i++)
+                free = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path), $"{System.IO.Path.GetFileNameWithoutExtension(path)}_{i}{System.IO.Path.GetExtension(path)}");
+            return free;
+        }
+
         private void Save(string path)
         {
             var s = App.Instance.Settings;
             if (path == null)
             {
                 Directory.CreateDirectory(s.SaveFolder);
-                path = System.IO.Path.Combine(s.SaveFolder, DefaultFileName(s.Format));
+                path = _savedPath = FreePath(System.IO.Path.Combine(s.SaveFolder, DefaultFileName(s.Format)), _savedPath);
             }
             var fmt = path.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase) ? "jpg" : "png";
             var flat = Flatten();
@@ -862,6 +896,11 @@ namespace Glut.Views
 
         private async Task Send(int templateIndex)
         {
+            if (HasOpenFindings)
+            {
+                Toast.Show(Lang.T("Noch nicht gesendet", "Not sent yet"), Lang.T("Entscheide zuerst in der Leiste, ob die markierten Stellen geschwärzt werden.", "First decide in the bar whether the marked items should be redacted."), ToastKind.Error, 6);
+                return;
+            }
             var templates = App.Instance.Settings.Templates;
             var prompt = templateIndex >= 0 && templateIndex < templates.Count ? templates[templateIndex].Text : null;
             var img = Flatten();
@@ -903,6 +942,13 @@ namespace Glut.Views
         private void OnKey(object sender, KeyEventArgs e)
         {
             if (_editingText != null) return; // Texteingabe hat Vorrang
+            if (_dragStart != null)
+            {
+                // Mitten im Ziehen kein Werkzeugwechsel und kein Rückgängig; Esc bricht nur das Ziehen ab
+                if (e.Key == Key.Escape) Board.ReleaseMouseCapture();
+                e.Handled = true;
+                return;
+            }
             bool ctrl = Keyboard.Modifiers == ModifierKeys.Control;
             switch (e.Key)
             {

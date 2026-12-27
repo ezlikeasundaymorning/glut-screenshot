@@ -96,10 +96,10 @@ on your computer and does not store it. If the address cannot be read, the tab t
 Glut first looks for the desktop app, then for a browser window whose active tab shows the AI. If neither is open,
 it opens the web page and leaves the image in the clipboard for you to paste with Ctrl+V.
 No file is created, and the image is excluded from the Windows clipboard history (Win+V). Your previous clipboard
-content is restored afterwards. Prompt templates (e.g. "Explain this error") can be sent along, each with its own hotkey.
+content is restored afterwards, also without an entry in the history. Prompt templates (e.g. "Explain this error") can be sent along, each with its own hotkey.
 
 Before sending, Glut runs offline text recognition to look for e-mail addresses, IBANs, phone numbers and API keys,
-and suggests redacting them. If the check cannot run, nothing is sent without asking you.
+and suggests redacting them. If the check cannot run, nothing is sent without asking you. While findings are still open in the editor, sending stays locked.
 
 ## MCP server: let Claude fetch the screenshot itself
 
@@ -159,6 +159,11 @@ Structure: `Core/` (capture, hotkeys, OCR, Claude integration, MCP bridge), `Vie
 
 Settings are stored in `%APPDATA%\Glut\settings.json`. If the file is damaged, Glut starts with the defaults and keeps the old one
 next to it as `settings.defekt-….json`. Errors are logged in `%APPDATA%\Glut\fehler.log` (local only, no images or recognized text). Screenshots stay in memory unless you save them.
+
+## Report a bug, see what changed
+
+You can [report bugs on GitHub](https://github.com/ezlikeasundaymorning/glut-screenshot/issues/new/choose). Reports are public, so check screenshots and log excerpts for private data first.
+[CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
 
 ## Support
 

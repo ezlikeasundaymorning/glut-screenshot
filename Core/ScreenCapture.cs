@@ -175,7 +175,8 @@ namespace Glut.Core
             int longest = Math.Max(src.PixelWidth, src.PixelHeight);
             if (longest <= maxEdge) return src;
             double s = (double)maxEdge / longest;
-            var t = new TransformedBitmap(src, new ScaleTransform(s, s));
+            // Sehr schmale Bilder nicht auf null Pixel Breite oder Höhe verkleinern
+            var t = new TransformedBitmap(src, new ScaleTransform(Math.Max(s, 1.0 / src.PixelWidth), Math.Max(s, 1.0 / src.PixelHeight)));
             var conv = new FormatConvertedBitmap(t, PixelFormats.Bgra32, null, 0);
             var result = BitmapSource.Create(conv.PixelWidth, conv.PixelHeight, 96, 96, PixelFormats.Bgra32, null, Pixels(conv), conv.PixelWidth * 4);
             result.Freeze();

@@ -59,9 +59,9 @@ namespace Glut.Views
         /// <summary>Nimmt auf, bis der Nutzer fertig ist. null = abgebrochen.</summary>
         public async Task<BitmapSource> RunAsync()
         {
-            Open();
             try
             {
+                Open();
                 await Task.Delay(200); // die Auswahl muss vom Bildschirm verschwunden sein
                 while (!_finished && !_cancelled)
                 {

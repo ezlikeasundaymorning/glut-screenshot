@@ -43,7 +43,21 @@ namespace Glut.Core
             Retry(() => Clipboard.SetDataObject(data, true));
         }
 
-        /// <summary>Merkt sich den bisherigen Inhalt (Text, Bild oder Dateien), um ihn später zurückzulegen.</summary>
+        /// <summary>Ein Inhalt, den Windows weder in den Verlauf noch in die Cloud übernimmt.</summary>
+        internal static DataObject Private(Action<DataObject> fill)
+        {
+            var data = new DataObject();
+            fill(data);
+            MarkPrivate(data);
+            return data;
+        }
+
+        private static Action PutBack(Action<DataObject> fill) => () => Retry(() => Clipboard.SetDataObject(Private(fill), true));
+
+        /// <summary>
+        /// Merkt sich den bisherigen Inhalt (Text, Bild oder Dateien), um ihn später zurückzulegen. Immer als privat:
+        /// Was in den Verlauf durfte, steht dort schon, und ein Passwort aus einem Passwortmanager darf dort nicht landen.
+        /// </summary>
         public static Action Snapshot()
         {
             try
@@ -51,20 +65,20 @@ namespace Glut.Core
                 if (Clipboard.ContainsText())
                 {
                     var t = Clipboard.GetText();
-                    return () => Retry(() => Clipboard.SetText(t));
+                    return PutBack(d => d.SetText(t, TextDataFormat.UnicodeText));
                 }
                 if (Clipboard.ContainsImage())
                 {
                     var img = Clipboard.GetImage();
                     img?.Freeze();
-                    return img == null ? null : () => Retry(() => Clipboard.SetImage(img));
+                    return img == null ? null : PutBack(d => d.SetImage(img));
                 }
                 if (Clipboard.ContainsFileDropList())
                 {
                     var files = Clipboard.GetFileDropList();
                     var copy = new StringCollection();
                     foreach (var f in files) copy.Add(f);
-                    return () => Retry(() => Clipboard.SetFileDropList(copy));
+                    return PutBack(d => d.SetFileDropList(copy));
                 }
             }
             catch { }

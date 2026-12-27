@@ -95,11 +95,11 @@ Glut sucht zuerst die Desktop-App, dann ein Browserfenster, dessen aktiver Tab d
 Im Browser zählt die Domain in der Adresszeile (z. B. `claude.ai`), ein Artikel über Claude ist also kein Ziel. Glut vergleicht sie nur
 auf deinem Rechner und speichert sie nicht. Ist die Adresse nicht lesbar, entscheidet der Tab-Titel.
 Es entsteht keine Datei, und das Bild ist vom Windows-Zwischenablageverlauf (Win+V) ausgenommen. Der vorherige Inhalt
-der Zwischenablage wird danach wiederhergestellt. Prompt-Vorlagen (z. B. „Erkläre diesen Fehler“) lassen sich mitsenden,
+der Zwischenablage wird danach wiederhergestellt, ebenfalls ohne Eintrag im Verlauf. Prompt-Vorlagen (z. B. „Erkläre diesen Fehler“) lassen sich mitsenden,
 jede auch mit eigenem Hotkey.
 
 Vorher prüft Glut per Texterkennung (offline) auf E-Mails, IBANs, Telefonnummern und API-Schlüssel und schlägt Schwärzungen vor.
-Kann die Prüfung nicht laufen, wird nichts ohne Rückfrage gesendet.
+Kann die Prüfung nicht laufen, wird nichts ohne Rückfrage gesendet. Solange im Editor gefundene Stellen offen sind, bleibt das Senden gesperrt.
 
 ## MCP-Server: Claude holt sich den Screenshot selbst
 
@@ -160,6 +160,11 @@ Aufbau: `Core/` (Aufnahme, Hotkeys, Texterkennung, Claude-Anbindung, MCP-Brücke
 Einstellungen liegen in `%APPDATA%\Glut\settings.json`. Ist die Datei beschädigt, startet Glut mit Standardwerten und hebt die alte
 daneben als `settings.defekt-….json` auf. Fehler stehen in `%APPDATA%\Glut\fehler.log` (nur lokal, ohne Bilder und erkannten Text). Screenshots bleiben im Arbeitsspeicher, solange sie nicht
 gespeichert werden.
+
+## Fehler melden und Änderungen
+
+Fehler kannst du [auf GitHub melden](https://github.com/ezlikeasundaymorning/glut-screenshot/issues/new/choose). Die Meldung ist öffentlich, prüfe Screenshots und Protokollauszüge vorher auf private Daten.
+Was sich in jeder Version geändert hat, steht in [CHANGELOG.md](CHANGELOG.md).
 
 ## Unterstützen
 
