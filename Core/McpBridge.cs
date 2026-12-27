@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Pipes;
 using System.Text;
@@ -8,11 +9,17 @@ using System.Threading.Tasks;
 
 namespace Glut.Core
 {
+    /// <summary>Ein Eintrag in der Liste des Verlaufs (ohne Bild).</summary>
+    public record McpShot(int Id, string TakenAt, int Width, int Height, bool OpenInEditor);
+
     /// <summary>Antwort an den MCP-Server (eine JSON-Zeile).</summary>
     public class McpReply
     {
         public bool Ok { get; set; }
         public string Error { get; set; }
+        public int Id { get; set; }
+        public List<McpShot> Shots { get; set; }
+        public string Text { get; set; }
         public string Mime { get; set; }
         public string Data { get; set; }
         public int Width { get; set; }
@@ -34,10 +41,10 @@ namespace Glut.Core
     {
         public const string PipeName = "Glut.Screenshot.Mcp";
         private readonly CancellationTokenSource _cts = new();
-        private readonly Func<string, string, Task<McpReply>> _handler;
+        private readonly Func<string, string, int, Task<McpReply>> _handler;
         private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
-        public McpBridge(Func<string, string, Task<McpReply>> handler) => _handler = handler;
+        public McpBridge(Func<string, string, int, Task<McpReply>> handler) => _handler = handler;
 
         public void Start() => Task.Run(Loop);
 
@@ -72,8 +79,9 @@ namespace Glut.Core
                     using var doc = JsonDocument.Parse(line ?? "{}");
                     var cmd = doc.RootElement.TryGetProperty("cmd", out var c) ? c.GetString() : "";
                     var mode = doc.RootElement.TryGetProperty("mode", out var m) ? m.GetString() : "region";
+                    var id = doc.RootElement.TryGetProperty("id", out var n) && n.TryGetInt32(out var number) ? number : 0;
                     // Aufnahmen und Fenster müssen im UI-Thread laufen
-                    reply = await System.Windows.Application.Current.Dispatcher.InvokeAsync(() => _handler(cmd, mode)).Task.Unwrap();
+                    reply = await System.Windows.Application.Current.Dispatcher.InvokeAsync(() => _handler(cmd, mode, id)).Task.Unwrap();
                 }
                 catch (Exception ex) { reply = McpReply.Fail("Glut: " + ex.Message); }
 

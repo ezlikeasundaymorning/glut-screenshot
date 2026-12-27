@@ -26,6 +26,7 @@ namespace Glut
         private Mutex _singleInstance;
         private bool _busy;
         private SettingsWindow _settingsWindow;
+        private HistoryWindow _historyWindow;
         private McpBridge _mcp;
         private WindowCapture _windows;
 
@@ -135,6 +136,7 @@ namespace Glut
             Settings = s;
             Lang.Set(s.Language);
             Settings.Save();
+            History.ApplyLimit(s.HistorySize);
             return RegisterHotkeys();
         }
 
@@ -204,6 +206,18 @@ namespace Glut
             _settingsWindow.Activate();
         }
 
+        public void OpenHistory()
+        {
+            if (_historyWindow == null)
+            {
+                _historyWindow = new HistoryWindow();
+                _historyWindow.Closed += (_, _) => _historyWindow = null;
+                _historyWindow.Show();
+            }
+            if (_historyWindow.WindowState == WindowState.Minimized) _historyWindow.WindowState = WindowState.Normal;
+            _historyWindow.Activate();
+        }
+
         public void OpenSaveFolder()
         {
             Directory.CreateDirectory(Settings.SaveFolder);
@@ -226,6 +240,7 @@ namespace Glut
                     case Actions.Claude: await CaptureRegionToClaude(Settings.DefaultTemplateIndex); break;
                     case Actions.Ocr: await CaptureRegionToText(); break;
                     case Actions.Delayed: await DelayedCapture(); break;
+                    case Actions.History: OpenHistory(); break;
                     default:
                         if (action.StartsWith("tpl:") && int.TryParse(action[4..], out var idx))
                             await CaptureRegionToClaude(idx);
@@ -239,50 +254,53 @@ namespace Glut
             finally { _busy = false; }
         }
 
-        // ================= Letzter Screenshot (nur im Arbeitsspeicher) =================
+        // ================= Verlauf (nur im Arbeitsspeicher) =================
 
-        private readonly object _latestLock = new();
-        private BitmapSource _latest;
-        private DateTime _latestAt;
-        private EditorWindow _latestEditor; // solange offen: der letzte Screenshot ist der aktuelle Stand dieses Editors
+        public ShotHistory History { get; } = new();
 
-        /// <summary>Merkt sich den letzten Screenshot für den MCP-Server. Wird nie auf die Festplatte geschrieben.</summary>
+        /// <summary>Macht ein Bild zum letzten Screenshot. Wird nie auf die Festplatte geschrieben.</summary>
         public void SetLatest(BitmapSource img, EditorWindow editor = null)
         {
-            if (img == null) return;
-            if (!img.IsFrozen) img.Freeze();
-            lock (_latestLock) { _latest = img; _latestAt = DateTime.Now; _latestEditor = editor; }
+            if (img != null) History.Add(img, editor, Settings.HistorySize);
         }
 
         /// <summary>Letzter Screenshot mit allen Schwärzungen und Markierungen aus dem Editor. Nur im UI-Thread aufrufen.</summary>
-        public (BitmapSource Image, DateTime At) GetLatest()
-        {
-            if (_latestEditor != null) _latest = _latestEditor.Flatten(commitText: false);
-            lock (_latestLock) return (_latest, _latestAt);
-        }
+        public BitmapSource GetLatest() => History.Latest?.Image;
 
         /// <summary>Der Editor schließt: seinen letzten Stand behalten, nicht das unbearbeitete Original.</summary>
-        public void ReleaseEditor(EditorWindow editor)
-        {
-            if (_latestEditor != editor) return;
-            _latest = editor.Flatten(commitText: false);
-            _latestEditor = null;
-        }
+        public void ReleaseEditor(EditorWindow editor) => History.Release(editor);
 
         // ================= MCP: Anfragen von Claude =================
 
-        /// <summary>Beantwortet eine Anfrage von GlutMcp.exe: „latest“ oder „capture“ (mode: region | screen).</summary>
-        public async Task<McpReply> HandleMcpRequest(string cmd, string mode)
+        /// <summary>
+        /// Beantwortet eine Anfrage von GlutMcp.exe: „latest“, „capture“ (mode: region | screen), „list“,
+        /// „get“ (id) oder „text“ (id, 0 = letzter). Ältere Screenshots gibt es nur, wenn der Nutzer das erlaubt hat.
+        /// </summary>
+        public async Task<McpReply> HandleMcpRequest(string cmd, string mode, int id = 0)
         {
             if (!Settings.AllowMcp)
                 return McpReply.Fail(Lang.T("Der Zugriff für Claude ist in Glut ausgeschaltet (Einstellungen → An KI senden).", "Access for Claude is switched off in Glut (Settings → Send to AI)."));
 
-            BitmapSource img;
-            DateTime at;
-            if (cmd == "latest")
+            Shot shot;
+            if (cmd is "latest" or "get" or "text" or "list")
             {
-                (img, at) = GetLatest();
-                if (img == null)
+                // Ohne Erlaubnis nicht einmal verraten, welche Nummern es gibt
+                if (!Settings.AllowMcpHistory && (cmd == "list" || id != 0 && id != History.Latest?.Id))
+                    return McpReply.Fail(Lang.T("Claude darf nur den letzten Screenshot sehen. Der Nutzer kann den Verlauf in Glut unter Einstellungen → An KI senden freigeben.",
+                        "Claude may only see the latest screenshot. The user can allow access to the history in Glut under Settings → Send to AI."));
+                if (cmd == "list")
+                {
+                    Toast.Show(Lang.T("Claude hat den Verlauf aufgelistet", "Claude listed the history"), Lang.T("Nur Uhrzeiten und Bildgrößen, noch keine Bilder.", "Only times and image sizes, no images yet."), ToastKind.Info, 3);
+                    return new McpReply
+                    {
+                        Ok = true,
+                        Shots = History.Shots.Select(s => (Shot: s, Img: s.Image)).Select(x => new McpShot(x.Shot.Id, Stamp(x.Shot.At), x.Img.PixelWidth, x.Img.PixelHeight, x.Shot.Editor != null)).ToList()
+                    };
+                }
+                shot = id == 0 ? History.Latest : History.Find(id);
+                if (shot == null && id != 0)
+                    return McpReply.Fail(Lang.T($"Screenshot {id} ist nicht mehr im Verlauf. list_screenshots zeigt, was noch da ist.", $"Screenshot {id} is no longer in the history. list_screenshots shows what is still there."));
+                if (shot == null)
                     return McpReply.Fail(Lang.T($"Es gibt noch keinen Screenshot. Der Nutzer kann einen mit {Settings.Hotkeys[Actions.Region]} aufnehmen, oder du forderst mit capture_screenshot einen neuen an.",
                     $"There is no screenshot yet. The user can take one with {Settings.Hotkeys[Actions.Region]}, or you can request a new one with capture_screenshot."));
             }
@@ -293,24 +311,64 @@ namespace Glut
                 try
                 {
                     // Nie ohne Zustimmung: auch den ganzen Bildschirm muss der Nutzer freigeben
-                    img = await SelectRegion(mode == "screen"
+                    var img = await SelectRegion(mode == "screen"
                         ? Lang.T("Claude möchte den ganzen Bildschirm sehen  ·  Strg+Eingabe = erlauben  ·  Bereich aufziehen = nur diesen zeigen  ·  Esc = ablehnen",
                             "Claude wants to see the whole screen  ·  Ctrl+Enter = allow  ·  drag a region = show only that  ·  Esc = decline")
                         : Lang.T("Claude möchte einen Screenshot  ·  Bereich aufziehen  ·  Strg+Klick = Fenster  ·  Strg+Eingabe = ganzer Monitor  ·  Esc = ablehnen",
                             "Claude wants a screenshot  ·  drag a region  ·  Ctrl+click = window  ·  Ctrl+Enter = whole monitor  ·  Esc = decline"),
                         requestedByAi: true);
                     if (img == null) return McpReply.Fail(Lang.T("Der Nutzer hat die Aufnahme abgelehnt.", "The user declined the capture."));
-                    at = DateTime.Now;
+                    shot = History.Latest;
                 }
                 finally { _busy = false; }
             }
             else return McpReply.Fail(Lang.T("Unbekannter Befehl: ", "Unknown command: ") + cmd);
 
-            return await PrepareForClaude(img, at);
+            return cmd == "text" ? await ReadTextForClaude(shot) : await PrepareForClaude(shot);
         }
 
-        private async Task<McpReply> PrepareForClaude(BitmapSource img, DateTime at)
+        private static string Stamp(DateTime at) => at.ToString("yyyy-MM-dd HH:mm:ss");
+
+        /// <summary>Erkannter Text eines Screenshots. Sensible Stellen werden im Bild geschwärzt, bevor der Text gelesen wird.</summary>
+        private async Task<McpReply> ReadTextForClaude(Shot shot)
         {
+            var img = shot.Image;
+            int redacted = 0;
+            var kinds = new HashSet<string>();
+            string text;
+            try
+            {
+                for (int pass = 0; ; pass++)
+                {
+                    var lines = await Ocr.RecognizeAsync(img);
+                    var hits = Settings.CheckSensitiveBeforeSend ? Ocr.FindSensitive(lines) : new List<SensitiveHit>();
+                    if (hits.Count == 0) { text = Ocr.ToText(lines); break; }
+                    if (pass == 3) throw new InvalidOperationException(Lang.T("Sensible Stellen ließen sich nicht vollständig schwärzen.", "Sensitive parts could not be redacted completely."));
+                    img = Img.FillBlack(img, hits.Select(h => h.Box));
+                    redacted += hits.Count;
+                    foreach (var h in hits) kinds.Add(Lang.Kind(h.Kind));
+                }
+            }
+            catch (Exception ex)
+            {
+                Toast.Show(Lang.T("Text nicht übergeben", "Text not handed over"), ex.Message, ToastKind.Error, 8);
+                return McpReply.Fail(Lang.T("Der Text wurde nicht übergeben: ", "The text was not handed over: ") + ex.Message);
+            }
+            var kindList = redacted > 0 ? string.Join(", ", kinds) : null;
+            Toast.Show(Lang.T("Claude hat den Text gelesen", "Claude read the text"),
+                redacted > 0 ? Lang.T($"{redacted} sensible Stelle(n) wurden vorher geschwärzt: {kindList}.", $"{redacted} sensitive item(s) were redacted first: {kindList}.")
+                    : Lang.T($"Screenshot von {shot.At:HH:mm:ss}, ohne das Bild.", $"Screenshot taken at {shot.At:HH:mm:ss}, without the image."),
+                ToastKind.Success, 4);
+            return new McpReply
+            {
+                Ok = true, Id = shot.Id, TakenAt = Stamp(shot.At), Text = text, Redacted = redacted, RedactedKinds = kindList,
+                Width = img.PixelWidth, Height = img.PixelHeight, OriginalWidth = img.PixelWidth, OriginalHeight = img.PixelHeight
+            };
+        }
+
+        private async Task<McpReply> PrepareForClaude(Shot shot)
+        {
+            var img = shot.Image;
             int redacted = 0;
             string kinds = null;
             if (Settings.CheckSensitiveBeforeSend)
@@ -348,9 +406,9 @@ namespace Glut
 
             return new McpReply
             {
-                Ok = true, Mime = mime, Data = Convert.ToBase64String(bytes),
+                Ok = true, Id = shot.Id, Mime = mime, Data = Convert.ToBase64String(bytes),
                 Width = scaled.PixelWidth, Height = scaled.PixelHeight, OriginalWidth = ow, OriginalHeight = oh,
-                TakenAt = at.ToString("yyyy-MM-dd HH:mm:ss"), Redacted = redacted, RedactedKinds = kinds
+                TakenAt = Stamp(shot.At), Redacted = redacted, RedactedKinds = kinds
             };
         }
 
@@ -466,13 +524,34 @@ namespace Glut
         /// <summary>Die in den Einstellungen gewählte KI.</summary>
         public AiTarget Ai => AiTargets.Resolve(Settings);
 
-        public async Task<SendResult> SendToClaude(BitmapSource img, string prompt)
+        public Task<SendResult> SendToClaude(BitmapSource img, string prompt) => SendToClaude(new[] { img }, prompt);
+
+        /// <summary>Sendet ein oder mehrere Bilder (in dieser Reihenfolge) an die gewählte KI.</summary>
+        public async Task<SendResult> SendToClaude(IReadOnlyList<BitmapSource> images, string prompt)
         {
             var ai = Ai;
-            var result = await ClaudeSender.SendAsync(img, prompt, Settings);
+            int n = images.Count;
+            var (result, pasted) = await ClaudeSender.SendAsync(images, prompt, Settings);
             bool withText = !string.IsNullOrWhiteSpace(prompt);
             switch (result)
             {
+                case SendResult.Interrupted:
+                    Toast.Show(Lang.T("Senden unterbrochen", "Sending interrupted"), Lang.T($"Ein anderes Fenster kam nach vorn. {pasted} von {n} Bild(ern) stehen schon in {ai.Name}, der Rest fehlt.", $"Another window came to the front. {pasted} of {n} image(s) are already in {ai.Name}, the rest is missing."), ToastKind.Error, 9);
+                    break;
+                case SendResult.Pasted when n > 1:
+                    Toast.Show(Lang.T($"{n} Bilder an {ai.Name} gesendet", $"{n} images sent to {ai.Name}"), withText
+                        ? Lang.T("Bilder und Text stehen im Eingabefeld. Mit Eingabe abschicken.", "Images and text are in the input field. Press Enter to submit.")
+                        : Lang.T("Die Bilder stehen im Eingabefeld. Mit Eingabe abschicken.", "The images are in the input field. Press Enter to submit."), ToastKind.Success);
+                    break;
+                case SendResult.OpenedInBrowser when n > 1:
+                    Toast.Show(Lang.T($"{ai.Name} wird geöffnet", $"Opening {ai.Name}"), Lang.T("Sobald die Seite geladen ist, sende die Bilder im Verlauf noch einmal.", "Once the page has loaded, send the images from the history again."), ToastKind.Info, 9);
+                    break;
+                case SendResult.NotFound when n > 1:
+                    Toast.Show(Lang.T($"{ai.Name} nicht gefunden", $"{ai.Name} not found"), Lang.T($"Öffne {ai.Name} und sende die Bilder im Verlauf noch einmal.", $"Open {ai.Name}, then send the images from the history again."), ToastKind.Error, 8);
+                    break;
+                case SendResult.CouldNotFocus when n > 1:
+                    Toast.Show(Lang.T($"{ai.Name} nicht im Vordergrund", $"{ai.Name} is not in the foreground"), Lang.T("Windows hat den Fensterwechsel blockiert. Es wurde nichts gesendet, versuch es noch einmal.", "Windows blocked switching windows. Nothing was sent, please try again."), ToastKind.Error, 8);
+                    break;
                 case SendResult.Pasted:
                     Toast.Show(Lang.T($"An {ai.Name} gesendet", $"Sent to {ai.Name}"), withText
                         ? Lang.T("Bild und Text stehen im Eingabefeld. Mit Eingabe abschicken.", "Image and text are in the input field. Press Enter to submit.")

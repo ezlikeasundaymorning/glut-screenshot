@@ -31,6 +31,7 @@ klicken. Wer sichergehen will, kann Glut auch selbst aus dem Quellcode bauen (si
 | Bereich → direkt an die KI | Strg+Umschalt+4 |
 | Bereich → Text erkennen | Strg+Umschalt+5 |
 | Verzögerte Aufnahme | Strg+Umschalt+6 |
+| Verlauf öffnen | Strg+Umschalt+7 |
 
 Bei der Auswahl: Ziehen = Bereich, Klick = das hervorgehobene Fenster, Eingabe = ganzer Monitor, Esc/Rechtsklick = abbrechen.
 Eine Lupe neben dem Mauszeiger hilft, den Pixel genau zu treffen.
@@ -41,6 +42,14 @@ Bis Version 0.2.1 waren die letzten drei Strg+Umschalt+C/T/D. Bereits gespeicher
 
 Tasten 1–9 = Pfeil, Rechteck, Text, Marker, Verpixeln, Schwärzen, Zuschneiden, Schrittnummer, Verschieben ·
 Strg+Z rückgängig · Strg+Y wiederholen · Entf löscht die mit „verschieben“ gewählte Markierung · Strg+C kopieren · Strg+S speichern · Strg+Eingabe an die KI · Strg+Mausrad Zoom.
+
+## Verlauf
+
+Glut behält die letzten 10 Screenshots im Arbeitsspeicher (einstellbar: nur letzter, 5, 10 oder 20; höchstens rund 400 MB).
+Auf die Festplatte kommt davon nichts, und nach dem Beenden ist alles weg. Schwärzungen aus dem Editor gelten auch im Verlauf.
+
+Im Verlaufsfenster: Anklicken = auswählen (auch mehrere), Doppelklick = im Editor öffnen, Entf = entfernen, Strg+Eingabe = an die KI senden.
+Mehrere Bilder fügt Glut nacheinander ein, das älteste zuerst. Kommt dabei ein anderes Fenster nach vorn, hört Glut auf.
 
 ## An KI senden
 
@@ -65,7 +74,13 @@ die nur für den eigenen Windows-Benutzer erreichbar ist. Es entsteht keine Date
 | Tool | Was es tut |
 |---|---|
 | `get_latest_screenshot` | Letzter Screenshot aus Glut (mit Editor-Markierungen) |
+| `read_screenshot_text` | Nur der erkannte Text, ohne Bild (letzter Screenshot oder per Nummer) |
+| `list_screenshots` | Verlauf auflisten: Nummer, Uhrzeit, Größe |
+| `get_screenshot` | Einen älteren Screenshot per Nummer holen, z. B. für einen Vorher-Nachher-Vergleich |
 | `capture_screenshot` | Neuer Screenshot: `mode=region` (du ziehst einen Bereich auf oder klickst mit Strg auf ein Fenster, Esc lehnt ab) oder `mode=screen` (ganzer Monitor, erst nach deiner Freigabe mit Strg+Eingabe) |
+
+**Ältere Screenshots sind für Claude zunächst gesperrt.** Freigeben kannst du sie in den Einstellungen unter „An KI senden“ mit
+„Claude darf auch ältere Screenshots aus dem Verlauf sehen“. Ohne Freigabe sieht Claude nur den letzten.
 
 Bilder werden auf höchstens 1568 px verkleinert. Ist die Prüfung auf sensible Daten aktiv, werden Funde vorher
 automatisch geschwärzt. Abschaltbar in den Einstellungen unter „An KI senden“. Der Server nutzt den offenen

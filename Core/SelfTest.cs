@@ -38,6 +38,7 @@ namespace Glut.Core
                 var clone = s.Clone();
                 Check("Einstellungen: Standard-Hotkeys", clone.Hotkeys[Actions.Region].ToString() == "Strg+Umschalt+1", clone.Hotkeys[Actions.Region].ToString());
                 Check("Einstellungen: Vorlagen", clone.Templates.Count == 4);
+                Check("Einstellungen: Verlauf ist für Claude zunächst gesperrt", !clone.AllowMcpHistory);
                 var defs = Actions.Defaults().Values.ToList();
                 Check("Einstellungen: Standard-Hotkeys ohne Buchstaben und ohne Doppelte",
                     defs.All(h => h.Key >= 0x31 && h.Key <= 0x39) && defs.Select(h => h.ToString()).Distinct().Count() == defs.Count,
@@ -172,10 +173,10 @@ namespace Glut.Core
                 Check("Editor: Verpixeln zeigt Geschwärztes nicht wieder", AllBlack(editor.Flatten()));
 
                 // 5c) Der „letzte Screenshot“ enthält die Schwärzung, auch ohne Kopieren/Speichern/Senden
-                Check("Letzter Screenshot: Schwärzung bei offenem Editor", AllBlack(App.Instance.GetLatest().Image));
+                Check("Letzter Screenshot: Schwärzung bei offenem Editor", AllBlack(App.Instance.GetLatest()));
                 Check("Editor: ungesicherte Markierungen erkannt", editor.HasUnsavedChanges);
                 editor.Close();
-                Check("Letzter Screenshot: Schwärzung nach dem Schließen", AllBlack(App.Instance.GetLatest().Image));
+                Check("Letzter Screenshot: Schwärzung nach dem Schließen", AllBlack(App.Instance.GetLatest()));
 
                 // 5d) Prüfung vor dem Senden: Funde und Ausfälle halten das Senden an (Einstellungen nur im Speicher)
                 App.Instance.Settings.CheckSensitiveBeforeSend = true;
@@ -254,6 +255,90 @@ namespace Glut.Core
                 Check("Lupe: zeigt den Pixel unter dem Mauszeiger in der Mitte", mid.G < 90 && beside.G > 200, $"Mitte {mid}, daneben {beside}");
                 Check("Auswahl: Fenster hell, Umgebung abgedunkelt", PixelAt(over, 480, 230).G > 200 && PixelAt(over, 700, 230).G < 140);
 
+                // 5h) Verlauf im Arbeitsspeicher
+                var history = App.Instance.History;
+                var cfg = App.Instance.Settings;
+                cfg.HistorySize = 10;
+                cfg.CheckSensitiveBeforeSend = false;
+                cfg.AllowMcpHistory = false;
+                history.Remove(history.Shots.Select(x => x.Id).ToList());
+                Check("Verlauf: leeren", history.Shots.Count == 0 && App.Instance.GetLatest() == null);
+                var harmless = Img.Crop(sample, new Int32Rect(0, 200, 760, 80));
+                App.Instance.SetLatest(sample);
+                App.Instance.SetLatest(harmless);
+                int oldId = history.Shots[1].Id, newId = history.Shots[0].Id;
+                Check("Verlauf: neuester zuerst", history.Shots.Count == 2 && ReferenceEquals(App.Instance.GetLatest(), harmless));
+
+                Check("MCP: Verlauf ist ohne Erlaubnis gesperrt",
+                    !(await App.Instance.HandleMcpRequest("list", "")).Ok && !(await App.Instance.HandleMcpRequest("get", "", oldId)).Ok && !(await App.Instance.HandleMcpRequest("text", "", oldId)).Ok);
+                var unknown = await App.Instance.HandleMcpRequest("get", "", 99999);
+                Check("MCP: ohne Erlaubnis bleibt offen, welche Nummern es gibt", unknown.Error == (await App.Instance.HandleMcpRequest("get", "", oldId)).Error);
+                Check("MCP: der letzte Screenshot geht auch mit Nummer", (await App.Instance.HandleMcpRequest("get", "", newId)).Id == newId);
+                cfg.AllowMcpHistory = true;
+                var listed = await App.Instance.HandleMcpRequest("list", "");
+                Check("MCP: Verlauf auflisten", listed.Ok && listed.Data == null && listed.Shots.Select(x => x.Id).SequenceEqual(new[] { newId, oldId }));
+                var older = await App.Instance.HandleMcpRequest("get", "", oldId);
+                Check("MCP: älteren Screenshot abrufen", older.Ok && older.OriginalHeight == sample.PixelHeight);
+                Check("MCP: unbekannte Nummer", !(await App.Instance.HandleMcpRequest("get", "", 99999)).Ok);
+                cfg.AllowMcp = false;
+                Check("MCP: Hauptschalter sperrt auch den Verlauf", !(await App.Instance.HandleMcpRequest("list", "")).Ok);
+                cfg.AllowMcp = true;
+
+                var hw = new HistoryWindow { ShowActivated = false };
+                hw.Show();
+                hw.Select(new[] { newId, oldId });
+                var ready = await hw.PrepareSend(-1);
+                Check("Mehrere senden: ältestes Bild zuerst", ready?.Count == 2 && ReferenceEquals(ready[0], sample) && ReferenceEquals(ready[1], harmless));
+                cfg.CheckSensitiveBeforeSend = true;
+                Ocr.SimulateFailure = true;
+                Check("Mehrere senden: ohne Texterkennung nicht still senden", await hw.PrepareSend(-1) == null && hw.IsWaiting);
+                var noText = await App.Instance.HandleMcpRequest("text", "", oldId);
+                Check("MCP: ohne Texterkennung kein Text", !noText.Ok && noText.Text == null);
+                Ocr.SimulateFailure = false;
+                if (ocr)
+                {
+                    Check("Mehrere senden: Funde halten das Senden an", await hw.PrepareSend(-1) == null && hw.IsWaiting);
+                    var red = hw.RedactPending();
+                    Check("Mehrere senden: nur das betroffene Bild wird geschwärzt", red.Count == 2 && AllBlack(red[0]) && ReferenceEquals(red[1], harmless));
+                    var read = await App.Instance.HandleMcpRequest("text", "", oldId);
+                    Check("MCP: Text ohne sensible Daten", read.Ok && read.Data == null && read.Redacted > 0 && read.Text.Contains("Normaler") && !read.Text.Contains("example") && !read.Text.Contains("sk-ant") && !read.Text.Contains("1234567"),
+                        read.Text?.Replace("\r\n", " | "));
+                }
+                await Task.Delay(400);
+                SaveWindow(hw, Path.Combine(outDir, "verlauf.png"));
+                hw.Select(new[] { newId });
+                Check("Mehrere senden: neue Auswahl verwirft die wartende", !hw.IsWaiting);
+
+                HistoryWindow.Open(oldId);
+                var reopened = history.Find(oldId).Editor;
+                Check("Verlauf: Öffnen erzeugt keinen zweiten Eintrag", reopened != null && history.Shots.Count == 2 && history.Latest.Id == oldId);
+                history.Remove(new[] { oldId });
+                Check("Verlauf: offener Editor bleibt im Verlauf", history.Find(oldId) != null);
+                reopened.AddRedaction(fb);
+                Check("Verlauf: zeigt den Stand des offenen Editors", AllBlack(history.Find(oldId).Image));
+                reopened.Close();
+                Check("Verlauf: kein ungeschwärztes Original übrig", history.Shots.Count == 2 && AllBlack(history.Find(oldId).Image) && !history.Shots.Any(x => ReferenceEquals(x.Image, sample)));
+                cfg.HistorySize = 2;
+                App.Instance.SetLatest(Img.Crop(sample, new Int32Rect(0, 0, 50, 50)));
+                Check("Verlauf: Obergrenze wirft das älteste hinaus", history.Shots.Count == 2 && history.Find(newId) == null && history.Find(oldId) != null);
+                hw.Close();
+                cfg.HistorySize = 10;
+
+                // 5i) Einfügen hört auf, sobald ein anderes Fenster vorn ist
+                int pastes = 0;
+                int finished = await ClaudeSender.PasteAll(3, () => pastes < 2, _ => { pastes++; return Task.CompletedTask; });
+                Check("Mehrere senden: Stopp bei Fensterwechsel", finished == 2 && pastes == 2);
+
+                // 5j) Neue Aktion nach einem Update überschreibt keinen eigenen Hotkey
+                var upd = new AppSettings();
+                upd.Hotkeys.Remove(Actions.History);
+                upd.AddMissingHotkeys();
+                var hkNew = upd.Hotkeys[Actions.History].ToString();
+                upd.Hotkeys.Remove(Actions.History);
+                upd.Templates[0].Hotkey = Actions.Defaults()[Actions.History];
+                upd.AddMissingHotkeys();
+                Check("Einstellungen: neuer Hotkey nur, wenn er frei ist", hkNew == "Strg+Umschalt+7" && upd.Hotkeys[Actions.History].IsEmpty, hkNew);
+
                 // 6) Einstellungen
                 var settings = new SettingsWindow { ShowActivated = false };
                 settings.Show();
@@ -265,7 +350,7 @@ namespace Glut.Core
                     await Task.Delay(400);
                     SaveWindow(settings, Path.Combine(outDir, "einstellungen_ki.png"));
                 }
-                foreach (var name in new[] { "ChkSensitive", "ChkRestore", "ChkMcp", "ChkAutostart" })
+                foreach (var name in new[] { "ChkSensitive", "ChkRestore", "ChkMcp", "ChkMcpHistory", "ChkAutostart" })
                 {
                     var chk = (FrameworkElement)settings.FindName(name);
                     var parent = (FrameworkElement)chk.Parent;
@@ -311,6 +396,11 @@ namespace Glut.Core
                 SaveWindow(editorEn, Path.Combine(outDir, "editor_en.png"));
                 CheckEnglish("Editor", Texts(editorEn));
                 editorEn.Close();
+                var historyEn = new HistoryWindow { ShowActivated = false };
+                historyEn.Show();
+                await Task.Delay(300);
+                CheckEnglish("Verlauf", Texts(historyEn));
+                historyEn.Close();
                 CheckEnglish("Aktionen im Tray-Menü", Actions.All.Select(a => a.Label));
 
                 var tpl = new AppSettings();

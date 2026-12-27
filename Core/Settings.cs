@@ -80,6 +80,7 @@ namespace Glut.Core
         public const string Claude = "claude";
         public const string Ocr = "ocr";
         public const string Delayed = "delayed";
+        public const string History = "history";
 
         public static (string Id, string Label)[] All => new[]
         {
@@ -89,6 +90,7 @@ namespace Glut.Core
             (Claude, Lang.T("Bereich → direkt an die KI", "Region → straight to the AI")),
             (Ocr, Lang.T("Bereich → Text erkennen", "Region → recognize text")),
             (Delayed, Lang.T("Verzögerte Aufnahme", "Delayed capture")),
+            (History, Lang.T("Verlauf öffnen", "Open history")),
         };
 
         public static string Label(string id) => All.FirstOrDefault(a => a.Id == id).Label ?? id;
@@ -102,6 +104,7 @@ namespace Glut.Core
             [Claude] = new HotkeyBinding(Native.MOD_CONTROL | Native.MOD_SHIFT, 0x34),     // Strg+Umschalt+4
             [Ocr] = new HotkeyBinding(Native.MOD_CONTROL | Native.MOD_SHIFT, 0x35),        // Strg+Umschalt+5
             [Delayed] = new HotkeyBinding(Native.MOD_CONTROL | Native.MOD_SHIFT, 0x36),    // Strg+Umschalt+6
+            [History] = new HotkeyBinding(Native.MOD_CONTROL | Native.MOD_SHIFT, 0x37),    // Strg+Umschalt+7
         };
     }
 
@@ -125,6 +128,10 @@ namespace Glut.Core
         public string CustomAiUrl { get; set; } = "";
         /// <summary>Darf Claude über den MCP-Server Screenshots abrufen bzw. anfordern?</summary>
         public bool AllowMcp { get; set; } = true;
+        /// <summary>Darf Claude auch ältere Screenshots aus dem Verlauf sehen? Bewusst aus, bis der Nutzer es einschaltet.</summary>
+        public bool AllowMcpHistory { get; set; }
+        /// <summary>So viele Screenshots bleiben im Arbeitsspeicher; 1 = nur der letzte.</summary>
+        public int HistorySize { get; set; } = 10;
         /// <summary>Längere Bildseite für Claude (Claude verkleinert größere Bilder ohnehin).</summary>
         public int McpMaxEdge { get; set; } = 1568;
         /// <summary>Vorlage für den Hotkey „direkt an Claude“; -1 = ohne Begleittext.</summary>
@@ -167,18 +174,24 @@ namespace Glut.Core
                 if (File.Exists(FilePath))
                 {
                     var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json) ?? new AppSettings();
-                    // Fehlende Aktionen (z. B. nach einem Update) mit Standard füllen
-                    foreach (var kv in Actions.Defaults())
-                        if (!s.Hotkeys.ContainsKey(kv.Key)) s.Hotkeys[kv.Key] = kv.Value;
                     Lang.Set(s.Language);
                     s.Templates ??= DefaultTemplates();
                     if (string.IsNullOrWhiteSpace(s.AiTargetId)) s.AiTargetId = "claude";
                     foreach (var t in s.Templates) t.Hotkey ??= new HotkeyBinding();
+                    s.AddMissingHotkeys();
                     return s;
                 }
             }
             catch { /* kaputte Datei → Standardwerte */ }
             return new AppSettings();
+        }
+
+        /// <summary>Neue Aktionen nach einem Update: Standard-Hotkey, außer der Nutzer hat ihn schon anders vergeben.</summary>
+        internal void AddMissingHotkeys()
+        {
+            foreach (var (id, hotkey) in Actions.Defaults())
+                if (!Hotkeys.ContainsKey(id))
+                    Hotkeys[id] = Hotkeys.Values.Concat(Templates.Select(t => t.Hotkey)).Any(h => hotkey.SameAs(h)) ? new HotkeyBinding() : hotkey;
         }
 
         public void Save()

@@ -38,6 +38,8 @@ namespace Glut.Views
             ChkSensitive.IsChecked = _s.CheckSensitiveBeforeSend;
             ChkRestore.IsChecked = _s.RestoreClipboard;
             ChkMcp.IsChecked = _s.AllowMcp;
+            ChkMcpHistory.IsChecked = _s.AllowMcpHistory;
+            (_s.HistorySize switch { <= 1 => Hist1, <= 5 => Hist5, <= 10 => Hist10, _ => Hist20 }).IsChecked = true;
             ChkAutostart.IsChecked = Autostart.IsEnabled(); // echter Zustand aus der Registry
             Delay3.IsChecked = _s.DelaySeconds == 3;
             Delay5.IsChecked = _s.DelaySeconds == 5;
@@ -280,6 +282,8 @@ namespace Glut.Views
             _s.CheckSensitiveBeforeSend = ChkSensitive.IsChecked == true;
             _s.RestoreClipboard = ChkRestore.IsChecked == true;
             _s.AllowMcp = ChkMcp.IsChecked == true;
+            _s.AllowMcpHistory = ChkMcpHistory.IsChecked == true;
+            _s.HistorySize = Hist1.IsChecked == true ? 1 : Hist5.IsChecked == true ? 5 : Hist20.IsChecked == true ? 20 : 10;
             try { Autostart.Set(ChkAutostart.IsChecked == true); }
             catch (Exception ex) { Toast.Show(Lang.T("Autostart", "Start with Windows"), ex.Message, ToastKind.Error, 6); }
             _s.DelaySeconds = Delay10.IsChecked == true ? 10 : Delay5.IsChecked == true ? 5 : 3;

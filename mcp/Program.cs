@@ -82,7 +82,7 @@ namespace GlutMcp
                 ["protocolVersion"] = version,
                 ["capabilities"] = new JsonObject { ["tools"] = new JsonObject() },
                 ["serverInfo"] = new JsonObject { ["name"] = "glut", ["version"] = ServerVersion },
-                ["instructions"] = "Glut is the screenshot app of the user. get_latest_screenshot shows you the screenshot the user took last (e.g. when they say \"look at my screenshot\", in any language). capture_screenshot asks the user to select a region now."
+                ["instructions"] = "Glut is the screenshot app of the user. get_latest_screenshot shows you the screenshot the user took last (e.g. when they say \"look at my screenshot\", in any language). capture_screenshot asks the user to select a region now. read_screenshot_text returns only the recognized text, which is cheaper when the wording matters and not the look. list_screenshots and get_screenshot give access to older screenshots of this session, if the user has allowed it (e.g. to compare before and after)."
             };
         }
 
@@ -96,6 +96,39 @@ namespace GlutMcp
                     ["title"] = "Get latest screenshot",
                     ["description"] = "Returns the screenshot the user last took with Glut, including annotations made in the editor. Use it when the user refers to \"my screenshot\", \"the image\" or \"what I just captured\". Sensitive data (email, IBAN, phone number, API keys) may have been redacted first.",
                     ["inputSchema"] = new JsonObject { ["type"] = "object", ["properties"] = new JsonObject() },
+                    ["annotations"] = new JsonObject { ["readOnlyHint"] = true, ["openWorldHint"] = false }
+                },
+                new JsonObject
+                {
+                    ["name"] = "read_screenshot_text",
+                    ["title"] = "Read text of a screenshot",
+                    ["description"] = "Returns only the text recognized in a screenshot (offline OCR in Glut), without the image. Use it for error messages, logs or longer texts when the look does not matter. OCR can misread characters; fetch the image if exact characters are important. Without id: the latest screenshot. Sensitive data may be missing because it was redacted first.",
+                    ["inputSchema"] = new JsonObject
+                    {
+                        ["type"] = "object",
+                        ["properties"] = new JsonObject { ["id"] = IdSchema("Number of the screenshot from list_screenshots. Leave out for the latest one.") }
+                    },
+                    ["annotations"] = new JsonObject { ["readOnlyHint"] = true, ["openWorldHint"] = false }
+                },
+                new JsonObject
+                {
+                    ["name"] = "list_screenshots",
+                    ["title"] = "List recent screenshots",
+                    ["description"] = "Lists the screenshots Glut still holds in memory, newest first: number, time and size, no images. Only works if the user has allowed access to the history in the Glut settings.",
+                    ["inputSchema"] = new JsonObject { ["type"] = "object", ["properties"] = new JsonObject() },
+                    ["annotations"] = new JsonObject { ["readOnlyHint"] = true, ["openWorldHint"] = false }
+                },
+                new JsonObject
+                {
+                    ["name"] = "get_screenshot",
+                    ["title"] = "Get an older screenshot",
+                    ["description"] = "Returns one screenshot from the history by its number from list_screenshots. Call it once per image, e.g. twice to compare before and after. Fetch only what the user is asking about. Sensitive data may have been redacted first.",
+                    ["inputSchema"] = new JsonObject
+                    {
+                        ["type"] = "object",
+                        ["properties"] = new JsonObject { ["id"] = IdSchema("Number of the screenshot from list_screenshots.") },
+                        ["required"] = new JsonArray("id")
+                    },
                     ["annotations"] = new JsonObject { ["readOnlyHint"] = true, ["openWorldHint"] = false }
                 },
                 new JsonObject
@@ -121,12 +154,28 @@ namespace GlutMcp
             }
         };
 
+        private static JsonObject IdSchema(string description) => new() { ["type"] = "integer", ["minimum"] = 1, ["description"] = description };
+
+        /// <summary>Nummer aus den Argumenten; 0 = nicht angegeben, -1 = ungültig.</summary>
+        private static int ReadId(JsonNode args)
+        {
+            var node = args?["id"];
+            if (node == null) return 0;
+            return int.TryParse(node.ToString(), out var id) && id > 0 ? id : -1;
+        }
+
         private static async Task<JsonNode> CallTool(JsonNode p)
         {
             var name = p?["name"]?.GetValue<string>();
             var args = p?["arguments"];
+            int id = ReadId(args);
+            if (name is "get_screenshot" or "read_screenshot_text" && id < 0 || name == "get_screenshot" && id == 0)
+                return ToolError("id must be a number from list_screenshots.");
             string request = name switch
             {
+                "list_screenshots" => "{\"cmd\":\"list\"}",
+                "get_screenshot" => JsonSerializer.Serialize(new { cmd = "get", id }),
+                "read_screenshot_text" => JsonSerializer.Serialize(new { cmd = "text", id }),
                 "get_latest_screenshot" => "{\"cmd\":\"latest\"}",
                 "capture_screenshot" => JsonSerializer.Serialize(new { cmd = "capture", mode = args?["mode"]?.GetValue<string>() == "screen" ? "screen" : "region" }),
                 _ => null
@@ -143,13 +192,20 @@ namespace GlutMcp
             if (reply?["ok"]?.GetValue<bool>() != true)
                 return ToolError(reply?["error"]?.GetValue<string>() ?? "Unknown error in Glut.");
 
+            if (name == "list_screenshots") return ToolText(DescribeList(reply["shots"]?.AsArray()));
+
             int w = reply["width"].GetValue<int>(), h = reply["height"].GetValue<int>();
             int ow = reply["originalWidth"].GetValue<int>(), oh = reply["originalHeight"].GetValue<int>();
             int redacted = reply["redacted"]?.GetValue<int>() ?? 0;
-            var info = new StringBuilder($"Screenshot taken {reply["takenAt"]}, {ow} × {oh} px");
+            var info = new StringBuilder($"Screenshot {reply["id"]}, taken {reply["takenAt"]}, {ow} × {oh} px");
             if (w != ow) info.Append($" (scaled down to {w} × {h} px for transfer)");
             info.Append('.');
             if (redacted > 0) info.Append($" {redacted} sensitive item(s) were redacted ({reply["redactedKinds"]}); the black bars are intentional.");
+            if (name == "read_screenshot_text")
+            {
+                var text = reply["text"]?.GetValue<string>();
+                return ToolText(info + (string.IsNullOrWhiteSpace(text) ? " No text was recognized." : " Recognized text:\n\n" + text));
+            }
 
             return new JsonObject
             {
@@ -162,11 +218,22 @@ namespace GlutMcp
             };
         }
 
-        private static JsonObject ToolError(string text) => new()
+        private static string DescribeList(JsonArray shots)
+        {
+            if (shots == null || shots.Count == 0) return "There are no screenshots yet. The user can take one, or you can request one with capture_screenshot.";
+            var sb = new StringBuilder("Screenshots in memory, newest first:");
+            foreach (var s in shots)
+                sb.Append($"\n{s["id"]}: {s["takenAt"]}, {s["width"]} × {s["height"]} px{(s["openInEditor"].GetValue<bool>() ? ", open in the editor" : "")}");
+            return sb.ToString();
+        }
+
+        private static JsonObject ToolText(string text, bool isError = false) => new()
         {
             ["content"] = new JsonArray { new JsonObject { ["type"] = "text", ["text"] = text } },
-            ["isError"] = true
+            ["isError"] = isError
         };
+
+        private static JsonObject ToolError(string text) => ToolText(text, isError: true);
 
         private static async Task<JsonNode> AskGlut(string request, TimeSpan timeout)
         {

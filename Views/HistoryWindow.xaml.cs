@@ -1,0 +1,230 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Glut.Core;
+
+namespace Glut.Views
+{
+    /// <summary>Ein Eintrag im Verlaufsfenster.</summary>
+    public sealed record ShotView(int Id, ImageSource Thumb, string Caption, string Note);
+
+    /// <summary>Die letzten Screenshots: wieder öffnen, entfernen oder mehrere auf einmal an die KI senden.</summary>
+    public partial class HistoryWindow : Window
+    {
+        /// <summary>Wartet auf die Entscheidung in der Hinweisleiste.</summary>
+        private sealed record PendingSend(List<BitmapSource> Images, List<List<SensitiveHit>> Hits, int Template);
+        private PendingSend _pending;
+        private bool _refreshing;
+
+        private static ShotHistory History => App.Instance.History;
+
+        public HistoryWindow()
+        {
+            InitializeComponent();
+            Icon = AppIcon.WindowIcon;
+            SourceInitialized += (_, _) => Native.UseDarkTitleBar(new WindowInteropHelper(this).Handle);
+            EmptyText.Text = Lang.T("Noch keine Screenshots seit dem Start von Glut.", "No screenshots since Glut was started.");
+            PreviewKeyDown += OnKey;
+            Activated += (_, _) => UpdateButtons(); // die gewählte KI kann sich inzwischen geändert haben
+            History.Changed += Refresh;
+            Closed += (_, _) => History.Changed -= Refresh;
+            Refresh();
+        }
+
+        private List<int> SelectedIds => List.SelectedItems.Cast<ShotView>().Select(v => v.Id).ToList();
+
+        private void Refresh()
+        {
+            var keep = SelectedIds;
+            _refreshing = true;
+            var views = History.Shots.Select(s =>
+            {
+                var img = s.Image;
+                return new ShotView(s.Id, Img.FitWithin(img, 460), $"{s.At:HH:mm:ss} · {img.PixelWidth} × {img.PixelHeight}",
+                    s.Editor != null ? Lang.T("im Editor offen", "open in the editor") : " ");
+            }).ToList();
+            List.ItemsSource = views;
+            foreach (var v in views.Where(v => keep.Contains(v.Id))) List.SelectedItems.Add(v);
+            _refreshing = false;
+            if (!SelectedIds.ToHashSet().SetEquals(keep)) SetPending(null);
+            EmptyText.Visibility = views.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            UpdateButtons();
+        }
+
+        private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_refreshing) return;
+            SetPending(null); // die Hinweisleiste gehört zur vorigen Auswahl
+            UpdateButtons();
+        }
+
+        private void UpdateButtons()
+        {
+            int n = List.SelectedItems.Count;
+            var ai = App.Instance.Ai.Name;
+            BtnSend.Content = n > 1 ? Lang.T($"{n} Bilder an {ai}", $"Send {n} images to {ai}") : Lang.T($"An {ai}", $"Send to {ai}");
+            BtnSend.IsEnabled = BtnSendMenu.IsEnabled = BtnRemove.IsEnabled = n > 0;
+            BtnOpen.IsEnabled = n == 1;
+            BtnClear.IsEnabled = List.Items.Count > 0;
+            Status.Text = n > 0 ? Lang.T($"{n} von {List.Items.Count} ausgewählt", $"{n} of {List.Items.Count} selected")
+                : List.Items.Count > 0 ? Lang.T("Anklicken = auswählen, auch mehrere", "Click to select, also several") : "";
+        }
+
+        /// <summary>Für den Selbsttest: wählt Einträge aus.</summary>
+        internal void Select(IEnumerable<int> ids)
+        {
+            var set = ids.ToHashSet();
+            List.UnselectAll();
+            foreach (var v in List.Items.Cast<ShotView>().Where(v => set.Contains(v.Id)).ToList()) List.SelectedItems.Add(v);
+        }
+
+        // ================= Öffnen & Entfernen =================
+
+        private void OnItemDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton == MouseButton.Left && sender is ListBoxItem { DataContext: ShotView v }) Open(v.Id);
+        }
+
+        private void OnOpen(object sender, RoutedEventArgs e) => Open(SelectedIds.First());
+
+        internal static void Open(int id)
+        {
+            var shot = History.Find(id);
+            if (shot == null) return;
+            if (shot.Editor == null) { new EditorWindow(shot.Image).Show(); return; }
+            if (shot.Editor.WindowState == WindowState.Minimized) shot.Editor.WindowState = WindowState.Normal;
+            shot.Editor.Activate();
+        }
+
+        private void OnRemove(object sender, RoutedEventArgs e) => Remove(SelectedIds);
+        private void OnClear(object sender, RoutedEventArgs e) => Remove(History.Shots.Select(s => s.Id).ToList());
+
+        private static void Remove(List<int> ids)
+        {
+            History.Remove(ids);
+            if (ids.Any(id => History.Find(id) != null))
+                Toast.Show(Lang.T("Noch im Editor offen", "Still open in the editor"), Lang.T("Was in einem Editor offen ist, bleibt im Verlauf, bis du ihn schließt.", "Images that are open in an editor stay in the history until you close it."), ToastKind.Info, 5);
+        }
+
+        // ================= Senden =================
+
+        private async void OnSend(object sender, RoutedEventArgs e) => await Send(App.Instance.Settings.DefaultTemplateIndex);
+
+        private void OnSendMenu(object sender, RoutedEventArgs e)
+        {
+            var menu = new ContextMenu { PlacementTarget = BtnSendMenu, Placement = PlacementMode.Top };
+            var none = new MenuItem { Header = Lang.T("ohne Begleittext", "without a prompt") };
+            none.Click += async (_, _) => await Send(-1);
+            menu.Items.Add(none);
+            var templates = App.Instance.Settings.Templates;
+            for (int i = 0; i < templates.Count; i++)
+            {
+                int idx = i;
+                var item = new MenuItem { Header = templates[i].Name };
+                item.Click += async (_, _) => await Send(idx);
+                menu.Items.Add(item);
+            }
+            menu.IsOpen = true;
+        }
+
+        private async Task Send(int template)
+        {
+            if (List.SelectedItems.Count == 0) return;
+            IsEnabled = false;
+            try
+            {
+                var images = await PrepareSend(template);
+                if (images != null) await Deliver(images, template);
+            }
+            catch (Exception ex) { Toast.Show(Lang.T("Fehler", "Error"), ex.Message, ToastKind.Error, 6); }
+            finally { IsEnabled = true; }
+        }
+
+        /// <summary>
+        /// Die ausgewählten Bilder, ältestes zuerst, nach der Prüfung auf sensible Daten.
+        /// null = es gibt Funde oder die Prüfung ging nicht; dann entscheidet der Nutzer in der Hinweisleiste.
+        /// </summary>
+        internal async Task<List<BitmapSource>> PrepareSend(int template)
+        {
+            SetPending(null);
+            var images = SelectedIds.Select(History.Find).Where(s => s != null).OrderBy(s => s.At).ThenBy(s => s.Id).Select(s => s.Image).ToList();
+            if (!App.Instance.Settings.CheckSensitiveBeforeSend) return images;
+
+            var hits = new List<List<SensitiveHit>>();
+            try
+            {
+                foreach (var img in images) hits.Add(Ocr.FindSensitive(await Ocr.RecognizeAsync(img)));
+            }
+            catch (Exception ex)
+            {
+                SetPending(new PendingSend(images, null, template), Lang.T($"// Nicht gesendet: Die Prüfung auf sensible Daten hat nicht funktioniert ({ex.Message})", $"// Not sent: the check for sensitive data did not work ({ex.Message})"));
+                return null;
+            }
+            int total = hits.Sum(h => h.Count), affected = hits.Count(h => h.Count > 0);
+            if (total == 0) return images;
+            var kinds = string.Join(", ", hits.SelectMany(h => h).Select(h => Lang.Kind(h.Kind)).Distinct());
+            SetPending(new PendingSend(images, hits, template), Lang.T($"// {total} sensible Stelle{(total == 1 ? "" : "n")} in {affected} von {images.Count} Bild{(images.Count == 1 ? "" : "ern")}: {kinds}",
+                $"// {total} sensitive item{(total == 1 ? "" : "s")} in {affected} of {images.Count} image{(images.Count == 1 ? "" : "s")}: {kinds}"));
+            return null;
+        }
+
+        private void SetPending(PendingSend pending, string text = "")
+        {
+            _pending = pending;
+            BannerText.Text = text;
+            BtnRedactSend.Visibility = pending?.Hits == null ? Visibility.Collapsed : Visibility.Visible;
+            Banner.Visibility = pending == null ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        internal bool IsWaiting => _pending != null;
+
+        /// <summary>Die wartenden Bilder mit geschwärzten Funden.</summary>
+        internal List<BitmapSource> RedactPending() =>
+            _pending.Images.Select((img, i) => _pending.Hits[i].Count == 0 ? img : Img.FillBlack(img, _pending.Hits[i].Select(h => h.Box))).ToList();
+
+        private async void OnRedactAndSend(object sender, RoutedEventArgs e)
+        {
+            if (_pending?.Hits != null) await DeliverPending(RedactPending(), _pending.Template);
+        }
+
+        private async void OnSendAnyway(object sender, RoutedEventArgs e)
+        {
+            if (_pending != null) await DeliverPending(_pending.Images, _pending.Template);
+        }
+
+        private void OnCancelSend(object sender, RoutedEventArgs e) => SetPending(null);
+
+        private async Task DeliverPending(List<BitmapSource> images, int template)
+        {
+            SetPending(null);
+            IsEnabled = false;
+            try { await Deliver(images, template); }
+            catch (Exception ex) { Toast.Show(Lang.T("Fehler", "Error"), ex.Message, ToastKind.Error, 6); }
+            finally { IsEnabled = true; }
+        }
+
+        private async Task Deliver(List<BitmapSource> images, int template)
+        {
+            var templates = App.Instance.Settings.Templates;
+            var prompt = template >= 0 && template < templates.Count ? templates[template].Text : null;
+            if (await App.Instance.SendToClaude(images, prompt) == SendResult.Pasted) Close();
+        }
+
+        private void OnKey(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape) Close();
+            else if (e.Key == Key.Delete && List.SelectedItems.Count > 0) Remove(SelectedIds);
+            else if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control) OnSend(this, null);
+            else return;
+            e.Handled = true;
+        }
+    }
+}

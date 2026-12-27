@@ -93,8 +93,11 @@
                     <CheckBox x:Name="ChkSensitive" Content="{c:Tr 'Vor dem Senden auf sensible Daten prüfen (E-Mail, IBAN, Telefon, API-Schlüssel …)', 'Check for sensitive data before sending (email, IBAN, phone, API keys …)'}" Margin="0,0,0,8"/>
                     <CheckBox x:Name="ChkRestore" Content="{c:Tr 'Vorherigen Inhalt der Zwischenablage danach wiederherstellen', 'Restore the previous clipboard content afterwards'}" Margin="0,0,0,8"/>
                     <CheckBox x:Name="ChkMcp" Content="{c:Tr 'Claude darf Screenshots abrufen und anfordern (MCP-Server)', 'Claude may fetch and request screenshots (MCP server)'}" Margin="0,0,0,2"/>
-                    <TextBlock Style="{StaticResource MutedText}" Margin="24,0,0,14"
+                    <TextBlock Style="{StaticResource MutedText}" Margin="24,0,0,8"
                                Text="{c:Tr 'Nur der letzte Screenshot aus dem Arbeitsspeicher. Neue Aufnahmen gibst du jedes Mal selbst frei. Bei aktiver Prüfung werden sensible Stellen vorher automatisch geschwärzt. Unabhängig von der Auswahl oben.', 'Only the latest screenshot from memory. You approve every new capture yourself. If the check is on, sensitive parts are redacted automatically first. Independent of the selection above.'}"/>
+                    <CheckBox x:Name="ChkMcpHistory" Content="{c:Tr 'Claude darf auch ältere Screenshots aus dem Verlauf sehen', 'Claude may also see older screenshots from the history'}" Margin="24,0,0,2"/>
+                    <TextBlock Style="{StaticResource MutedText}" Margin="48,0,0,14"
+                               Text="{c:Tr 'Dann kann Claude den Verlauf auflisten und einzelne Bilder daraus abrufen, ohne jedes Mal zu fragen. Glut meldet jeden Abruf.', 'Claude can then list the history and fetch single images from it without asking each time. Glut notifies you of every access.'}"/>
                     <TextBlock x:Name="DefaultTemplateLabel" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
                     <WrapPanel x:Name="DefaultTemplatePanel" Margin="0,0,0,16"/>
 
@@ -120,6 +123,16 @@
                         <RadioButton x:Name="Delay5" Style="{StaticResource Segment}" Content="5 s" GroupName="delay"/>
                         <RadioButton x:Name="Delay10" Style="{StaticResource Segment}" Content="10 s" GroupName="delay"/>
                     </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <TextBlock Text="{c:Tr 'Verlauf', 'History'}" VerticalAlignment="Center" Width="120"/>
+                        <RadioButton x:Name="Hist1" Style="{StaticResource Segment}" Content="{c:Tr 'nur letzter', 'latest only'}" GroupName="hist"/>
+                        <RadioButton x:Name="Hist5" Style="{StaticResource Segment}" Content="5" GroupName="hist"/>
+                        <RadioButton x:Name="Hist10" Style="{StaticResource Segment}" Content="10" GroupName="hist"/>
+                        <RadioButton x:Name="Hist20" Style="{StaticResource Segment}" Content="20" GroupName="hist"/>
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource MutedText}" Margin="120,6,0,0"
+                               Text="{c:Tr 'So viele Screenshots behält Glut im Arbeitsspeicher (höchstens rund 400 MB). Nach dem Beenden sind sie weg.', 'How many screenshots Glut keeps in memory (about 400 MB at most). They are gone when you quit.'}"/>
 
                     <TextBlock Style="{StaticResource SectionHeader}" Text="// System"/>
                     <CheckBox x:Name="ChkAutostart" Content="{c:Tr 'Glut mit Windows starten', 'Start Glut with Windows'}"/>

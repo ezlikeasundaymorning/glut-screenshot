@@ -83,7 +83,7 @@ namespace Glut.Core
         }
     }
 
-    public enum SendResult { Pasted, OpenedInBrowser, NotFound, CouldNotFocus }
+    public enum SendResult { Pasted, OpenedInBrowser, NotFound, CouldNotFocus, Interrupted }
 
     /// <summary>
     /// Bringt einen Screenshot (und optional einen Begleittext) direkt ins Eingabefeld einer KI:
@@ -192,42 +192,64 @@ namespace Glut.Core
         private static void Paste() =>
             Native.SendKeys((Native.VK_CONTROL, false), (Native.VK_V, false), (Native.VK_V, true), (Native.VK_CONTROL, true));
 
-        public static async Task<SendResult> SendAsync(BitmapSource image, string promptText, AppSettings settings)
+        /// <summary>
+        /// Führt die Einfüge-Schritte nacheinander aus und hört auf, sobald das Zielfenster nicht mehr vorn ist.
+        /// Sonst könnte ein Screenshot in einem fremden Programm landen. Gibt die Zahl der erledigten Schritte zurück.
+        /// </summary>
+        internal static async Task<int> PasteAll(int steps, Func<bool> targetInFront, Func<int, Task> paste)
+        {
+            for (int i = 0; i < steps; i++)
+            {
+                if (!targetInFront()) return i;
+                await paste(i);
+            }
+            return steps;
+        }
+
+        /// <summary>
+        /// Fügt die Bilder nacheinander ein, danach den Text. Die Zwischenablage fasst nur ein Bild: Klappt das Einfügen nicht,
+        /// bleibt ein einzelnes Bild dort liegen, bei mehreren bleibt sie unverändert.
+        /// </summary>
+        public static async Task<(SendResult Result, int Pasted)> SendAsync(IReadOnlyList<BitmapSource> images, string promptText, AppSettings settings)
         {
             var target = AiTargets.Resolve(settings);
             var restore = settings.RestoreClipboard ? PrivateClipboard.Snapshot() : null;
-            PrivateClipboard.SetImage(image, true);
+            bool single = images.Count == 1;
+            if (single) PrivateClipboard.SetImage(images[0], true);
 
             var hwnd = FindWindow(target);
             if (hwnd == IntPtr.Zero)
             {
                 // Nichts offen → Web-Adresse öffnen. Das Bild bleibt in der Zwischenablage, der Nutzer fügt es selbst ein:
                 // ob die Seite schon geladen und angemeldet ist, kann Glut nicht zuverlässig erkennen.
-                if (string.IsNullOrWhiteSpace(target.Url)) return SendResult.NotFound;
+                if (string.IsNullOrWhiteSpace(target.Url)) return (SendResult.NotFound, 0);
                 try { Process.Start(new ProcessStartInfo(target.Url) { UseShellExecute = true }); }
-                catch { return SendResult.NotFound; }
-                return SendResult.OpenedInBrowser;
+                catch { return (SendResult.NotFound, 0); }
+                return (SendResult.OpenedInBrowser, 0);
             }
 
             await WaitForModifiersReleased();
-            if (!Activate(hwnd)) return SendResult.CouldNotFocus;
+            if (!Activate(hwnd)) return (SendResult.CouldNotFocus, 0);
             await Task.Delay(300); // die App braucht einen Moment, bis das Eingabefeld den Fokus hat
 
-            Paste();
-            await Task.Delay(500);
-
-            if (!string.IsNullOrWhiteSpace(promptText))
+            bool withText = !string.IsNullOrWhiteSpace(promptText);
+            int steps = images.Count + (withText ? 1 : 0);
+            int done = await PasteAll(steps, () => Native.GetForegroundWindow() == hwnd, async i =>
             {
-                PrivateClipboard.SetText(promptText, true);
+                bool text = i == images.Count;
+                if (text) PrivateClipboard.SetText(promptText, true);
+                else if (!single) PrivateClipboard.SetImage(images[i], true);
                 Paste();
-                await Task.Delay(400);
-            }
+                // Bei mehreren Bildern etwas länger: erst muss die App das vorige aus der Zwischenablage gelesen haben
+                await Task.Delay(text ? 400 : single ? 500 : 800);
+            });
+            if (done == 0 && single) return (SendResult.CouldNotFocus, 0); // das Bild bleibt in der Zwischenablage
 
             if (restore != null)
             {
                 try { restore(); } catch { }
             }
-            return SendResult.Pasted;
+            return (done == steps ? SendResult.Pasted : done == 0 ? SendResult.CouldNotFocus : SendResult.Interrupted, Math.Min(done, images.Count));
         }
     }
 }

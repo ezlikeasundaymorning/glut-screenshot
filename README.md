@@ -30,6 +30,7 @@ Nothing gets installed and no .NET runtime is required. Requirements: Windows 10
 | Region → straight to your AI | Ctrl+Shift+4 |
 | Region → recognize text (OCR) | Ctrl+Shift+5 |
 | Delayed capture | Ctrl+Shift+6 |
+| Open history | Ctrl+Shift+7 |
 
 While selecting: drag = region, click = the highlighted window, Enter = whole monitor, Esc/right-click = cancel.
 A magnifier next to the pointer helps you hit the exact pixel.
@@ -41,6 +42,14 @@ Up to version 0.2.1 the last three were Ctrl+Shift+C/T/D. Hotkeys you already sa
 
 Keys 1–9 = arrow, rectangle, text, highlighter, pixelate, redact, crop, step number, move ·
 Ctrl+Z undo · Ctrl+Y redo · Del deletes the annotation selected with "move" · Ctrl+C copy · Ctrl+S save · Ctrl+Enter send to your AI · Ctrl+mouse wheel zoom.
+
+## History
+
+Glut keeps the last 10 screenshots in memory (adjustable: latest only, 5, 10 or 20; about 400 MB at most).
+None of it is written to disk, and it is all gone when you quit. Redactions made in the editor also apply in the history.
+
+In the history window: click = select (also several), double-click = open in the editor, Del = remove, Ctrl+Enter = send to your AI.
+Several images are pasted one after another, oldest first. If another window comes to the front meanwhile, Glut stops.
 
 ## Send to AI
 
@@ -64,7 +73,13 @@ that only your own Windows user can access. No file is created.
 | Tool | What it does |
 |---|---|
 | `get_latest_screenshot` | Latest screenshot from Glut (including editor annotations) |
+| `read_screenshot_text` | Only the recognized text, without the image (latest screenshot or by number) |
+| `list_screenshots` | List the history: number, time, size |
+| `get_screenshot` | Get an older screenshot by number, e.g. for a before/after comparison |
 | `capture_screenshot` | New screenshot: `mode=region` (you drag a region or Ctrl+click a window, Esc declines) or `mode=screen` (whole monitor, only after you allow it with Ctrl+Enter) |
+
+**Older screenshots are locked for Claude by default.** You can allow them in the settings under "Send to AI" with
+"Claude may also see older screenshots from the history". Otherwise Claude only sees the latest one.
 
 Images are scaled down to at most 1568 px. If the sensitive-data check is enabled, findings are redacted automatically
 first. Access can be switched off in the settings under "Send to AI". The server speaks the open
