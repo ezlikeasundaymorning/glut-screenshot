@@ -97,11 +97,18 @@ namespace Glut.Core
 
         public static IntPtr FindClaudeWindow() => FindWindow(AiTargets.Known[0]);
 
-        /// <summary>Fenster der Desktop-App, sonst ein Browserfenster mit passendem Tab-Titel.</summary>
+        /// <summary>Wie <see cref="FindWindow"/>, aber ohne die Oberfläche aufzuhalten. Antwortet ein Browser nicht, gilt er als nicht gefunden.</summary>
+        private static async Task<IntPtr> FindWindowAsync(AiTarget target)
+        {
+            var search = Task.Run(() => FindWindow(target));
+            return await Task.WhenAny(search, Task.Delay(4000)) == search ? await search : IntPtr.Zero;
+        }
+
+        /// <summary>Fenster der Desktop-App, sonst ein Browserfenster, dessen aktiver Tab die KI zeigt.</summary>
         public static IntPtr FindWindow(AiTarget target)
         {
             var app = FindAppWindow(target.Processes);
-            return app != IntPtr.Zero ? app : FindBrowserWindow(target.Titles);
+            return app != IntPtr.Zero ? app : FindBrowserWindow(target);
         }
 
         private static HashSet<uint> Pids(IEnumerable<string> names)
@@ -138,23 +145,33 @@ namespace Glut.Core
             return best != IntPtr.Zero ? best : hidden;
         }
 
-        private static IntPtr FindBrowserWindow(string[] titles)
+        private static IntPtr FindBrowserWindow(AiTarget target)
         {
-            if (titles.Length == 0) return IntPtr.Zero;
-            var pids = Pids(AiTargets.Browsers);
-            if (pids.Count == 0) return IntPtr.Zero;
+            if (target.Titles.Length == 0 && target.Sites.Length == 0) return IntPtr.Zero;
+            var clock = Stopwatch.StartNew();
+            foreach (var h in BrowserWindows())
+            {
+                // Nach zwei Sekunden nur noch nach dem Titel gehen, damit das Senden nicht hängt
+                var address = clock.ElapsedMilliseconds < 2000 ? BrowserTabs.ReadAddress(h) : null;
+                if (BrowserTabs.Shows(target, Title(h), address)) return h;
+            }
+            return IntPtr.Zero;
+        }
 
-            IntPtr found = IntPtr.Zero;
+        internal static List<IntPtr> BrowserWindows()
+        {
+            var windows = new List<IntPtr>();
+            var pids = Pids(AiTargets.Browsers);
+            if (pids.Count == 0) return windows;
+
             EnumWindows((h, _) => // Reihenfolge = Z-Reihenfolge → das zuletzt benutzte Fenster zuerst
             {
                 if (!Native.IsWindowVisible(h)) return true;
                 Native.GetWindowThreadProcessId(h, out var pid);
-                if (!pids.Contains(pid)) return true;
-                var t = Title(h);
-                if (titles.Any(k => t.Contains(k, StringComparison.OrdinalIgnoreCase))) { found = h; return false; }
+                if (pids.Contains(pid) && Title(h).Length > 0) windows.Add(h);
                 return true;
             }, IntPtr.Zero);
-            return found;
+            return windows;
         }
 
         /// <summary>Holt ein Fenster zuverlässig nach vorn (Windows erlaubt das nicht jedem Programm).</summary>
@@ -217,7 +234,7 @@ namespace Glut.Core
             bool single = images.Count == 1;
             if (single) PrivateClipboard.SetImage(images[0], true);
 
-            var hwnd = FindWindow(target);
+            var hwnd = await FindWindowAsync(target);
             if (hwnd == IntPtr.Zero)
             {
                 // Nichts offen → Web-Adresse öffnen. Das Bild bleibt in der Zwischenablage, der Nutzer fügt es selbst ein:

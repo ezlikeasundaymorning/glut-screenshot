@@ -38,12 +38,16 @@ klicken. Wer sichergehen will, kann Glut auch selbst aus dem Quellcode bauen (si
 Bei der Auswahl: Ziehen = Bereich, Klick = das hervorgehobene Fenster, Eingabe = ganzer Monitor, Esc/Rechtsklick = abbrechen.
 Eine Lupe neben dem Mauszeiger hilft, den Pixel genau zu treffen.
 
-Bis Version 0.2.1 waren die letzten drei Strg+Umschalt+C/T/D. Bereits gespeicherte Hotkeys bleiben, wie sie sind.
+**Nachjustieren:** Beim Loslassen der Maus Umschalt gedrückt halten, dann bleibt der Bereich stehen. Kanten ziehen oder Pfeiltasten benutzen
+(Umschalt+Pfeile = Größe, mit Strg 10 Pixel). Eingabe oder Doppelklick nimmt auf.
+
+Bis Version 0.2.1 lagen „direkt an die KI“, „Text erkennen“ und „Verzögerte Aufnahme“ auf Strg+Umschalt+C/T/D. Bereits gespeicherte Hotkeys bleiben, wie sie sind.
 
 ## Editor
 
 Tasten 1–9 = Pfeil, Rechteck, Text, Marker, Verpixeln, Schwärzen, Zuschneiden, Schrittnummer, Verschieben ·
 Strg+Z rückgängig · Strg+Y wiederholen · Entf löscht die mit „verschieben“ gewählte Markierung · Strg+C kopieren · Strg+S speichern · Strg+Eingabe an die KI · Strg+Mausrad Zoom.
+− / + ändert die Strichstärke (auch Text und Schrittnummern) in drei Stufen; Glut merkt sie sich.
 
 ## Scrollaufnahme
 
@@ -74,6 +78,8 @@ oder ein eigenes Ziel (Prozess der App, Stichwort im Browser-Tab und/oder Web-Ad
 
 Glut sucht zuerst die Desktop-App, dann ein Browserfenster, dessen aktiver Tab die KI zeigt. Ist beides nicht offen,
 öffnet Glut die Webseite; das Bild liegt dann in der Zwischenablage und wird mit Strg+V eingefügt.
+Im Browser zählt die Domain in der Adresszeile (z. B. `claude.ai`), ein Artikel über Claude ist also kein Ziel. Glut vergleicht sie nur
+auf deinem Rechner und speichert sie nicht. Ist die Adresse nicht lesbar, entscheidet der Tab-Titel.
 Es entsteht keine Datei, und das Bild ist vom Windows-Zwischenablageverlauf (Win+V) ausgenommen. Der vorherige Inhalt
 der Zwischenablage wird danach wiederhergestellt. Prompt-Vorlagen (z. B. „Erkläre diesen Fehler“) lassen sich mitsenden,
 jede auch mit eigenem Hotkey.

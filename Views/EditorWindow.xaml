@@ -28,6 +28,31 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- Punkt in drei Größen für die Strichstärke -->
+        <Style x:Key="SizeDot" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="2,0"/>
+            <Setter Property="GroupName" Value="size"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="o" Width="20" Height="20" Background="Transparent" BorderThickness="1" BorderBrush="Transparent" CornerRadius="2">
+                            <Ellipse x:Name="d" Width="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Height="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                                     Fill="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="o" Property="BorderBrush" Value="{StaticResource Muted}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="o" Property="BorderBrush" Value="{StaticResource Text}"/>
+                                <Setter TargetName="d" Property="Fill" Value="{StaticResource Text}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <DockPanel>
@@ -46,12 +71,19 @@
         <!-- Werkzeugleiste -->
         <Border DockPanel.Dock="Top" Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,1">
             <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,4,10,4">
+                <StackPanel Orientation="Horizontal">
                     <RadioButton x:Name="ColOrange" Style="{StaticResource Swatch}" Background="#F28C28" IsChecked="True" ToolTip="Orange"/>
                     <RadioButton Style="{StaticResource Swatch}" Background="#E5534B" ToolTip="{c:Tr 'Rot', 'Red'}"/>
                     <RadioButton Style="{StaticResource Swatch}" Background="#FFD54A" ToolTip="{c:Tr 'Gelb', 'Yellow'}"/>
                     <RadioButton Style="{StaticResource Swatch}" Background="#8FBF5A" ToolTip="{c:Tr 'Grün', 'Green'}"/>
                     <RadioButton Style="{StaticResource Swatch}" Background="#FFFFFF" ToolTip="{c:Tr 'Weiß', 'White'}"/>
+                </StackPanel>
+                    <StackPanel x:Name="SizePanel" Orientation="Horizontal" Margin="0,4,0,0">
+                        <RadioButton Style="{StaticResource SizeDot}" Tag="4" ToolTip="{c:Tr 'Fein: Linien, Text und Schrittnummern (Taste − / +)', 'Fine: lines, text and step numbers (key − / +)'}"/>
+                        <RadioButton Style="{StaticResource SizeDot}" Tag="8" ToolTip="{c:Tr 'Mittel: Linien, Text und Schrittnummern (Taste − / +)', 'Medium: lines, text and step numbers (key − / +)'}"/>
+                        <RadioButton Style="{StaticResource SizeDot}" Tag="13" ToolTip="{c:Tr 'Kräftig: Linien, Text und Schrittnummern (Taste − / +)', 'Bold: lines, text and step numbers (key − / +)'}"/>
+                    </StackPanel>
                 </StackPanel>
                 <WrapPanel x:Name="ToolPanel">
                     <ToggleButton Style="{StaticResource ToolButton}" Tag="arrow" Content="{c:Tr '→ pfeil', '→ arrow'}" ToolTip="{c:Tr 'Pfeil (1)', 'Arrow (1)'}"/>

@@ -23,6 +23,9 @@ namespace Glut.Views
         private Point? _start;       // in Bildpixeln
         private const int LoupePixels = 21; // ungerade, damit ein Pixel genau in der Mitte liegt
         private ImageBrush _loupe;
+        private Int32Rect? _adjust;     // gesetzt = der Bereich steht und wird nur noch angepasst
+        private Grip _grip;             // was beim Anpassen gerade gezogen wird
+        private Int32Rect _gripFrom;
         private bool _done;
         private readonly bool _requestedByAi; // Anfrage kam von außen, das Fenster kann mitten beim Tippen aufgehen
 
@@ -32,7 +35,7 @@ namespace Glut.Views
             _requestedByAi = requestedByAi;
             _shot = shot;
             Shot.Source = shot.Image;
-            HintText.Text = hint;
+            HintText.Text = hint == "" ? "" : hint + "\n" + Lang.T("Umschalt beim Loslassen halten = nachjustieren", "Hold Shift while releasing = fine-tune");
             _loupe = new ImageBrush(shot.Image) { ViewboxUnits = BrushMappingMode.Absolute, Stretch = Stretch.Fill };
             RenderOptions.SetBitmapScalingMode(_loupe, BitmapScalingMode.NearestNeighbor);
             RenderOptions.SetBitmapScalingMode(Loupe, BitmapScalingMode.NearestNeighbor);
@@ -79,7 +82,12 @@ namespace Glut.Views
             Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, _shot.Left, _shot.Top,
                 _shot.Image.PixelWidth, _shot.Image.PixelHeight, Native.SWP_SHOWWINDOW);
 
-            // Hinweis mittig oben auf dem Monitor unter dem Mauszeiger
+            PlaceHint();
+        }
+
+        /// <summary>Hinweis mittig oben auf dem Monitor unter dem Mauszeiger.</summary>
+        private void PlaceHint()
+        {
             var mon = ScreenCapture.MonitorUnderCursor();
             Hint.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             Canvas.SetLeft(Hint, (mon.X - _shot.Left + mon.Width / 2.0) / _scale - Hint.DesiredSize.Width / 2);
@@ -96,11 +104,12 @@ namespace Glut.Views
         }
 
         /// <summary>Für den Selbsttest: zeichnet die Auswahl mit dem Mauszeiger an einer Stelle, ohne ein Fenster zu öffnen.</summary>
-        internal static BitmapSource RenderPreview(ScreenShot shot, Point px)
+        internal static BitmapSource RenderPreview(ScreenShot shot, Point px, Int32Rect? adjust = null)
         {
             var o = new SelectionOverlay(shot, "", false);
             o.SizeRoot();
             o.Hint.Visibility = Visibility.Collapsed;
+            if (adjust is { } a) { o._adjust = a; o.ShowSelection(a); }
             o.UpdateCursor(px);
             var size = new Size(o.Root.Width, o.Root.Height);
             o.Root.Measure(size); o.Root.Arrange(new Rect(size)); o.Root.UpdateLayout();
@@ -131,6 +140,79 @@ namespace Glut.Views
             Sel.Width = size.Width; Sel.Height = size.Height;
             Sel.Visibility = Visibility.Visible;
             DimHole.Rect = new Rect(tl, size);
+            Handles.Data = null;
+            if (_adjust == null) return;
+            var g = new GeometryGroup();
+            foreach (var fx in new[] { 0, 0.5, 1 })
+                foreach (var fy in new[] { 0, 0.5, 1 })
+                    if (fx != 0.5 || fy != 0.5) g.Children.Add(new RectangleGeometry(new Rect(tl.X + fx * size.Width - 4, tl.Y + fy * size.Height - 4, 8, 8)));
+            Handles.Data = g;
+        }
+
+        // ================= Nachjustieren =================
+
+        [Flags]
+        internal enum Grip { None = 0, Left = 1, Top = 2, Right = 4, Bottom = 8, Move = 16 }
+
+        /// <summary>Welche Kante oder Ecke liegt unter dem Mauszeiger? Innen = verschieben, außen = neu aufziehen.</summary>
+        internal static Grip GripAt(Int32Rect r, Point p, double tolerance)
+        {
+            if (p.X < r.X - tolerance || p.Y < r.Y - tolerance || p.X > r.X + r.Width + tolerance || p.Y > r.Y + r.Height + tolerance) return Grip.None;
+            double left = Math.Abs(p.X - r.X), right = Math.Abs(p.X - r.X - r.Width), top = Math.Abs(p.Y - r.Y), bottom = Math.Abs(p.Y - r.Y - r.Height);
+            var g = Grip.None;
+            if (Math.Min(left, right) <= tolerance) g |= left < right ? Grip.Left : Grip.Right;
+            if (Math.Min(top, bottom) <= tolerance) g |= top < bottom ? Grip.Top : Grip.Bottom;
+            return g == Grip.None ? Grip.Move : g;
+        }
+
+        /// <summary>Verschiebt den Bereich oder einzelne Kanten; bleibt im Bild und mindestens 4 Pixel groß.</summary>
+        internal static Int32Rect Adjusted(Int32Rect r, Grip g, int dx, int dy, int imageW, int imageH)
+        {
+            if (g == Grip.Move)
+                return new Int32Rect(Math.Clamp(r.X + dx, 0, imageW - r.Width), Math.Clamp(r.Y + dy, 0, imageH - r.Height), r.Width, r.Height);
+            const int min = 4;
+            int x0 = r.X, y0 = r.Y, x1 = r.X + r.Width, y1 = r.Y + r.Height;
+            if (g.HasFlag(Grip.Left)) x0 = Math.Clamp(x0 + dx, 0, x1 - min);
+            if (g.HasFlag(Grip.Right)) x1 = Math.Clamp(x1 + dx, x0 + min, imageW);
+            if (g.HasFlag(Grip.Top)) y0 = Math.Clamp(y0 + dy, 0, y1 - min);
+            if (g.HasFlag(Grip.Bottom)) y1 = Math.Clamp(y1 + dy, y0 + min, imageH);
+            return new Int32Rect(x0, y0, x1 - x0, y1 - y0);
+        }
+
+        /// <summary>Übernimmt den Bereich sofort oder hält ihn mit gedrückter Umschalttaste zum Anpassen fest.</summary>
+        private void TakeOrAdjust(Int32Rect r)
+        {
+            if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) || r.Width < 4 || r.Height < 4) { Finish(r); return; }
+            _adjust = r;
+            HintText.Text = Lang.T("Kanten ziehen  ·  Pfeiltasten = verschieben  ·  Umschalt+Pfeile = Größe  ·  mit Strg 10 Pixel\nEingabe oder Doppelklick = aufnehmen  ·  Esc = abbrechen",
+                "Drag the edges  ·  arrow keys = move  ·  Shift+arrows = size  ·  with Ctrl 10 pixels\nEnter or double-click = capture  ·  Esc = cancel");
+            PlaceHint();
+            Hint.Visibility = Visibility.Visible;
+            ShowSelection(r);
+            UpdateCursor(Mouse.GetPosition(Root));
+        }
+
+        private Grip GripUnder(Point px) => GripAt(_adjust.Value, px, 7 * _scale);
+
+        private static Cursor CursorFor(Grip g) => g switch
+        {
+            Grip.Move => Cursors.SizeAll,
+            Grip.Left or Grip.Right => Cursors.SizeWE,
+            Grip.Top or Grip.Bottom => Cursors.SizeNS,
+            Grip.Left | Grip.Top or Grip.Right | Grip.Bottom => Cursors.SizeNWSE,
+            Grip.Right | Grip.Top or Grip.Left | Grip.Bottom => Cursors.SizeNESW,
+            _ => Cursors.Cross
+        };
+
+        private bool Nudge(Key key)
+        {
+            var (dx, dy) = key switch { Key.Left => (-1, 0), Key.Right => (1, 0), Key.Up => (0, -1), Key.Down => (0, 1), _ => (0, 0) };
+            if (dx == 0 && dy == 0) return false;
+            int step = Keyboard.Modifiers.HasFlag(ModifierKeys.Control) ? 10 : 1;
+            var grip = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? Grip.Right | Grip.Bottom : Grip.Move;
+            _adjust = Adjusted(_adjust.Value, grip, dx * step, dy * step, _shot.Image.PixelWidth, _shot.Image.PixelHeight);
+            UpdateCursor(Mouse.GetPosition(Root));
+            return true;
         }
 
         private Point ToPx(Point dip) => new(
@@ -141,7 +223,15 @@ namespace Glut.Views
 
         private void OnDown(object sender, MouseButtonEventArgs e)
         {
-            _start = ToPx(e.GetPosition(Root));
+            var px = ToPx(e.GetPosition(Root));
+            if (_adjust is { } area)
+            {
+                _grip = GripUnder(px);
+                if (_grip == Grip.Move && e.ClickCount == 2) { Finish(area); return; }
+                _gripFrom = area;
+                if (_grip == Grip.None) { _adjust = null; Handles.Data = null; } // daneben geklickt → neu aufziehen
+            }
+            _start = px;
             CaptureMouse();
             Hint.Visibility = Visibility.Collapsed;
         }
@@ -151,15 +241,16 @@ namespace Glut.Views
             if (_start == null) return;
             ReleaseMouseCapture();
             var end = ToPx(e.GetPosition(Root));
+            if (_adjust != null) { UpdateCursor(e.GetPosition(Root)); _start = null; _grip = Grip.None; return; }
             var r = CurrentRect(end);
             _start = null;
             if (r.Width < 4 && r.Height < 4 && ClickTakesWindow(Keyboard.Modifiers, _requestedByAi) && WindowAt(_shot.Windows, end) is { } window)
             {
-                Finish(window);
+                TakeOrAdjust(window);
                 return;
             }
             if (r.Width < 4 || r.Height < 4) { UpdateCursor(e.GetPosition(Root)); return; }
-            Finish(r);
+            TakeOrAdjust(r);
         }
 
         private Int32Rect CurrentRect(Point end)
@@ -178,7 +269,16 @@ namespace Glut.Views
             CrossV.Y1 = 0; CrossV.Y2 = Root.Height; CrossV.X1 = CrossV.X2 = dip.X;
 
             string text;
-            if (_start != null)
+            CrossH.Visibility = CrossV.Visibility = _adjust == null ? Visibility.Visible : Visibility.Collapsed;
+            if (_adjust != null)
+            {
+                if (_start is { } from) _adjust = Adjusted(_gripFrom, _grip, (int)(px.X - from.X), (int)(px.Y - from.Y), _shot.Image.PixelWidth, _shot.Image.PixelHeight);
+                Cursor = CursorFor(_start == null ? GripUnder(px) : _grip);
+                var a = _adjust.Value;
+                ShowSelection(a);
+                text = $"{a.Width} × {a.Height}  @ {a.X + _shot.Left},{a.Y + _shot.Top}";
+            }
+            else if (_start != null)
             {
                 var r = CurrentRect(px);
                 ShowSelection(r);
@@ -213,6 +313,12 @@ namespace Glut.Views
         private void OnKey(object sender, KeyEventArgs e)
         {
             if (e.Key == Key.Escape) Finish(null);
+            else if (_adjust is { } area)
+            {
+                if (_start != null) return; // erst die Maus loslassen
+                if (e.Key == Key.Enter) Finish(area);
+                else e.Handled = Nudge(e.Key);
+            }
             // Eingabe ohne Auswahl = ganzer Monitor unter dem Mauszeiger
             else if (ConfirmsWholeMonitor(e.Key, Keyboard.Modifiers, _requestedByAi))
             {

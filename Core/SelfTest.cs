@@ -103,6 +103,25 @@ namespace Glut.Core
                 Check("KI: eigenes Ziel ohne Namen → Claude", AiTargets.Resolve(ai).Id == "claude");
                 Check("KI: alle Ziele haben Name und Web-Adresse", AiTargets.Known.All(t => t.Name != "" && t.Url.StartsWith("https://")),
                     $"{AiTargets.Known.Length} Ziele");
+                AiTarget Ai(string id) => AiTargets.Known.First(t => t.Id == id);
+                Check("KI im Browser: Adresse entscheidet",
+                    BrowserTabs.Shows(Ai("claude"), "Neuer Chat - Google Chrome", "claude.ai/new") && BrowserTabs.Shows(Ai("chatgpt"), "Rezepte - Google Chrome", "https://chatgpt.com/c/1")
+                    && BrowserTabs.Shows(Ai("perplexity"), "x", "www.perplexity.ai") && BrowserTabs.Shows(Ai("grok"), "x", "x.com/i/grok?a=1"));
+                Check("KI im Browser: Artikel und fremde Seiten zählen nicht",
+                    !BrowserTabs.Shows(Ai("claude"), "Claude - Wikipedia - Google Chrome", "de.wikipedia.org/wiki/Claude") && !BrowserTabs.Shows(Ai("claude"), "Claude", "claude.ai.example.com")
+                    && !BrowserTabs.Shows(Ai("claude"), "Claude", "https://claude.ai@example.com/") && !BrowserTabs.Shows(Ai("claude"), "Claude", "notclaude.ai") && !BrowserTabs.Shows(Ai("grok"), "Grok", "x.com/home"));
+                Check("KI im Browser: ohne lesbare Adresse zählt ein eigener Titelteil",
+                    BrowserTabs.Shows(Ai("claude"), "Neuer Chat - Claude - Google Chrome", null) && BrowserTabs.Shows(Ai("claude"), "Claude und 3 weitere Seiten - Persönlich – Microsoft Edge", null)
+                    && !BrowserTabs.Shows(Ai("claude"), "Claude 5 im großen Test - Magazin - Google Chrome", null) && !BrowserTabs.Shows(Ai("poe"), "Edgar Allan Poe – Gedichte - Mozilla Firefox", null));
+                Check("KI im Browser: eigenes Ziel nach Stichwort", BrowserTabs.Shows(custom, "Mein Test-Chat", "localhost:3000/chat"));
+                Check("KI: alle Ziele haben eine passende Adresse", AiTargets.Known.All(t => BrowserTabs.Shows(t, "", t.Url)));
+                var tabs = ClaudeSender.BrowserWindows().Select(h =>
+                {
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    bool readable = BrowserTabs.ParseAddress(BrowserTabs.ReadAddress(h)) != null;
+                    return $"{(readable ? "lesbar" : "nicht lesbar")} in {clock.ElapsedMilliseconds} ms"; // die Adresse selbst gehört nicht in den Bericht
+                }).ToList();
+                Check("KI im Browser: Adresszeile offener Browserfenster", true, tabs.Count == 0 ? "kein Browser offen" : string.Join(", ", tabs));
                 var foundAi = AiTargets.Known.Where(t => ClaudeSender.FindWindow(t) != IntPtr.Zero).Select(t => t.Name).ToList();
                 Check("KI: Fenstersuche läuft für alle Ziele", true, "offen: " + (foundAi.Count == 0 ? "keine" : string.Join(", ", foundAi)));
 
@@ -238,6 +257,10 @@ namespace Glut.Core
                 ed.AddStep(new Point(700, 200));
                 ed.Redo();
                 Check("Wiederholen: nach neuer Markierung verworfen", Dark(630, 230));
+                var widths = new List<double>();
+                foreach (var size in new[] { 0, 1, 2 }) { ed.SetSize(size); widths.Add(ed.AddArrow(new Point(420, 70 + 50 * size), new Point(560, 70 + 50 * size))); ed.AddStep(new Point(480 + 50 * size, 245)); }
+                Check("Strichstärke: drei Stufen", widths[0] < widths[1] && widths[1] < widths[2], string.Join(" / ", widths.Select(x => x.ToString("0.#"))));
+                Save(ed.Flatten(), Path.Combine(outDir, "strichstaerke.png"));
                 ed.PixelateRegion(new Int32Rect(30, 30, 100, 30));
                 Check("Verschieben: verpixelte Stelle bleibt fest", !ed.SelectAt(new Point(60, 45)));
                 ed.Close();
@@ -257,6 +280,17 @@ namespace Glut.Core
                 var beside = PixelAt(over, 210 + 17 + 73, 60 + 21 + 73);
                 Check("Lupe: zeigt den Pixel unter dem Mauszeiger in der Mitte", mid.G < 90 && beside.G > 200, $"Mitte {mid}, daneben {beside}");
                 Check("Auswahl: Fenster hell, Umgebung abgedunkelt", PixelAt(over, 480, 230).G > 200 && PixelAt(over, 700, 230).G < 140);
+
+                // Nachjustieren vor der Aufnahme
+                var box = new Int32Rect(100, 50, 200, 100);
+                Check("Nachjustieren: Kanten, Ecken, Inneres, außerhalb",
+                    SelectionOverlay.GripAt(box, new Point(102, 100), 7) == SelectionOverlay.Grip.Left && SelectionOverlay.GripAt(box, new Point(298, 149), 7) == (SelectionOverlay.Grip.Right | SelectionOverlay.Grip.Bottom)
+                    && SelectionOverlay.GripAt(box, new Point(200, 100), 7) == SelectionOverlay.Grip.Move && SelectionOverlay.GripAt(box, new Point(320, 100), 7) == SelectionOverlay.Grip.None);
+                Check("Nachjustieren: verschieben bleibt im Bild", SelectionOverlay.Adjusted(box, SelectionOverlay.Grip.Move, 900, -900, 760, 280) == new Int32Rect(560, 0, 200, 100));
+                Check("Nachjustieren: Kante ziehen, Mindestgröße",
+                    SelectionOverlay.Adjusted(box, SelectionOverlay.Grip.Left, -10, 5, 760, 280) == new Int32Rect(90, 50, 210, 100)
+                    && SelectionOverlay.Adjusted(box, SelectionOverlay.Grip.Right | SelectionOverlay.Grip.Bottom, -900, 900, 760, 280) == new Int32Rect(100, 50, 4, 230));
+                Save(SelectionOverlay.RenderPreview(new ScreenShot { Image = sample, Windows = wins }, new Point(420, 60), new Int32Rect(60, 40, 300, 180)), Path.Combine(outDir, "auswahl_nachjustieren.png"));
 
                 // 5h) Verlauf im Arbeitsspeicher
                 var history = App.Instance.History;

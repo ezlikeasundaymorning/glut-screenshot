@@ -37,13 +37,17 @@ Nothing gets installed and no .NET runtime is required. Requirements: Windows 10
 While selecting: drag = region, click = the highlighted window, Enter = whole monitor, Esc/right-click = cancel.
 A magnifier next to the pointer helps you hit the exact pixel.
 
+**Fine-tuning:** hold Shift while releasing the mouse and the region stays in place. Drag its edges or use the arrow keys
+(Shift+arrows = size, with Ctrl 10 pixels). Enter or a double-click captures it.
+
 Every hotkey can be set freely. Glut warns you if a combination is used twice or already taken by another app.
-Up to version 0.2.1 the last three were Ctrl+Shift+C/T/D. Hotkeys you already saved stay as they are.
+Up to version 0.2.1, "straight to the AI", "recognize text" and "delayed capture" were on Ctrl+Shift+C/T/D. Hotkeys you already saved stay as they are.
 
 ## Editor
 
 Keys 1–9 = arrow, rectangle, text, highlighter, pixelate, redact, crop, step number, move ·
 Ctrl+Z undo · Ctrl+Y redo · Del deletes the annotation selected with "move" · Ctrl+C copy · Ctrl+S save · Ctrl+Enter send to your AI · Ctrl+mouse wheel zoom.
+− / + changes the line thickness (also text and step numbers) in three steps; Glut remembers it.
 
 ## Scrolling capture
 
@@ -71,6 +75,9 @@ Several images are pasted one after another, oldest first. If another window com
 The image goes via the clipboard straight into the input field of the AI you picked in the settings under
 "// Send to AI": **Claude, ChatGPT, Gemini, Copilot, Grok, Perplexity, Le Chat (Mistral), DeepSeek, Meta AI, Qwen, Kimi, Poe**
 or your own target (app process, browser tab keyword and/or web address).
+
+In a browser, the domain in the address bar counts (e.g. `claude.ai`), so an article about Claude is not a target. Glut only compares it
+on your computer and does not store it. If the address cannot be read, the tab title decides.
 
 Glut first looks for the desktop app, then for a browser window whose active tab shows the AI. If neither is open,
 it opens the web page and leaves the image in the clipboard for you to paste with Ctrl+V.

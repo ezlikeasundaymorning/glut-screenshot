@@ -25,6 +25,8 @@
         <Line x:Name="CrossV" Stroke="{StaticResource Accent}" StrokeThickness="1" Opacity="0.5" StrokeDashArray="4 4"/>
         <!-- Auswahlrahmen, orange gestrichelt -->
         <Rectangle x:Name="Sel" Stroke="{StaticResource Accent}" StrokeThickness="1.5" StrokeDashArray="5 3" Visibility="Collapsed"/>
+        <!-- Anfasser beim Nachjustieren -->
+        <Path x:Name="Handles" Fill="{StaticResource Accent}" Stroke="Black" StrokeThickness="1" IsHitTestVisible="False"/>
         <!-- Maßanzeige im Terminal-Stil -->
         <StackPanel x:Name="Info" IsHitTestVisible="False">
             <!-- Lupe: 21 × 21 Bildpixel, sechsfach vergrößert; das Kästchen zeigt den Pixel unter dem Mauszeiger -->

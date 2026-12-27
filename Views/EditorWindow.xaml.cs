@@ -24,6 +24,7 @@ namespace Glut.Views
         private BitmapSource _base;
         private string _tool = "arrow";
         private Brush _color;
+        private int _size = 1;    // Strichstärke: 0 = fein, 1 = mittel, 2 = kräftig
         /// <summary>Stand des Editors: Bild plus Markierungen mit ihren Positionen (Verschieben ändert nur die Position).</summary>
         private sealed record State(BitmapSource Base, List<(UIElement El, double X, double Y)> Elements);
         private readonly Stack<State> _undo = new(), _redo = new();
@@ -73,6 +74,9 @@ namespace Glut.Views
                 tb.Click += (s, _) => SelectTool((string)((ToggleButton)s).Tag);
             foreach (var sw in ((Panel)ColOrange.Parent).Children.OfType<RadioButton>())
                 sw.Checked += (s, _) => _color = ((RadioButton)s).Background;
+            var sizes = SizePanel.Children.OfType<RadioButton>().ToList();
+            foreach (var dot in sizes) dot.Click += (s, _) => ChangeSize(sizes.IndexOf((RadioButton)s));
+            SetSize(App.Instance.Settings.EditorSize);
             SelectTool("arrow");
 
             Board.MouseLeftButtonDown += OnBoardDown;
@@ -243,7 +247,22 @@ namespace Glut.Views
             el.Width = r.Width; el.Height = r.Height;
         }
 
-        private double StrokeWidth => Math.Clamp(Math.Min(_base.PixelWidth, _base.PixelHeight) / 220.0, 3, 8);
+        private double StrokeWidth => Math.Clamp(Math.Min(_base.PixelWidth, _base.PixelHeight) / 220.0, 3, 8) * new[] { 0.5, 1, 2 }[_size];
+
+        /// <summary>Gilt für neue Markierungen; vorhandene bleiben, wie sie sind.</summary>
+        internal void SetSize(int size)
+        {
+            _size = Math.Clamp(size, 0, 2);
+            ((RadioButton)SizePanel.Children[_size]).IsChecked = true;
+        }
+
+        private void ChangeSize(int size)
+        {
+            SetSize(size);
+            if (App.Instance.Settings.EditorSize == _size) return;
+            App.Instance.Settings.EditorSize = _size; // auch beim nächsten Screenshot
+            App.Instance.Settings.Save();
+        }
 
         private void OnBoardDown(object sender, MouseButtonEventArgs e)
         {
@@ -379,6 +398,16 @@ namespace Glut.Views
                 new LineSegment(b - v * head - n * half, true)
             }, true));
             return g;
+        }
+
+        internal double AddArrow(Point a, Point b)
+        {
+            PushUndo();
+            var path = new Path { Stroke = _color, Fill = _color, StrokeThickness = StrokeWidth, Data = ArrowGeometry(a, b, StrokeWidth) };
+            Canvas.SetLeft(path, 0); Canvas.SetTop(path, 0);
+            Board.Children.Add(path);
+            MarkDirty();
+            return path.StrokeThickness;
         }
 
         // ---- Schrittnummern ----
@@ -532,7 +561,7 @@ namespace Glut.Views
 
         // ---- Text ----
 
-        private double FontSizeForImage => Math.Clamp(Math.Min(_base.PixelWidth, _base.PixelHeight) / 28.0, 16, 48);
+        private double FontSizeForImage => Math.Clamp(Math.Min(_base.PixelWidth, _base.PixelHeight) / 28.0, 16, 48) * new[] { 0.7, 1, 1.5 }[_size];
 
         private void StartText(Point p)
         {
@@ -896,6 +925,8 @@ namespace Glut.Views
                 case Key.D7: SelectTool("crop"); break;
                 case Key.D8: SelectTool("step"); break;
                 case Key.D9: SelectTool("move"); break;
+                case Key.OemPlus or Key.Add when !ctrl: ChangeSize(_size + 1); break;
+                case Key.OemMinus or Key.Subtract when !ctrl: ChangeSize(_size - 1); break;
                 case Key.P when Keyboard.Modifiers == ModifierKeys.None: OnPin(this, null); break;
                 default: return;
             }
