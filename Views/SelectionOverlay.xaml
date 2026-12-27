@@ -26,9 +26,20 @@
         <!-- Auswahlrahmen, orange gestrichelt -->
         <Rectangle x:Name="Sel" Stroke="{StaticResource Accent}" StrokeThickness="1.5" StrokeDashArray="5 3" Visibility="Collapsed"/>
         <!-- Maßanzeige im Terminal-Stil -->
-        <Border x:Name="Info" Background="#E61E1F1C" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="8,3" CornerRadius="2">
-            <TextBlock x:Name="InfoText" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{StaticResource Text}"/>
-        </Border>
+        <StackPanel x:Name="Info" IsHitTestVisible="False">
+            <!-- Lupe: 21 × 21 Bildpixel, sechsfach vergrößert; das Kästchen zeigt den Pixel unter dem Mauszeiger -->
+            <Border HorizontalAlignment="Left" Background="Black" BorderBrush="{StaticResource Accent}" BorderThickness="1" Margin="0,0,0,4">
+                <Grid Width="126" Height="126">
+                    <Rectangle x:Name="Loupe"/>
+                    <Rectangle Width="1" Fill="{StaticResource Accent}" Opacity="0.45"/>
+                    <Rectangle Height="1" Fill="{StaticResource Accent}" Opacity="0.45"/>
+                    <Rectangle Width="8" Height="8" Stroke="{StaticResource Accent}" StrokeThickness="1"/>
+                </Grid>
+            </Border>
+            <Border HorizontalAlignment="Left" Background="#E61E1F1C" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="8,3" CornerRadius="2">
+                <TextBlock x:Name="InfoText" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{StaticResource Text}"/>
+            </Border>
+        </StackPanel>
         <!-- Hinweis oben -->
         <Border x:Name="Hint" Background="#E61E1F1C" BorderBrush="{StaticResource Accent}" BorderThickness="0,2,0,0" Padding="12,6">
             <TextBlock x:Name="HintText" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{StaticResource Text}"/>

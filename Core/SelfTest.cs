@@ -205,6 +205,55 @@ namespace Glut.Core
                 Check("MCP: Strg+Eingabe gibt den Bildschirm frei", SelectionOverlay.ConfirmsWholeMonitor(System.Windows.Input.Key.Enter, ctrl, true));
                 Check("Auswahl: Eingabe = ganzer Monitor bei eigener Aufnahme", SelectionOverlay.ConfirmsWholeMonitor(System.Windows.Input.Key.Enter, none, false));
 
+                // 5f) Verschieben, Löschen, Wiederholen, Schrittnummern
+                var ed = new EditorWindow(sample) { ShowActivated = false };
+                ed.Show();
+                await Task.Delay(300);
+                bool Dark(int x, int y) { var c = PixelAt(ed.Flatten(), x, y); return c.R < 10 && c.G < 10 && c.B < 10; }
+                Check("Schritte: fortlaufend nummeriert", ed.AddStep(new Point(600, 40)) == 1 && ed.AddStep(new Point(660, 40)) == 2);
+                ed.Undo();
+                Check("Schritte: nach Rückgängig wieder die 2", ed.AddStep(new Point(660, 40)) == 2);
+                ed.AddRedaction(new Rect(600, 120, 60, 40));
+                Check("Verschieben: Balken liegt am Startplatz", Dark(630, 140) && !Dark(630, 230));
+                await ed.CheckBeforeSend(sample, -1);
+                Check("Verschieben: Markierung wird getroffen", ed.SelectAt(new Point(630, 140)) && !ed.SelectAt(new Point(500, 250)) && ed.SelectAt(new Point(630, 140)));
+                ed.MoveSelected(new Vector(0, 90));
+                Check("Verschieben: Balken ist gewandert", !Dark(630, 140) && Dark(630, 230));
+                Check("Verschieben: vor dem Senden wird neu geprüft", ed.NeedsCheck);
+                Check("Verschieben: Auswahlrahmen ist nicht im Bild", PixelAt(ed.Flatten(), 596, 206) == PixelAt(sample, 596, 206));
+                SaveWindow(ed, Path.Combine(outDir, "editor_verschieben.png"));
+                ed.Undo();
+                Check("Rückgängig: Balken wieder am Startplatz", Dark(630, 140) && !Dark(630, 230));
+                ed.Redo();
+                Check("Wiederholen: Balken wieder verschoben", !Dark(630, 140) && Dark(630, 230));
+                ed.SelectAt(new Point(630, 230));
+                ed.DeleteSelected();
+                Check("Löschen: Balken ist weg", !Dark(630, 230));
+                ed.Undo();
+                Check("Rückgängig: gelöschter Balken ist zurück", Dark(630, 230));
+                ed.AddStep(new Point(700, 200));
+                ed.Redo();
+                Check("Wiederholen: nach neuer Markierung verworfen", Dark(630, 230));
+                ed.PixelateRegion(new Int32Rect(30, 30, 100, 30));
+                Check("Verschieben: verpixelte Stelle bleibt fest", !ed.SelectAt(new Point(60, 45)));
+                ed.Close();
+
+                // 5g) Auswahl: Fenstererkennung und Lupe (ohne die Auswahl auf dem Bildschirm zu öffnen)
+                var wins = new[] { new Int32Rect(200, 40, 300, 200), new Int32Rect(0, 0, 760, 280) };
+                Check("Fenstererkennung: vorderstes Fenster gewinnt", SelectionOverlay.WindowAt(wins, new Point(250, 100)) == wins[0]);
+                Check("Fenstererkennung: Rest gehört dem hinteren", SelectionOverlay.WindowAt(wins, new Point(500, 100)) == wins[1] && SelectionOverlay.WindowAt(wins, new Point(760, 100)) == null);
+                Check("Fenstererkennung: Fenster liegen im Bild", shot.Windows.All(r => r.X >= 0 && r.Y >= 0 && r.X + r.Width <= shot.Image.PixelWidth && r.Y + r.Height <= shot.Image.PixelHeight), $"{shot.Windows.Count} Fenster");
+                Check("Fenstererkennung: Anfrage einer KI nur mit Strg+Klick",
+                    !SelectionOverlay.ClickTakesWindow(none, true) && SelectionOverlay.ClickTakesWindow(ctrl, true) && SelectionOverlay.ClickTakesWindow(none, false));
+                var probe = Img.FillBlack(sample, new[] { new Rect(210, 60, 1, 1) });
+                var over = SelectionOverlay.RenderPreview(new ScreenShot { Image = probe, Windows = wins }, new Point(210, 60));
+                Save(over, Path.Combine(outDir, "auswahl.png"));
+                // Lupe sitzt bei +16/+20 plus 1 px Rahmen, ihre Mitte bei 63/63
+                var mid = PixelAt(over, 210 + 17 + 61, 60 + 21 + 61);
+                var beside = PixelAt(over, 210 + 17 + 73, 60 + 21 + 73);
+                Check("Lupe: zeigt den Pixel unter dem Mauszeiger in der Mitte", mid.G < 90 && beside.G > 200, $"Mitte {mid}, daneben {beside}");
+                Check("Auswahl: Fenster hell, Umgebung abgedunkelt", PixelAt(over, 480, 230).G > 200 && PixelAt(over, 700, 230).G < 140);
+
                 // 6) Einstellungen
                 var settings = new SettingsWindow { ShowActivated = false };
                 settings.Show();

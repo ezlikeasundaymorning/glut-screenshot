@@ -296,8 +296,8 @@ namespace Glut
                     img = await SelectRegion(mode == "screen"
                         ? Lang.T("Claude möchte den ganzen Bildschirm sehen  ·  Strg+Eingabe = erlauben  ·  Bereich aufziehen = nur diesen zeigen  ·  Esc = ablehnen",
                             "Claude wants to see the whole screen  ·  Ctrl+Enter = allow  ·  drag a region = show only that  ·  Esc = decline")
-                        : Lang.T("Claude möchte einen Screenshot  ·  Bereich aufziehen  ·  Strg+Eingabe = ganzer Monitor  ·  Esc = ablehnen",
-                            "Claude wants a screenshot  ·  drag a region  ·  Ctrl+Enter = whole monitor  ·  Esc = decline"),
+                        : Lang.T("Claude möchte einen Screenshot  ·  Bereich aufziehen  ·  Strg+Klick = Fenster  ·  Strg+Eingabe = ganzer Monitor  ·  Esc = ablehnen",
+                            "Claude wants a screenshot  ·  drag a region  ·  Ctrl+click = window  ·  Ctrl+Enter = whole monitor  ·  Esc = decline"),
                         requestedByAi: true);
                     if (img == null) return McpReply.Fail(Lang.T("Der Nutzer hat die Aufnahme abgelehnt.", "The user declined the capture."));
                     at = DateTime.Now;
@@ -363,7 +363,7 @@ namespace Glut
             return img;
         }
 
-        private static string RegionHint => Lang.T("Bereich aufziehen  ·  Eingabe = ganzer Monitor  ·  Esc = abbrechen", "Drag a region  ·  Enter = whole monitor  ·  Esc = cancel");
+        private static string RegionHint => Lang.T("Bereich aufziehen  ·  Klick = Fenster  ·  Eingabe = ganzer Monitor  ·  Esc = abbrechen", "Drag a region  ·  click = window  ·  Enter = whole monitor  ·  Esc = cancel");
 
         private async Task CaptureRegionToEditor()
         {
@@ -437,8 +437,8 @@ namespace Glut
         {
             var template = templateIndex >= 0 && templateIndex < Settings.Templates.Count ? Settings.Templates[templateIndex] : null;
             var hint = template == null
-                ? Lang.T($"Bereich für {Ai.Name} aufziehen  ·  Esc = abbrechen", $"Drag a region for {Ai.Name}  ·  Esc = cancel")
-                : Lang.T($"Bereich für {Ai.Name}: „{template.Name}“  ·  Esc = abbrechen", $"Region for {Ai.Name}: “{template.Name}”  ·  Esc = cancel");
+                ? Lang.T($"Bereich für {Ai.Name} aufziehen  ·  Klick = Fenster  ·  Esc = abbrechen", $"Drag a region for {Ai.Name}  ·  click = window  ·  Esc = cancel")
+                : Lang.T($"Bereich für {Ai.Name}: „{template.Name}“  ·  Klick = Fenster  ·  Esc = abbrechen", $"Region for {Ai.Name}: “{template.Name}”  ·  click = window  ·  Esc = cancel");
             var img = await SelectRegion(hint);
             if (img == null) return;
 

@@ -1,17 +1,19 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Glut.Core;
 
 namespace Glut.Views
 {
     /// <summary>
     /// Vollbild-Overlay über alle Monitore mit eingefrorenem Bildschirm.
-    /// Der Nutzer zieht einen Bereich auf; Ergebnis in Bildpixeln.
+    /// Der Nutzer zieht einen Bereich auf oder klickt ein Fenster an; Ergebnis in Bildpixeln.
     /// </summary>
     public partial class SelectionOverlay : Window
     {
@@ -19,6 +21,8 @@ namespace Glut.Views
         private readonly TaskCompletionSource<Int32Rect?> _tcs = new();
         private double _scale = 1;   // physische Pixel pro WPF-Einheit
         private Point? _start;       // in Bildpixeln
+        private const int LoupePixels = 21; // ungerade, damit ein Pixel genau in der Mitte liegt
+        private ImageBrush _loupe;
         private bool _done;
         private readonly bool _requestedByAi; // Anfrage kam von außen, das Fenster kann mitten beim Tippen aufgehen
 
@@ -29,6 +33,10 @@ namespace Glut.Views
             _shot = shot;
             Shot.Source = shot.Image;
             HintText.Text = hint;
+            _loupe = new ImageBrush(shot.Image) { ViewboxUnits = BrushMappingMode.Absolute, Stretch = Stretch.Fill };
+            RenderOptions.SetBitmapScalingMode(_loupe, BitmapScalingMode.NearestNeighbor);
+            RenderOptions.SetBitmapScalingMode(Loupe, BitmapScalingMode.NearestNeighbor);
+            Loupe.Fill = _loupe;
 
             SourceInitialized += OnSourceInitialized;
             Loaded += (_, _) =>
@@ -66,11 +74,7 @@ namespace Glut.Views
             // darf dann keine noch ungesetzte Breite (NaN) vorfinden
             _scale = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformToDevice.M11 ?? 1;
             if (double.IsNaN(_scale) || _scale <= 0) _scale = 1;
-            double w = _shot.Image.PixelWidth / _scale, h = _shot.Image.PixelHeight / _scale;
-            Shot.Width = w; Shot.Height = h;
-            Root.Width = w; Root.Height = h;
-            DimAll.Rect = new Rect(0, 0, w, h);
-            DimHole.Rect = Rect.Empty;
+            SizeRoot();
 
             Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, _shot.Left, _shot.Top,
                 _shot.Image.PixelWidth, _shot.Image.PixelHeight, Native.SWP_SHOWWINDOW);
@@ -80,6 +84,53 @@ namespace Glut.Views
             Hint.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             Canvas.SetLeft(Hint, (mon.X - _shot.Left + mon.Width / 2.0) / _scale - Hint.DesiredSize.Width / 2);
             Canvas.SetTop(Hint, (mon.Y - _shot.Top) / _scale + 24);
+        }
+
+        private void SizeRoot()
+        {
+            double w = _shot.Image.PixelWidth / _scale, h = _shot.Image.PixelHeight / _scale;
+            Shot.Width = w; Shot.Height = h;
+            Root.Width = w; Root.Height = h;
+            DimAll.Rect = new Rect(0, 0, w, h);
+            DimHole.Rect = Rect.Empty;
+        }
+
+        /// <summary>Für den Selbsttest: zeichnet die Auswahl mit dem Mauszeiger an einer Stelle, ohne ein Fenster zu öffnen.</summary>
+        internal static BitmapSource RenderPreview(ScreenShot shot, Point px)
+        {
+            var o = new SelectionOverlay(shot, "", false);
+            o.SizeRoot();
+            o.Hint.Visibility = Visibility.Collapsed;
+            o.UpdateCursor(px);
+            var size = new Size(o.Root.Width, o.Root.Height);
+            o.Root.Measure(size); o.Root.Arrange(new Rect(size)); o.Root.UpdateLayout();
+            var rtb = new RenderTargetBitmap((int)size.Width, (int)size.Height, 96, 96, PixelFormats.Pbgra32);
+            rtb.Render(o.Root);
+            rtb.Freeze();
+            o.Close();
+            return rtb;
+        }
+
+        /// <summary>Vorderstes Fenster an einer Stelle (Liste ist von vorn nach hinten sortiert).</summary>
+        internal static Int32Rect? WindowAt(IReadOnlyList<Int32Rect> windows, Point px)
+        {
+            foreach (var w in windows)
+                if (px.X >= w.X && px.Y >= w.Y && px.X < w.X + w.Width && px.Y < w.Y + w.Height) return w;
+            return null;
+        }
+
+        /// <summary>Bei Anfragen einer KI nur Strg+Klick, damit ein Klick beim Arbeiten nicht versehentlich ein Fenster freigibt.</summary>
+        internal static bool ClickTakesWindow(ModifierKeys modifiers, bool requestedByAi) =>
+            !requestedByAi || modifiers == ModifierKeys.Control;
+
+        private void ShowSelection(Int32Rect r)
+        {
+            var tl = ToDip(new Point(r.X, r.Y));
+            var size = new Size(r.Width / _scale, r.Height / _scale);
+            Canvas.SetLeft(Sel, tl.X); Canvas.SetTop(Sel, tl.Y);
+            Sel.Width = size.Width; Sel.Height = size.Height;
+            Sel.Visibility = Visibility.Visible;
+            DimHole.Rect = new Rect(tl, size);
         }
 
         private Point ToPx(Point dip) => new(
@@ -99,9 +150,15 @@ namespace Glut.Views
         {
             if (_start == null) return;
             ReleaseMouseCapture();
-            var r = CurrentRect(ToPx(e.GetPosition(Root)));
+            var end = ToPx(e.GetPosition(Root));
+            var r = CurrentRect(end);
             _start = null;
-            if (r.Width < 4 || r.Height < 4) { Sel.Visibility = Visibility.Collapsed; DimHole.Rect = Rect.Empty; return; }
+            if (r.Width < 4 && r.Height < 4 && ClickTakesWindow(Keyboard.Modifiers, _requestedByAi) && WindowAt(_shot.Windows, end) is { } window)
+            {
+                Finish(window);
+                return;
+            }
+            if (r.Width < 4 || r.Height < 4) { UpdateCursor(e.GetPosition(Root)); return; }
             Finish(r);
         }
 
@@ -124,24 +181,32 @@ namespace Glut.Views
             if (_start != null)
             {
                 var r = CurrentRect(px);
-                var tl = ToDip(new Point(r.X, r.Y));
-                var size = new Size(r.Width / _scale, r.Height / _scale);
-                Canvas.SetLeft(Sel, tl.X); Canvas.SetTop(Sel, tl.Y);
-                Sel.Width = size.Width; Sel.Height = size.Height;
-                Sel.Visibility = Visibility.Visible;
-                DimHole.Rect = new Rect(tl, size);
+                ShowSelection(r);
                 text = $"{r.Width} × {r.Height}  @ {r.X + _shot.Left},{r.Y + _shot.Top}";
             }
             else
             {
                 text = $"{px.X + _shot.Left},{px.Y + _shot.Top}";
+                if (WindowAt(_shot.Windows, px) is { } window)
+                {
+                    ShowSelection(window);
+                    text += $"  ·  {Lang.T("Fenster", "window")} {window.Width} × {window.Height}";
+                }
+                else { Sel.Visibility = Visibility.Collapsed; DimHole.Rect = Rect.Empty; }
             }
+
+            // Bildpixel unter dem Mauszeiger in der Mitte der Lupe; außerhalb des Bildes bleibt sie schwarz
+            _loupe.Viewbox = new Rect(px.X - LoupePixels / 2, px.Y - LoupePixels / 2, LoupePixels, LoupePixels);
 
             InfoText.Text = text;
             Info.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             double ix = dip.X + 16, iy = dip.Y + 20;
-            if (ix + Info.DesiredSize.Width > Root.Width) ix = dip.X - Info.DesiredSize.Width - 12;
-            if (iy + Info.DesiredSize.Height > Root.Height) iy = dip.Y - Info.DesiredSize.Height - 12;
+            // Auf dem Monitor des Mauszeigers bleiben, nicht auf den Nachbarn ragen
+            var mon = ScreenCapture.MonitorAt((int)px.X + _shot.Left, (int)px.Y + _shot.Top);
+            double right = Math.Min(Root.Width, (mon.X + mon.Width - _shot.Left) / _scale);
+            double bottom = Math.Min(Root.Height, (mon.Y + mon.Height - _shot.Top) / _scale);
+            if (ix + Info.DesiredSize.Width > right) ix = dip.X - Info.DesiredSize.Width - 12;
+            if (iy + Info.DesiredSize.Height > bottom) iy = Math.Max(0, dip.Y - Info.DesiredSize.Height - 12);
             Canvas.SetLeft(Info, ix); Canvas.SetTop(Info, iy);
         }
 

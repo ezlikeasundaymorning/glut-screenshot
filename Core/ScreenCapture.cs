@@ -16,6 +16,8 @@ namespace Glut.Core
         /// <summary>Linke obere Ecke des virtuellen Bildschirms in physischen Pixeln (kann negativ sein).</summary>
         public int Left { get; init; }
         public int Top { get; init; }
+        /// <summary>Fenster zum Zeitpunkt der Aufnahme, vorderstes zuerst, in Bildpixeln.</summary>
+        public System.Collections.Generic.IReadOnlyList<Int32Rect> Windows { get; init; } = Array.Empty<Int32Rect>();
     }
 
     public static class ScreenCapture
@@ -30,7 +32,7 @@ namespace Glut.Core
             int y = Native.GetSystemMetrics(Native.SM_YVIRTUALSCREEN);
             int w = Native.GetSystemMetrics(Native.SM_CXVIRTUALSCREEN);
             int h = Native.GetSystemMetrics(Native.SM_CYVIRTUALSCREEN);
-            return new ScreenShot { Image = CaptureRect(x, y, w, h), Left = x, Top = y };
+            return new ScreenShot { Image = CaptureRect(x, y, w, h), Left = x, Top = y, Windows = WindowCapture.VisibleWindows(x, y, w, h) };
         }
 
         public static BitmapSource CaptureRect(int x, int y, int w, int h)
@@ -45,6 +47,13 @@ namespace Glut.Core
         public static Int32Rect MonitorUnderCursor()
         {
             Native.GetCursorPos(out var p);
+            return MonitorAt(p.X, p.Y);
+        }
+
+        /// <summary>Monitor an einer Bildschirmposition, in physischen Pixeln.</summary>
+        public static Int32Rect MonitorAt(int x, int y)
+        {
+            var p = new Native.POINT { X = x, Y = y };
             var mon = Native.MonitorFromPoint(p, 2 /* MONITOR_DEFAULTTONEAREST */);
             var mi = new Native.MONITORINFO { cbSize = Marshal.SizeOf<Native.MONITORINFO>() };
             Native.GetMonitorInfo(mon, ref mi);

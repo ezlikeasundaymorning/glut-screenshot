@@ -24,7 +24,14 @@ namespace Glut.Views
         private BitmapSource _base;
         private string _tool = "arrow";
         private Brush _color;
-        private readonly Stack<(BitmapSource Base, List<UIElement> Elements)> _undo = new();
+        /// <summary>Stand des Editors: Bild plus Markierungen mit ihren Positionen (Verschieben ändert nur die Position).</summary>
+        private sealed record State(BitmapSource Base, List<(UIElement El, double X, double Y)> Elements);
+        private readonly Stack<State> _undo = new(), _redo = new();
+
+        private FrameworkElement _selected; // im Werkzeug „verschieben“ angeklickte Markierung
+        private Rectangle _selFrame;        // Rahmen um die Auswahl, gehört nicht zum Bild
+        private Point _moveFrom;            // Position der Markierung beim Anfassen
+        private bool _moving;
 
         private Point? _dragStart;
         private FrameworkElement _preview;
@@ -42,7 +49,8 @@ namespace Glut.Views
         private static Dictionary<string, string> ToolNames => new()
         {
             ["arrow"] = Lang.T("pfeil", "arrow"), ["rect"] = Lang.T("rechteck", "rectangle"), ["text"] = "text", ["marker"] = Lang.T("marker", "highlight"),
-            ["pixel"] = Lang.T("verpixeln", "pixelate"), ["black"] = Lang.T("schwärzen", "redact"), ["crop"] = Lang.T("zuschneiden", "crop")
+            ["pixel"] = Lang.T("verpixeln", "pixelate"), ["black"] = Lang.T("schwärzen", "redact"), ["crop"] = Lang.T("zuschneiden", "crop"),
+            ["step"] = Lang.T("schritt", "step"), ["move"] = Lang.T("verschieben", "move")
         };
 
         public EditorWindow(BitmapSource image, List<SensitiveHit> sensitive = null, int? reviewTemplateIndex = null)
@@ -171,29 +179,56 @@ namespace Glut.Views
         private void SelectTool(string tool)
         {
             CommitText();
+            Deselect();
             _tool = tool;
             foreach (var tb in ToolPanel.Children.OfType<ToggleButton>())
                 tb.IsChecked = (string)tb.Tag == tool;
-            Board.Cursor = tool == "text" ? Cursors.IBeam : Cursors.Cross;
+            Board.Cursor = tool switch { "text" => Cursors.IBeam, "move" => Cursors.SizeAll, _ => Cursors.Cross };
             UpdateStatus();
         }
 
         private IEnumerable<UIElement> Annotations() =>
-            Board.Children.OfType<UIElement>().Where(e => e != BaseImage && e != _preview && !(e is FrameworkElement fe && SuggestTag.Equals(fe.Tag)));
+            Board.Children.OfType<UIElement>().Where(e => e != BaseImage && e != _preview && e != _selFrame && !(e is FrameworkElement fe && SuggestTag.Equals(fe.Tag)));
 
-        private void PushUndo() => _undo.Push((_base, Annotations().ToList()));
+        private State Current() => new(_base, Annotations().Select(e => (e, Canvas.GetLeft(e), Canvas.GetTop(e))).ToList());
+
+        private void PushUndo()
+        {
+            _undo.Push(Current());
+            _redo.Clear();
+        }
+
+        private void Restore(State s)
+        {
+            Deselect();
+            foreach (var el in Annotations().ToList()) Board.Children.Remove(el);
+            if (s.Base != _base) { SetBase(s.Base); ClearSuggestions(); }
+            foreach (var (el, x, y) in s.Elements)
+            {
+                Canvas.SetLeft(el, x); Canvas.SetTop(el, y);
+                Board.Children.Add(el);
+            }
+            _checked = false; // eine Schwärzung kann wieder weg sein → vor dem Senden neu prüfen
+        }
 
         private void OnUndo(object sender, RoutedEventArgs e) => Undo();
+        private void OnRedo(object sender, RoutedEventArgs e) => Redo();
 
-        private void Undo()
+        internal void Redo()
         {
             CommitText();
-            if (_undo.Count == 0) return;
-            var (b, elements) = _undo.Pop();
-            foreach (var el in Annotations().ToList()) Board.Children.Remove(el);
-            if (b != _base) { SetBase(b); ClearSuggestions(); }
-            foreach (var el in elements) Board.Children.Add(el);
-            _checked = false; // eine Schwärzung kann wieder weg sein → vor dem Senden neu prüfen
+            if (_redo.Count == 0 || _moving) return;
+            _undo.Push(Current());
+            Restore(_redo.Pop());
+            MarkDirty();
+        }
+
+        internal void Undo()
+        {
+            CommitText();
+            if (_undo.Count == 0 || _moving) return;
+            _redo.Push(Current());
+            Restore(_undo.Pop());
             if (_undo.Count > 0) MarkDirty();
             else { _unsaved = false; DirtyMark.Visibility = Visibility.Collapsed; }
         }
@@ -223,6 +258,17 @@ namespace Glut.Views
             }
 
             CommitText();
+            if (_tool == "step") { AddStep(p); return; }
+            if (_tool == "move")
+            {
+                if (SelectAt(p))
+                {
+                    _dragStart = p;
+                    _moveFrom = new Point(Canvas.GetLeft(_selected), Canvas.GetTop(_selected));
+                    Board.CaptureMouse();
+                }
+                return;
+            }
             _dragStart = p;
             _preview = _tool switch
             {
@@ -240,7 +286,9 @@ namespace Glut.Views
         private void OnBoardMove(object sender, MouseEventArgs e)
         {
             if (_dragStart == null) return;
-            UpdatePreview(Clamp(e.GetPosition(Board)));
+            var p = Clamp(e.GetPosition(Board));
+            if (_tool == "move") MoveTo(p - _dragStart.Value);
+            else UpdatePreview(p);
         }
 
         private void UpdatePreview(Point p)
@@ -257,6 +305,7 @@ namespace Glut.Views
         {
             if (_dragStart == null) return;
             Board.ReleaseMouseCapture();
+            if (_tool == "move") { _dragStart = null; EndMove(); return; }
             var start = _dragStart.Value;
             var end = Clamp(e.GetPosition(Board));
             _dragStart = null;
@@ -332,6 +381,155 @@ namespace Glut.Views
             return g;
         }
 
+        // ---- Schrittnummern ----
+
+        /// <summary>Nummerierter Kreis; die nächste Nummer folgt auf die höchste vorhandene.</summary>
+        private sealed class StepMark : Border
+        {
+            public int Number { get; init; }
+        }
+
+        internal int AddStep(Point p)
+        {
+            int number = Annotations().OfType<StepMark>().Select(s => s.Number).DefaultIfEmpty(0).Max() + 1;
+            double d = Math.Round(FontSizeForImage * 1.7);
+            var c = ((SolidColorBrush)_color).Color;
+            var ink = 0.299 * c.R + 0.587 * c.G + 0.114 * c.B > 140 ? Brushes.Black : Brushes.White; // lesbar auf jeder Farbe
+            var mark = new StepMark
+            {
+                Number = number,
+                Background = _color,
+                BorderBrush = ink,
+                BorderThickness = new Thickness(Math.Max(1.5, d / 20)),
+                CornerRadius = new CornerRadius(d / 2),
+                Child = new TextBlock
+                {
+                    Text = number.ToString(),
+                    Foreground = ink,
+                    FontFamily = (FontFamily)FindResource("Mono"),
+                    FontWeight = FontWeights.Bold,
+                    FontSize = FontSizeForImage * (number > 99 ? 0.65 : 0.95),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                }
+            };
+            PushUndo();
+            Place(mark, new Rect(p.X - d / 2, p.Y - d / 2, d, d));
+            Board.Children.Add(mark);
+            MarkDirty();
+            return number;
+        }
+
+        // ---- Auswählen, verschieben, löschen ----
+
+        private static Rect BoundsOf(FrameworkElement el)
+        {
+            double x = Canvas.GetLeft(el), y = Canvas.GetTop(el);
+            if (el is Path path)
+            {
+                var b = path.Data.GetRenderBounds(new Pen(Brushes.Black, path.StrokeThickness));
+                b.Offset(x, y);
+                return b;
+            }
+            return new Rect(x, y, el.ActualWidth, el.ActualHeight);
+        }
+
+        /// <summary>Trifft der Klick die Markierung selbst? Bei Rahmen und Pfeilen zählt die Linie samt etwas Spielraum.</summary>
+        private static bool HitsShape(FrameworkElement el, Point p)
+        {
+            var b = BoundsOf(el);
+            const double slack = 6;
+            if (el is Path path)
+            {
+                var local = new Point(p.X - Canvas.GetLeft(el), p.Y - Canvas.GetTop(el));
+                return path.Data.FillContains(local) || path.Data.StrokeContains(new Pen(Brushes.Black, path.StrokeThickness + 2 * slack), local);
+            }
+            if (el is Rectangle { Fill: null } frame)
+            {
+                var outer = Rect.Inflate(b, slack, slack);
+                double inset = frame.StrokeThickness + slack;
+                bool inside = b.Width > 2 * inset && b.Height > 2 * inset && Rect.Inflate(b, -inset, -inset).Contains(p);
+                return outer.Contains(p) && !inside;
+            }
+            return b.Contains(p);
+        }
+
+        /// <summary>Wählt die oberste Markierung an dieser Stelle. Verpixelte Stellen bleiben fest: Sie verdecken genau das, was darunter liegt.</summary>
+        internal bool SelectAt(Point p)
+        {
+            Deselect();
+            Board.UpdateLayout();
+            var all = Annotations().OfType<FrameworkElement>().Reverse().ToList();
+            var hit = all.FirstOrDefault(el => HitsShape(el, p)) ?? all.FirstOrDefault(el => BoundsOf(el).Contains(p));
+            if (hit == null) return false;
+            if (hit is Image)
+            {
+                StatusText.Text = Lang.T("Verpixeltes bleibt fest", "Pixelated areas stay put");
+                StatusText.ToolTip = Lang.T("Verpixelte Stellen lassen sich nicht verschieben, nur rückgängig machen.", "Pixelated areas cannot be moved, only undone.");
+                return false;
+            }
+            _selected = hit;
+            _selFrame = new Rectangle
+            {
+                Stroke = (Brush)FindResource("Accent"), StrokeThickness = 1.5, StrokeDashArray = new DoubleCollection { 4, 3 },
+                IsHitTestVisible = false
+            };
+            Board.Children.Add(_selFrame);
+            PlaceFrame();
+            StatusText.Text = Lang.T("ausgewählt · Entf = löschen", "selected · Del = delete");
+            return true;
+        }
+
+        private void PlaceFrame() => Place(_selFrame, Rect.Inflate(BoundsOf(_selected), 4, 4));
+
+        private void Deselect()
+        {
+            if (_selected == null) return;
+            Board.Children.Remove(_selFrame);
+            _selected = null; _selFrame = null;
+            UpdateStatus();
+        }
+
+        private void MoveTo(Vector delta)
+        {
+            if (_selected == null) return;
+            if (!_moving)
+            {
+                if (delta.Length < 2) return; // reines Anklicken verschiebt nichts
+                PushUndo();
+                _moving = true;
+            }
+            Canvas.SetLeft(_selected, _moveFrom.X + delta.X);
+            Canvas.SetTop(_selected, _moveFrom.Y + delta.Y);
+            PlaceFrame();
+        }
+
+        private void EndMove()
+        {
+            if (!_moving) return;
+            _moving = false;
+            _checked = false; // unter einem verschobenen Balken kann etwas zum Vorschein kommen → vor dem Senden neu prüfen
+            MarkDirty();
+        }
+
+        internal void MoveSelected(Vector delta)
+        {
+            _moveFrom = new Point(Canvas.GetLeft(_selected), Canvas.GetTop(_selected));
+            MoveTo(delta);
+            EndMove();
+        }
+
+        internal void DeleteSelected()
+        {
+            if (_selected == null || _moving) return;
+            PushUndo();
+            var el = _selected;
+            Deselect();
+            Board.Children.Remove(el);
+            _checked = false;
+            MarkDirty();
+        }
+
         // ---- Text ----
 
         private double FontSizeForImage => Math.Clamp(Math.Min(_base.PixelWidth, _base.PixelHeight) / 28.0, 16, 48);
@@ -394,6 +592,7 @@ namespace Glut.Views
             if (!Annotations().Any()) return _base; // unverändert → exakte Originalpixel
 
             foreach (var s in _suggestions) s.Rect.Visibility = Visibility.Hidden;
+            if (_selFrame != null) _selFrame.Visibility = Visibility.Hidden;
             Board.UpdateLayout();
             int w = _base.PixelWidth, h = _base.PixelHeight;
             var dv = new DrawingVisual();
@@ -410,6 +609,7 @@ namespace Glut.Views
             var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
             rtb.Render(dv);
             foreach (var s in _suggestions) s.Rect.Visibility = Visibility.Visible;
+            if (_selFrame != null) _selFrame.Visibility = Visibility.Visible;
 
             var result = new FormatConvertedBitmap(rtb, PixelFormats.Bgra32, null, 0);
             var copy = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, Img.Pixels(result), w * 4);
@@ -481,6 +681,18 @@ namespace Glut.Views
             foreach (var s in _suggestions) Board.Children.Remove(s.Rect);
             _suggestions.Clear();
             if (Banner != null) Banner.Visibility = Visibility.Collapsed;
+        }
+
+        internal bool NeedsCheck => !_checked;
+
+        /// <summary>Für den Selbsttest: ein schwarzer Balken wie mit dem Werkzeug „schwärzen“.</summary>
+        internal void AddRedaction(Rect r)
+        {
+            PushUndo();
+            var black = new Rectangle { Fill = Brushes.Black };
+            Place(black, r);
+            Board.Children.Add(black);
+            MarkDirty();
         }
 
         internal void Redact()
@@ -641,7 +853,11 @@ namespace Glut.Views
             bool ctrl = Keyboard.Modifiers == ModifierKeys.Control;
             switch (e.Key)
             {
+                case Key.Z when Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift): Redo(); break;
+                case Key.Y when ctrl: Redo(); break;
                 case Key.Z when ctrl: Undo(); break;
+                case Key.Delete when _selected != null: DeleteSelected(); break;
+                case Key.Escape when _selected != null && !_moving: Deselect(); break;
                 case Key.C when ctrl: Copy(); break;
                 case Key.S when ctrl: Save(null); break;
                 case Key.Enter when ctrl: OnSendClaude(this, null); break;
@@ -654,6 +870,8 @@ namespace Glut.Views
                 case Key.D5: SelectTool("pixel"); break;
                 case Key.D6: SelectTool("black"); break;
                 case Key.D7: SelectTool("crop"); break;
+                case Key.D8: SelectTool("step"); break;
+                case Key.D9: SelectTool("move"); break;
                 default: return;
             }
             e.Handled = true;

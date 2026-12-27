@@ -31,15 +31,16 @@ Nothing gets installed and no .NET runtime is required. Requirements: Windows 10
 | Region → recognize text (OCR) | Ctrl+Shift+5 |
 | Delayed capture | Ctrl+Shift+6 |
 
-While selecting: Enter = whole monitor, Esc/right-click = cancel.
+While selecting: drag = region, click = the highlighted window, Enter = whole monitor, Esc/right-click = cancel.
+A magnifier next to the pointer helps you hit the exact pixel.
 
 Every hotkey can be set freely. Glut warns you if a combination is used twice or already taken by another app.
 Up to version 0.2.1 the last three were Ctrl+Shift+C/T/D. Hotkeys you already saved stay as they are.
 
 ## Editor
 
-Keys 1–7 = arrow, rectangle, text, highlighter, pixelate, redact, crop ·
-Ctrl+Z undo · Ctrl+C copy · Ctrl+S save · Ctrl+Enter send to your AI · Ctrl+mouse wheel zoom.
+Keys 1–9 = arrow, rectangle, text, highlighter, pixelate, redact, crop, step number, move ·
+Ctrl+Z undo · Ctrl+Y redo · Del deletes the annotation selected with "move" · Ctrl+C copy · Ctrl+S save · Ctrl+Enter send to your AI · Ctrl+mouse wheel zoom.
 
 ## Send to AI
 
@@ -63,7 +64,7 @@ that only your own Windows user can access. No file is created.
 | Tool | What it does |
 |---|---|
 | `get_latest_screenshot` | Latest screenshot from Glut (including editor annotations) |
-| `capture_screenshot` | New screenshot: `mode=region` (you drag a region, Esc declines) or `mode=screen` (whole monitor, only after you allow it with Ctrl+Enter) |
+| `capture_screenshot` | New screenshot: `mode=region` (you drag a region or Ctrl+click a window, Esc declines) or `mode=screen` (whole monitor, only after you allow it with Ctrl+Enter) |
 
 Images are scaled down to at most 1568 px. If the sensitive-data check is enabled, findings are redacted automatically
 first. Access can be switched off in the settings under "Send to AI". The server speaks the open

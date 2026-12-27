@@ -102,7 +102,7 @@ namespace GlutMcp
                 {
                     ["name"] = "capture_screenshot",
                     ["title"] = "Request a new screenshot",
-                    ["description"] = "Takes a new screenshot now. mode=\"region\" (default): the user drags a region and can decline with Esc; the reply only arrives afterwards. mode=\"screen\": asks for the whole monitor, which the user has to allow with Ctrl+Enter. Only call this when the user wants to show something on their screen.",
+                    ["description"] = "Takes a new screenshot now. mode=\"region\" (default): the user drags a region or picks a window and can decline with Esc; the reply only arrives afterwards. mode=\"screen\": asks for the whole monitor, which the user has to allow with Ctrl+Enter. Only call this when the user wants to show something on their screen.",
                     ["inputSchema"] = new JsonObject
                     {
                         ["type"] = "object",

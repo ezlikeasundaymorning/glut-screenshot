@@ -61,8 +61,11 @@
                     <ToggleButton Style="{StaticResource ToolButton}" Tag="pixel" Content="{c:Tr '▦ verpixeln', '▦ pixelate'}" ToolTip="{c:Tr 'Verpixeln (5)', 'Pixelate (5)'}"/>
                     <ToggleButton Style="{StaticResource ToolButton}" Tag="black" Content="{c:Tr '■ schwärzen', '■ redact'}" ToolTip="{c:Tr 'Schwärzen (6)', 'Redact (6)'}"/>
                     <ToggleButton Style="{StaticResource ToolButton}" Tag="crop" Content="{c:Tr '⌗ zuschneiden', '⌗ crop'}" ToolTip="{c:Tr 'Zuschneiden (7)', 'Crop (7)'}"/>
+                    <ToggleButton Style="{StaticResource ToolButton}" Tag="step" Content="{c:Tr '① schritt', '① step'}" ToolTip="{c:Tr 'Schrittnummer setzen (8)', 'Add step number (8)'}"/>
+                    <ToggleButton Style="{StaticResource ToolButton}" Tag="move" Content="{c:Tr '✥ verschieben', '✥ move'}" ToolTip="{c:Tr 'Markierung verschieben oder mit Entf löschen (9)', 'Move an annotation or delete it with Del (9)'}"/>
                     <Rectangle Width="1" Fill="{StaticResource Line}" Margin="6,6"/>
                     <Button Style="{StaticResource ToolAction}" Content="{c:Tr '↶ rückgängig', '↶ undo'}" Click="OnUndo" ToolTip="{c:Tr 'Strg+Z', 'Ctrl+Z'}"/>
+                    <Button Style="{StaticResource ToolAction}" Content="{c:Tr '↷ wiederholen', '↷ redo'}" Click="OnRedo" ToolTip="{c:Tr 'Strg+Y', 'Ctrl+Y'}"/>
                     <Button Style="{StaticResource ToolAction}" Content="{c:Tr '⌕ sensible daten', '⌕ sensitive data'}" Click="OnScanSensitive" ToolTip="{c:Tr 'E-Mail, IBAN, Telefon, API-Schlüssel suchen', 'Find emails, IBANs, phone numbers and API keys'}"/>
                     <Button Style="{StaticResource ToolAction}" Content="{c:Tr 'Aa text kopieren', 'Aa copy text'}" Click="OnOcr" ToolTip="{c:Tr 'Text im Bild erkennen und kopieren', 'Recognize and copy the text in the image'}"/>
                 </WrapPanel>

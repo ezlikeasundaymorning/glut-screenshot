@@ -32,14 +32,15 @@ klicken. Wer sichergehen will, kann Glut auch selbst aus dem Quellcode bauen (si
 | Bereich → Text erkennen | Strg+Umschalt+5 |
 | Verzögerte Aufnahme | Strg+Umschalt+6 |
 
-Bei der Auswahl: Eingabe = ganzer Monitor, Esc/Rechtsklick = abbrechen.
+Bei der Auswahl: Ziehen = Bereich, Klick = das hervorgehobene Fenster, Eingabe = ganzer Monitor, Esc/Rechtsklick = abbrechen.
+Eine Lupe neben dem Mauszeiger hilft, den Pixel genau zu treffen.
 
 Bis Version 0.2.1 waren die letzten drei Strg+Umschalt+C/T/D. Bereits gespeicherte Hotkeys bleiben, wie sie sind.
 
 ## Editor
 
-Tasten 1–7 = Pfeil, Rechteck, Text, Marker, Verpixeln, Schwärzen, Zuschneiden ·
-Strg+Z rückgängig · Strg+C kopieren · Strg+S speichern · Strg+Eingabe an die KI · Strg+Mausrad Zoom.
+Tasten 1–9 = Pfeil, Rechteck, Text, Marker, Verpixeln, Schwärzen, Zuschneiden, Schrittnummer, Verschieben ·
+Strg+Z rückgängig · Strg+Y wiederholen · Entf löscht die mit „verschieben“ gewählte Markierung · Strg+C kopieren · Strg+S speichern · Strg+Eingabe an die KI · Strg+Mausrad Zoom.
 
 ## An KI senden
 
@@ -64,7 +65,7 @@ die nur für den eigenen Windows-Benutzer erreichbar ist. Es entsteht keine Date
 | Tool | Was es tut |
 |---|---|
 | `get_latest_screenshot` | Letzter Screenshot aus Glut (mit Editor-Markierungen) |
-| `capture_screenshot` | Neuer Screenshot: `mode=region` (du ziehst einen Bereich auf, Esc lehnt ab) oder `mode=screen` (ganzer Monitor, erst nach deiner Freigabe mit Strg+Eingabe) |
+| `capture_screenshot` | Neuer Screenshot: `mode=region` (du ziehst einen Bereich auf oder klickst mit Strg auf ein Fenster, Esc lehnt ab) oder `mode=screen` (ganzer Monitor, erst nach deiner Freigabe mit Strg+Eingabe) |
 
 Bilder werden auf höchstens 1568 px verkleinert. Ist die Prüfung auf sensible Daten aktiv, werden Funde vorher
 automatisch geschwärzt. Abschaltbar in den Einstellungen unter „An KI senden“. Der Server nutzt den offenen

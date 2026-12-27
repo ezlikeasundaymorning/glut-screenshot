@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using System.Windows;
 using System.Windows.Media.Imaging;
@@ -46,7 +47,7 @@ namespace Glut.Core
         }
 
         /// <summary>Fremdes, sichtbares, nicht minimiertes Fenster – nicht Desktop, Taskleiste oder Glut selbst.</summary>
-        public static bool IsCapturable(IntPtr hwnd)
+        public static bool IsCapturable(IntPtr hwnd, bool includeOwn = false)
         {
             if (hwnd == IntPtr.Zero || !Native.IsWindow(hwnd)) return false;
             hwnd = Root(hwnd);
@@ -57,7 +58,7 @@ namespace Glut.Core
             var b = ScreenCapture.WindowBounds(hwnd);
             if (b == null || b.Value.Width < 20 || b.Value.Height < 20) return false;
             Native.GetWindowThreadProcessId(hwnd, out var pid);
-            if (pid == OwnPid) return false;
+            if (pid == OwnPid && !includeOwn) return false;
             var cls = new StringBuilder(64);
             Native.GetClassName(hwnd, cls, cls.Capacity);
             switch (cls.ToString())
@@ -68,6 +69,28 @@ namespace Glut.Core
                     return false;
             }
             return true;
+        }
+
+        /// <summary>
+        /// Sichtbare Fenster von vorn nach hinten, als Rechtecke relativ zur linken oberen Ecke der Aufnahme
+        /// und auf sie begrenzt. Durchklickbare Überlagerungen (z. B. von Grafiktreibern) zählen nicht.
+        /// </summary>
+        public static List<Int32Rect> VisibleWindows(int left, int top, int width, int height)
+        {
+            var list = new List<Int32Rect>();
+            Native.EnumWindows((hwnd, _) =>
+            {
+                if (!IsCapturable(hwnd, includeOwn: true)) return true;
+                int ex = Native.GetWindowLong(hwnd, Native.GWL_EXSTYLE);
+                if ((ex & Native.WS_EX_TRANSPARENT) != 0) return true;
+                if ((ex & Native.WS_EX_LAYERED) != 0 && Native.GetWindowTextLength(hwnd) == 0) return true;
+                var b = ScreenCapture.WindowBounds(hwnd).Value;
+                int x0 = Math.Max(0, b.X - left), y0 = Math.Max(0, b.Y - top);
+                int x1 = Math.Min(width, b.X - left + b.Width), y1 = Math.Min(height, b.Y - top + b.Height);
+                if (x1 - x0 >= 20 && y1 - y0 >= 20) list.Add(new Int32Rect(x0, y0, x1 - x0, y1 - y0));
+                return true;
+            }, IntPtr.Zero);
+            return list;
         }
 
         /// <summary>

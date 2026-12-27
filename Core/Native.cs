@@ -90,6 +90,19 @@ namespace Glut.Core
         public static extern IntPtr GetAncestor(IntPtr hWnd, uint flags);
         public const uint GA_ROOT = 2;
 
+        public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+        /// <summary>Alle Fenster der obersten Ebene, von vorn nach hinten.</summary>
+        [DllImport("user32.dll")]
+        public static extern bool EnumWindows(EnumWindowsProc proc, IntPtr lParam);
+
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
+        public static extern int GetWindowLong(IntPtr hWnd, int index);
+        public const int GWL_EXSTYLE = -20, WS_EX_TRANSPARENT = 0x20, WS_EX_LAYERED = 0x80000;
+
+        [DllImport("user32.dll", EntryPoint = "GetWindowTextLengthW")]
+        public static extern int GetWindowTextLength(IntPtr hWnd);
+
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         public static extern int GetClassName(IntPtr hWnd, StringBuilder name, int count);
 
