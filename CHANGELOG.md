@@ -1,6 +1,14 @@
 # Changelog / Änderungen
 
-## 1.6.1
+## 1.7.0
+
+### New / Neu
+- **EN:** Correct tables in cells: "as table" now shows real rows and columns. Double-click changes a cell, and the matching part of the screenshot appears below, so misread characters are easy to spot. You can delete rows and columns; Ctrl+Z undoes everything.
+- **EN:** Long lists: take several screenshots while scrolling, select them in the history and choose "Text". Tables with the same number of columns become one table, without repeated headers and duplicate rows. Tables in long scrolling captures are read completely, too.
+- **DE:** Tabellen in Zellen korrigieren: „als tabelle“ zeigt jetzt echte Zeilen und Spalten. Ein Doppelklick ändert eine Zelle, und darunter erscheint die passende Stelle aus dem Screenshot. So fallen verlesene Zeichen schnell auf. Zeilen und Spalten lassen sich löschen, Strg+Z macht alles rückgängig.
+- **DE:** Lange Listen: Mach beim Scrollen mehrere Screenshots, wähle sie im Verlauf aus und klick auf „Text“. Tabellen mit gleich vielen Spalten werden zu einer, ohne wiederholte Kopfzeilen und doppelte Zeilen. Auch Tabellen in langen Scrollaufnahmen werden vollständig gelesen.
+
+## 1.6.1 (2026-12-28)
 
 ### Fixed / Behoben
 - **EN:** Tables with grid lines (Google Sheets, Excel, many websites) now follow those lines. Narrow columns stay apart, and menus, the address bar, the taskbar and the A B C / 1 2 3 bars no longer end up in the table.

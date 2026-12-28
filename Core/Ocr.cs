@@ -58,7 +58,7 @@ namespace Glut.Core
             }
         }
 
-        private const int MaxMissedCells = 250;
+        private const int MaxMissedCells = 400;
 
         /// <summary>Wie <see cref="RecognizeAsync(BitmapSource)"/>, liest aber in Tabellen mit Gitterlinien übersehene Felder einzeln nach.</summary>
         public static async Task<List<OcrLine>> RecognizeTableAsync(BitmapSource image)
@@ -66,9 +66,9 @@ namespace Glut.Core
             var lines = await RecognizeAsync(image);
             var words = lines.SelectMany(l => l.Words).ToList();
             var missed = TableGrid.Find(image, words)?.MissedCells(image, words);
-            if (missed == null || missed.Count == 0 || missed.Count > MaxMissedCells) return lines;
+            if (missed == null || missed.Count == 0) return lines;
             var engine = OcrEngine.TryCreateFromUserProfileLanguages() ?? OcrEngine.TryCreateFromLanguage(new Language("en-US"));
-            foreach (var cell in missed)
+            foreach (var cell in missed.Take(MaxMissedCells)) // bei sehr langen Tabellen dauerte es sonst zu lange
             {
                 foreach (var found in await RecognizeCell(engine, Img.Crop(image, cell)))
                 {
@@ -119,6 +119,7 @@ namespace Glut.Core
             }
             return new List<OcrLine>();
         }
+
         private const int StripFrom = 2400, StripHeight = 1500, StripOverlap = 160;
 
         private static double Middle(OcrLine line) => line.Words.Average(w => w.Box.Y + w.Box.Height / 2);

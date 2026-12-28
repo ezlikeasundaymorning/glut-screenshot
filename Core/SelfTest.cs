@@ -317,6 +317,48 @@ namespace Glut.Core
                 plainWin.Box.Undo();
                 Check("Textfenster: Rückgängig zeigt wieder den Text", plainWin.Text.StartsWith("Preisliste 2027\r\nArtikel") && plainWin.BtnTable.IsVisible);
                 plainWin.Close();
+
+                // 4a1b) Tabellen aus mehreren Bildern verbinden
+                List<TableRow> Table(params string[] rows) => rows.Select(r => new TableRow(r.Split('|'), null, new Rect[r.Split('|').Length])).ToList();
+                string Joined(params List<TableRow>[] parts) => TableMerge.Join(parts) is { } j ? string.Join(" / ", j.Rows.Select(r => r.Cells[0])) + " -" + j.Dropped : null;
+                var part1 = Table("Name|Ort|Nr", "Anna|Ulm|1", "Ben|Ulm|2", "Cem|Bonn|3", "Dora|Kiel|4");
+                Check("Tabellen verbinden: Kopfzeile und Überschneidung nur einmal", Joined(part1, Table("Name|Ort|Nr", "Cem|Bonn|3", "Dora|Kiel|4", "Emil|Ulm|5")) == "Name / Anna / Ben / Cem / Dora / Emil -3", Joined(part1, Table("Name|Ort|Nr", "Cem|Bonn|3", "Dora|Kiel|4", "Emil|Ulm|5")));
+                Check("Tabellen verbinden: ohne Überschneidung bleibt alles", Joined(part1, Table("Emil|Ulm|5", "Fee|Ulm|6")) == "Name / Anna / Ben / Cem / Dora / Emil / Fee -0");
+                Check("Tabellen verbinden: ähnliche Einträge sind keine doppelten", Joined(Table("Name|Ort|Art", "Anna|Ulm|Maler", "Ben|Ulm|Maler"), Table("Cem|Ulm|Maler", "Dora|Ulm|Maler")) == "Name / Anna / Ben / Cem / Dora -0");
+                Check("Tabellen verbinden: halb abgeschnittene Zeile wird durch die ganze ersetzt", Joined(Table("Name|Ort|Nr", "Anna|Ulm|1", "Ben|Ulm|2", "Cem|Bonn|3", "D0r~||"), Table("Ben|Ulm|2", "Cem|Bonn|3", "Dora|Kiel|4")) == "Name / Anna / Ben / Cem / Dora -3"
+                    && Joined(part1, Table("B~|Ul|", "Cem|Bonn|3", "Dora|Kiel|4", "Emil|Ulm|5")) == "Name / Anna / Ben / Cem / Dora / Emil -3", Joined(part1, Table("B~|Ul|", "Cem|Bonn|3", "Dora|Kiel|4", "Emil|Ulm|5")));
+                Check("Tabellen verbinden: andere Spaltenzahl wird nicht vermischt", Joined(part1, Table("a|b", "c|d")) == null && TableMerge.Join(new List<TableRow>[] { part1, null }) == null);
+
+                // 4a1c) Zellenansicht
+                var cellText = "Oben\r\n\r\n| Name | Ort | Nr |\r\n| --- | --- | --- |\r\n| Anna | Ulm | 1 |\r\n| a\\|b |  | 2 |\r\n\r\nUnten";
+                var cellWin = new TextWindow(cellText, new List<SensitiveHit>(), cellText) { ShowActivated = false };
+                cellWin.Show();
+                cellWin.ShowGrid(true);
+                await Task.Delay(200);
+                Check("Zellen: Tabelle steht in Zellen", cellWin.IsGrid && cellWin.Rows.Count == 3 && cellWin.Rows[2].Cells.SequenceEqual(new[] { "a|b", "", "2" }) && cellWin.Rows[0].IsHead && cellWin.BtnRow.IsVisible && !cellWin.BtnJoin.IsVisible);
+                cellWin.SetCell(cellWin.Rows[1], 1, "Neu-\nUlm | West");
+                Check("Zellen: Änderung steht im Text, Rest bleibt", cellWin.Text == cellText.Replace("| Ulm |", "| Neu- Ulm \\| West |"), Flatly(cellWin.Text));
+                cellWin.Box.Undo();
+                Check("Zellen: Rückgängig gilt auch in der Zellenansicht", cellWin.Text == cellText && cellWin.IsGrid && cellWin.Rows[1].Cells[1] == "Ulm");
+                cellWin.Select(1, 1);
+                cellWin.Cells.BeginEdit();
+                await Task.Delay(100);
+                var editing = cellWin.Cells.Columns[1].GetCellContent(cellWin.Rows[1]) as System.Windows.Controls.TextBox;
+                if (editing != null) editing.Text = "Bonn";
+                cellWin.CommitCell();
+                Check("Zellen: im Feld ändern und übernehmen", editing != null && cellWin.Text == cellText.Replace("| Ulm |", "| Bonn |"), Flatly(cellWin.Text));
+                cellWin.Box.Undo();
+                cellWin.Select(1, 0);
+                cellWin.Delete(rows: true);
+                cellWin.Select(0, 1);
+                cellWin.Delete(rows: false);
+                Check("Zellen: Zeile und Spalte löschen", cellWin.Text == "Oben\r\n\r\n| Name | Nr |\r\n| --- | --- |\r\n| a\\|b | 2 |\r\n\r\nUnten" && cellWin.Cells.Columns.Count == 2, Flatly(cellWin.Text));
+                Check("Zellen: ausgewählte Zelle kopieren", cellWin.SelectedMarkdown() == "| Nr |\r\n| --- |", Flatly(cellWin.SelectedMarkdown()));
+                cellWin.Box.Undo();
+                cellWin.Box.Undo();
+                Check("Zellen: Löschen lässt sich rückgängig machen", cellWin.Text == cellText && cellWin.Rows.Count == 3 && cellWin.Cells.Columns.Count == 3);
+                Check("Zellen: Spaltennamen wie in Excel", TextWindow.ColumnName(0) == "A" && TextWindow.ColumnName(25) == "Z" && TextWindow.ColumnName(26) == "AA");
+                cellWin.Close();
                 if (ocr)
                 {
                     var grid = RenderTable();
@@ -331,6 +373,43 @@ namespace Glut.Core
                     Check("Tabelle mit Gitterlinien: ohne Menü, Fußzeile, A B C und 1 2 3", sheetRows.Length == 5 && sheetRows[0] == "Firma\tBranche\tLand\tNote" && !string.Join(" ", sheetRows).Contains("Datei") && !string.Join(" ", sheetRows).Contains("Anzahl"), Flatly(sheetRead.Table));
                     Check("Tabelle mit Gitterlinien: enge Spalten bleiben getrennt", sheetRows.Any(r => r.StartsWith("Holzbau Muster GmbH\tSchreiner\t")) && sheetRows.All(r => r.Count(c => c == '\t') == 3), Flatly(sheetRead.Table));
                     Check("Tabelle mit Gitterlinien: Menü bleibt normaler Text", sheetRead.Text.Contains("Datei") && sheetRead.Table?.Contains("Datei") == true && !sheetRead.Table.Contains("| Datei"));
+                    // Eine lange Liste in zwei Bildern, die letzte Zeile des ersten ist halb abgeschnitten
+                    var listA = RenderList(1, 13);
+                    listA = Img.Crop(listA, new Int32Rect(0, 0, listA.PixelWidth, listA.PixelHeight - 16));
+                    var listB = RenderList(10, 20);
+                    Save(listA, Path.Combine(outDir, "liste_1.png"));
+                    var readA = RecognizedText.From(await Ocr.RecognizeTableAsync(listA), listA);
+                    var readB = RecognizedText.From(await Ocr.RecognizeTableAsync(listB), listB);
+                    var both = TableMerge.Join(new[] { readA.Rows, readB.Rows });
+                    var numbers = both?.Rows.Skip(1).Select(r => r.Cells[1]).ToList();
+                    Check("Tabellen verbinden: zwei echte Bilder ohne doppelte und fehlende Zeilen", numbers?.Count == 20 && numbers.Zip(Enumerable.Range(1, 20).Select(ListNumber)).All(p => p.First == p.Second || p.First == "") && numbers.Count(n => n == "") <= 1 /* „1111“ überliest Windows */, numbers == null ? $"{Flatly(readA.Table)} + {Flatly(readB.Table)}" : string.Join(" ", numbers));
+
+                    // Lange Scrollaufnahme: wird in Streifen gelesen
+                    var longList = RenderList(1, 110);
+                    var tallRead = RecognizedText.From(await Ocr.RecognizeTableAsync(longList), longList);
+                    var tallNumbers = tallRead.Rows?.Skip(1).Select(r => r.Cells[1]).ToList();
+                    Check("Tabelle: lange Scrollaufnahme vollständig", longList.PixelHeight > 2600 && tallNumbers?.Count == 110 && tallNumbers.Zip(Enumerable.Range(1, 110).Select(ListNumber)).Count(p => p.First == p.Second) >= 105, $"{longList.PixelHeight} px, {tallNumbers?.Count} Zeilen, falsch: " + string.Join(" ", (tallNumbers ?? new()).Zip(Enumerable.Range(1, 110).Select(ListNumber)).Where(p => p.First != p.Second).Select(p => p.First + "≠" + p.Second)));
+
+                    var sheetWin = new TextWindow(sheetRead.Text, sheetRead.Known, sheetRead.Table, sheetRead.Rows) { ShowActivated = false };
+                    sheetWin.Show();
+                    sheetWin.ShowTable();
+                    sheetWin.ShowGrid(true);
+                    sheetWin.Select(1, 1);
+                    await Task.Delay(300);
+                    var cutImage = (BitmapSource)sheetWin.SourceImage.Source;
+                    var cut = cutImage == null ? null : Ocr.ToText(await Ocr.RecognizeAsync(cutImage));
+                    Check("Zellen: der Bildausschnitt gehört zur Zelle", cut != null && cut.Contains("Schreiner") && !cut.Contains("Bayern"), cut);
+                    var marked = sheetWin.Cells.Columns[1].GetCellContent(sheetWin.Rows[1])?.Parent as System.Windows.Controls.DataGridCell;
+                    var frame = marked?.Template.FindName("Frame", marked) as System.Windows.Controls.Border;
+                    Check("Zellen: die ausgewählte Zelle ist markiert", marked?.IsSelected == true && Equals(frame?.BorderBrush, Application.Current.FindResource("Accent")), $"Zelle {marked != null}, gewählt {marked?.IsSelected}, Zahl {sheetWin.Cells.SelectedCells.Count}, Rahmen {frame?.BorderBrush}");
+                    SaveWindow(sheetWin, Path.Combine(outDir, "text_zellen.png"));
+                    sheetWin.Select(1, 0);
+                    sheetWin.Delete(rows: true);
+                    sheetWin.Select(1, 1);
+                    cutImage = (BitmapSource)sheetWin.SourceImage.Source;
+                    cut = cutImage == null ? null : Ocr.ToText(await Ocr.RecognizeAsync(cutImage));
+                    Check("Zellen: nach dem Löschen stimmt der Bildausschnitt noch", cut != null && cut.Contains("Elektriker"), cut);
+                    sheetWin.Close();
                     Check("Tabelle: das Testbild mit Fließtext hat kein Gitter", OcrTable.Find(await Ocr.RecognizeAsync(sample), sample) == null);
                     Check("Tabelle: das Testbild mit Fließtext ist keine", OcrTable.Find(await Ocr.RecognizeAsync(sample)) == null);
                 }
@@ -1056,6 +1135,11 @@ namespace Glut.Core
                 await Task.Delay(300);
                 SaveWindow(textEn, Path.Combine(outDir, "text_en.png"));
                 CheckEnglish("Textfenster", Texts(textEn));
+                textEn.ShowTable();
+                textEn.ShowGrid(true);
+                await Task.Delay(100);
+                CheckEnglish("Zellenansicht", Texts(textEn));
+                textEn.Box.Undo();
                 Check("Sprache: Platzhalter englisch", textEn.ReplaceSensitive() == 1 && textEn.Text == "Password: [credentials]", textEn.Text);
                 textEn.Close();
                 CheckEnglish("Aktionen im Tray-Menü", Actions.All.Select(a => a.Label));
@@ -1155,6 +1239,33 @@ namespace Glut.Core
 
         private static bool SamePixels(BitmapSource a, BitmapSource b) =>
             a.PixelWidth == b.PixelWidth && a.PixelHeight == b.PixelHeight && Img.Pixels(a).AsSpan().SequenceEqual(Img.Pixels(b));
+
+        private static string ListNumber(int i) => (1000 + i * 37).ToString();
+
+        /// <summary>Ausschnitt einer langen Liste mit Kopfzeile, wie beim Scrollen mit fixierter Überschrift.</summary>
+        private static BitmapSource RenderList(int from, int to)
+        {
+            string[] names = { "Holzbau", "Elektro", "Metallbau", "Malerei", "Garten", "Dach", "Fliesen" }, towns = { "Berlin", "Hamburg", "Kassel", "Bremen", "Dresden" };
+            int[] x = { 5, 180, 270, 380 };
+            const int step = 26;
+            var rows = new List<string[]> { new[] { "Firma", "Nummer", "Ort" } };
+            for (int i = from; i <= to; i++) rows.Add(new[] { names[i % 7] + " Muster", ListNumber(i), towns[i % 5] });
+            int h = rows.Count * step + 6;
+            var dv = new DrawingVisual();
+            RenderOptions.SetEdgeMode(dv, EdgeMode.Aliased);
+            using (var dc = dv.RenderOpen())
+            {
+                dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, 400, h));
+                var line = new SolidColorBrush(Color.FromRgb(0xE1, 0xE1, 0xE1));
+                for (int r = 0; r <= rows.Count; r++) dc.DrawRectangle(line, null, new Rect(x[0], 2 + r * step, x[^1] - x[0] + 1, 1));
+                foreach (int v in x) dc.DrawRectangle(line, null, new Rect(v, 2, 1, rows.Count * step));
+                for (int r = 0; r < rows.Count; r++)
+                    for (int c = 0; c < 3; c++) dc.DrawText(new FormattedText(rows[r][c], System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Arial"), 14, Brushes.Black, 1.0), new Point(x[c] + 5, 7 + r * step));
+            }
+            var rtb = new RenderTargetBitmap(400, h, 96, 96, PixelFormats.Pbgra32);
+            rtb.Render(dv);
+            return FromBgra(400, h, Img.Pixels(new FormatConvertedBitmap(rtb, PixelFormats.Bgra32, null, 0)));
+        }
 
         /// <summary>Tabellenblatt wie in Excel oder Google Tabellen: Menü darüber, A B C und 1 2 3, helle Linien, Text bis an den Rand.</summary>
         private static BitmapSource RenderSheet()

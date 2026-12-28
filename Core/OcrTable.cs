@@ -10,13 +10,19 @@ namespace Glut.Core
     /// <summary>Ergebnis der Texterkennung fürs Textfenster. <paramref name="Table"/>: derselbe Text mit Tabelle in Markdown, null = keine erkannt.</summary>
     public record RecognizedText(string Text, List<SensitiveHit> Known, string Table)
     {
+        /// <summary>Die Zeilen der Tabelle mit ihrer Stelle im Bild, null = unbekannt.</summary>
+        public List<TableRow> Rows { get; init; }
+
+        /// <summary>Beim Zusammenfügen mehrerer Screenshots weggelassene doppelte Zeilen, null = nichts zusammengefügt.</summary>
+        public int? Dropped { get; init; }
+
         /// <param name="image">Das gelesene Bild; darin sucht Glut nach Gitterlinien.</param>
         public static RecognizedText From(List<OcrLine> lines, BitmapSource image = null)
         {
             var known = Ocr.FindSensitive(lines);
             var table = OcrTable.Find(lines, image);
             if (table != null) known = known.Concat(table.CellHits(known)).ToList();
-            return new RecognizedText(Ocr.ToText(lines), known, table?.ToMarkdown());
+            return new RecognizedText(Ocr.ToText(lines), known, table?.ToMarkdown()) { Rows = image == null ? null : table?.RowsFrom(image) };
         }
     }
 
@@ -32,6 +38,18 @@ namespace Glut.Core
         private OcrTable(List<string> before, List<List<OcrWord>[]> rows, List<string> after) => (_before, _rows, _after) = (before, rows, after);
 
         internal List<string[]> Cells => _rows.Select(r => r.Select(TextOf).ToArray()).ToList();
+
+        /// <summary>Zeilen mit Bildausschnitten. Leere Zellen bekommen den Platz, an dem etwas stehen müsste.</summary>
+        internal List<TableRow> RowsFrom(BitmapSource image)
+        {
+            var columns = Enumerable.Range(0, _rows[0].Length).Select(c => BoxOf(_rows.SelectMany(r => r[c]))).ToArray();
+            return _rows.Select(r =>
+            {
+                var row = BoxOf(r.SelectMany(c => c));
+                return new TableRow(r.Select(TextOf).ToArray(), image, r.Select((cell, c) =>
+                    cell.Count > 0 ? BoxOf(cell) : row.IsEmpty || columns[c].IsEmpty ? Rect.Empty : new Rect(columns[c].Left, row.Top, columns[c].Width, row.Height)).ToArray());
+            }).ToList();
+        }
 
         /// <summary>Wörter einer Zelle als Text. Am Zeilenumbruch getrennte Wörter werden verbunden: „Haupt-“ + „stadt“, aber „Baden-Württemberg“.</summary>
         private static string TextOf(IEnumerable<OcrWord> words)
@@ -143,6 +161,7 @@ namespace Glut.Core
             if (start == null) return false;
             return start.Count() > 1 ? start.Count() * 2 >= cells.Count : cells.Count == 1 && start.Key == 'A' - 1;
         }
+
         /// <summary>Tabelle ohne Linien: Spalten ergeben sich aus den Abständen der Wörter.</summary>
         private static OcrTable FromGaps(List<OcrLine> lines)
         {
@@ -264,35 +283,59 @@ namespace Glut.Core
         /// <summary>Text mit Tabelle als Markdown; die erste Zeile wird zur Kopfzeile. Zeilen davor und danach bleiben normaler Text.</summary>
         public string ToMarkdown()
         {
-            static string Row(IEnumerable<string> cells) => "| " + string.Join(" | ", cells) + " |";
-            var cells = Cells;
-            var table = new List<string> { Row(cells[0].Select(Escape)), Row(cells[0].Select(_ => "---")) };
-            table.AddRange(cells.Skip(1).Select(r => Row(r.Select(Escape))));
+            var table = new List<string> { ToMarkdown(Cells) };
             return string.Join("\r\n\r\n", new[] { _before, table, _after }.Where(p => p.Count > 0).Select(p => string.Join("\r\n", p)));
+        }
+
+        /// <summary>Nur die Tabelle. Umbrüche in einer Zelle würden sie zerreißen und werden zu Leerzeichen.</summary>
+        public static string ToMarkdown(IReadOnlyList<string[]> rows)
+        {
+            static string Row(IEnumerable<string> cells) => "| " + string.Join(" | ", cells) + " |";
+            static string Cell(string cell) => Escape(Regex.Replace(cell, @"\s*[\r\n\t]+\s*", " ").Trim());
+            var lines = new List<string> { Row(rows[0].Select(Cell)), Row(rows[0].Select(_ => "---")) };
+            lines.AddRange(rows.Skip(1).Select(r => Row(r.Select(Cell))));
+            return string.Join("\r\n", lines);
         }
 
         private static readonly Regex Separator = new(@"^\|(\s*:?-{3,}:?\s*\|)+$");
 
+        /// <summary>Eine Markdown-Tabelle im Text und wo sie steht.</summary>
+        internal sealed record Located(int Start, int Length, List<string[]> Rows);
+
         /// <summary>Alle Markdown-Tabellen im Text. Gelesen wird der sichtbare Text, damit Korrekturen und ersetzte Daten auch in Excel gelten.</summary>
-        private static List<List<string[]>> Tables(string text)
+        internal static List<Located> Locate(string text)
         {
-            var tables = new List<List<string[]>>();
+            var tables = new List<Located>();
             var rows = new List<string[]>();
             bool isTable = false;
-            foreach (var line in text.Replace("\r\n", "\n").Split('\n').Select(l => l.Trim()).Append(""))
+            int start = 0, end = 0;
+            for (int at = 0; at <= text.Length;)
             {
+                int stop = text.IndexOf('\n', at);
+                if (stop < 0) stop = text.Length;
+                var line = text[at..stop].Trim();
                 if (line.Length > 1 && line[0] == '|' && line[^1] == '|')
                 {
+                    if (rows.Count == 0 && !isTable) start = at;
+                    end = stop > at && text[stop - 1] == '\r' ? stop - 1 : stop;
                     if (Separator.IsMatch(line)) isTable = true;
                     else rows.Add(Regex.Split(line[1..^1], @"(?<!\\)\|").Select(c => c.Trim().Replace("\\|", "|")).ToArray());
-                    continue;
                 }
-                if (isTable && rows.Count > 0) tables.Add(rows);
+                else Close();
+                at = stop + 1;
+            }
+            Close();
+            return tables;
+
+            void Close()
+            {
+                if (isTable && rows.Count > 0) tables.Add(new Located(start, end - start, rows));
                 rows = new List<string[]>();
                 isTable = false;
             }
-            return tables;
         }
+
+        private static List<List<string[]>> Tables(string text) => Locate(text).Select(t => t.Rows).ToList();
 
         /// <summary>Tabellen mit Tabulatoren getrennt, so wie Excel sie beim Einfügen auf Zellen verteilt. null = keine Tabelle.</summary>
         public static string ToTabs(string text)

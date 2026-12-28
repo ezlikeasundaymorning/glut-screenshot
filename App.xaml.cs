@@ -713,7 +713,7 @@ namespace Glut
 
         public static void OpenText(RecognizedText read)
         {
-            var w = new TextWindow(read.Text, read.Known, read.Table);
+            var w = new TextWindow(read.Text, read.Known, read.Table, read.Rows, read.Dropped);
             w.Show();
             w.Activate();
         }

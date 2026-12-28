@@ -129,6 +129,7 @@ namespace Glut.Views
             var shots = SelectedIds.Select(History.Find).Where(s => s != null).OrderBy(s => s.At).ThenBy(s => s.Id).Select(s => (s.At, s.Image)).ToList();
             var parts = new List<string>();
             var tables = new List<string>();
+            var rows = new List<List<TableRow>>();
             bool anyTable = false;
             var known = new List<SensitiveHit>();
             foreach (var (at, image) in shots)
@@ -137,11 +138,16 @@ namespace Glut.Views
                 if (string.IsNullOrWhiteSpace(read.Text)) continue;
                 known.AddRange(read.Known);
                 anyTable |= read.Table != null;
+                rows.Add(read.Rows);
                 var head = shots.Count > 1 ? $"--- {at:HH:mm:ss} ---\r\n" : "";
                 parts.Add(head + read.Text);
                 tables.Add(head + (read.Table ?? read.Text));
             }
-            return new RecognizedText(string.Join("\r\n\r\n", parts), known, anyTable ? string.Join("\r\n\r\n", tables) : null);
+            var text = string.Join("\r\n\r\n", parts);
+            // Dieselbe Liste in mehreren Bildern: als eine Tabelle zeigen. Der normale Text enthält weiterhin alles.
+            if (rows.Count > 1 && TableMerge.Join(rows) is { } joined)
+                return new RecognizedText(text, known, OcrTable.ToMarkdown(joined.Rows.Select(r => r.Cells).ToList())) { Rows = joined.Rows, Dropped = joined.Dropped };
+            return new RecognizedText(text, known, anyTable ? string.Join("\r\n\r\n", tables) : null) { Rows = rows.Count == 1 ? rows[0] : null };
         }
 
         private async void OnText(object sender, RoutedEventArgs e)

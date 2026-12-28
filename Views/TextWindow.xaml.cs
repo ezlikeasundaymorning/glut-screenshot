@@ -23,13 +23,18 @@ namespace Glut.Views
         private readonly string _table; // derselbe Text mit Tabelle, null = keine erkannt
         private bool _replaced;         // sensible Daten wurden schon ersetzt; die Tabelle darf sie nicht zurückbringen
 
-        public TextWindow(string text, List<SensitiveHit> known, string table = null)
+        /// <param name="rows">Zeilen der Tabelle mit ihrer Stelle im Bild.</param>
+        /// <param name="dropped">Beim Zusammenfügen mehrerer Screenshots weggelassene Zeilen.</param>
+        public TextWindow(string text, List<SensitiveHit> known, string table = null, List<TableRow> rows = null, int? dropped = null)
         {
+            if (rows != null) _sources.Add(rows);
+            _dropped = dropped;
             InitializeComponent();
             Icon = AppIcon.WindowIcon;
             SourceInitialized += (_, _) => Native.UseDarkTitleBar(new WindowInteropHelper(this).Handle);
             _known = known;
             _table = table;
+            ShowGrid(false);
             Box.IsUndoEnabled = false; // der Anfangstext soll sich nicht wegrückgängigmachen lassen
             Box.Text = _handedOver = text;
             Box.IsUndoEnabled = true;
@@ -48,14 +53,17 @@ namespace Glut.Views
         {
             SetPending(null); // die Hinweisleiste gehört zum vorigen Stand
             bool isTable = OcrTable.ToTabs(Box.Text) != null;
+            BtnGrid.Visibility = isTable ? Visibility.Visible : Visibility.Collapsed;
             BtnTable.Visibility = _table != null && !isTable ? Visibility.Visible : Visibility.Collapsed;
             BtnExcel.Visibility = _table != null || isTable ? Visibility.Visible : Visibility.Collapsed;
+            if (IsGrid && !_writing) { if (isTable) LoadGrid(); else ShowGrid(false); }
             int words = Box.Text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Length;
             Status.Text = Lang.T($"{words} Wörter · {Box.Text.Length} Zeichen", $"{words} words · {Box.Text.Length} characters");
         }
 
         protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
+            CommitCell();
             if (Box.Text != _handedOver && Box.Text.Trim().Length > 0 && !App.Instance.SuppressPrompts
                 && MessageBox.Show(this, Lang.T("Deine Änderungen am Text gehen verloren. Trotzdem schließen?", "Your changes to the text will be lost. Close anyway?"),
                     "Glut", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
@@ -76,10 +84,11 @@ namespace Glut.Views
         {
             bool edited = Box.Text != _handedOver;
             ShowTable();
+            ShowGrid(true);
             Toast.Show(Lang.T("Als Tabelle", "As a table"), edited
                 ? Lang.T("Die Tabelle kommt frisch aus dem Bild. Strg+Z bringt deinen Text zurück.", "The table comes straight from the image. Ctrl+Z brings your text back.")
-                : Lang.T("Strg+Z zeigt wieder den normalen Text.", "Ctrl+Z shows the plain text again."), ToastKind.Success, 4);
-            Box.Focus();
+                : Lang.T("Doppelklick ändert eine Zelle, unten siehst du die Stelle im Bild. Strg+Z zeigt wieder den normalen Text.", "Double-click to change a cell; the matching part of the image is shown below. Ctrl+Z shows the plain text again.")
+                + (_dropped > 0 ? Lang.T($" Doppelte Zeilen weggelassen: {_dropped}.", $" Duplicate rows left out: {_dropped}.") : ""), ToastKind.Success, 7);
         }
 
         internal void ShowTable()
@@ -96,15 +105,21 @@ namespace Glut.Views
         {
             try
             {
-                var tabs = TableForExcel();
-                if (tabs == null) return;
-                var data = new DataObject();
-                data.SetText(tabs, TextDataFormat.UnicodeText);
-                data.SetText(OcrTable.ClipboardHtml(OcrTable.ToHtml(Box.Text)), TextDataFormat.Html);
-                PrivateClipboard.Retry(() => Clipboard.SetDataObject(data, true));
+                CommitCell();
+                if (TableForExcel() == null) return;
+                CopyTable(Box.Text);
+                ShowGrid(true);
                 Toast.Show(Lang.T("Tabelle kopiert", "Table copied"), Lang.T("In Excel eine Zelle anklicken und mit Strg+V einfügen. Zahlen bitte mit dem Bild vergleichen, kleine Schrift wird manchmal verlesen.", "Click a cell in Excel and paste with Ctrl+V. Please compare numbers with the image, small print is sometimes misread."), ToastKind.Success, 7);
             }
             catch (Exception ex) { Toast.Show(Lang.T("Fehler", "Error"), ex.Message, ToastKind.Error, 6); }
+        }
+
+        private static void CopyTable(string markdown)
+        {
+            var data = new DataObject();
+            data.SetText(OcrTable.ToTabs(markdown), TextDataFormat.UnicodeText);
+            data.SetText(OcrTable.ClipboardHtml(OcrTable.ToHtml(markdown)), TextDataFormat.Html);
+            PrivateClipboard.Retry(() => Clipboard.SetDataObject(data, true));
         }
 
         /// <summary>Kopiert wird, was im Fenster steht. Steht dort noch keine Tabelle, wird sie erst angezeigt.</summary>
@@ -129,10 +144,11 @@ namespace Glut.Views
 
         private void OnReplace(object sender, RoutedEventArgs e)
         {
+            CommitCell();
             int n = ReplaceSensitive();
             if (n == 0) Toast.Show(Lang.T("Nichts gefunden", "Nothing found"), Lang.T("Im Text stehen keine erkennbaren sensiblen Daten.", "The text contains no recognizable sensitive data."), ToastKind.Info, 4);
             else Toast.Show(Lang.T("Ersetzt", "Replaced"), Lang.T($"{n} Stelle{(n == 1 ? "" : "n")} durch Platzhalter ersetzt. Strg+Z macht es rückgängig.", $"{n} item{(n == 1 ? "" : "s")} replaced with placeholders. Ctrl+Z undoes it."), ToastKind.Success, 4);
-            Box.Focus();
+            if (!IsGrid) Box.Focus();
         }
 
         /// <summary>Ersetzt alle Funde durch Platzhalter und gibt ihre Zahl zurück.</summary>
@@ -154,6 +170,7 @@ namespace Glut.Views
 
         private void OnCopy(object sender, RoutedEventArgs e)
         {
+            CommitCell();
             if (Box.Text.Length == 0) return;
             try
             {
@@ -187,6 +204,7 @@ namespace Glut.Views
 
         private async Task Send(int template)
         {
+            CommitCell();
             if (Box.Text.Trim().Length > 0 && CheckBeforeSend(template)) await Deliver(template);
         }
 
@@ -197,6 +215,7 @@ namespace Glut.Views
             if (!App.Instance.Settings.CheckSensitiveBeforeSend) return true;
             var hits = TextCheck.Find(Box.Text, _known);
             if (hits.Count == 0) return true;
+            ShowGrid(false); // im Text ist die Stelle markiert
             Box.Select(hits[0].Start, hits[0].End - hits[0].Start); // die erste Stelle zeigen
             var kinds = string.Join(", ", hits.Select(h => Lang.Kind(h.Kind)).Distinct());
             SetPending(template, Lang.T($"// {hits.Count} sensible Stelle{(hits.Count == 1 ? "" : "n")}: {kinds}", $"// {hits.Count} sensitive item{(hits.Count == 1 ? "" : "s")}: {kinds}"));
@@ -248,6 +267,7 @@ namespace Glut.Views
 
         private void OnKey(object sender, KeyEventArgs e)
         {
+            if (IsGrid && GridKey(e)) return;
             if (e.Key == Key.Escape && IsWaiting) SetPending(null);
             else if (e.Key == Key.Escape) Close();
             else if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control) OnSend(this, null);

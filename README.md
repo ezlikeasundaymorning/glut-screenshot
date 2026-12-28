@@ -88,6 +88,10 @@ without the image (Ctrl+Enter), also with a template. "Text" in the history read
 **Tables:** if Glut finds a table, the text window also offers "as table" (rows and columns as in the image, as Markdown for your AI) and "copy for Excel"
 (paste with Ctrl+V, one value per cell). It follows the grid lines in the image and leaves out menus and bars around the table. Without lines it goes by the spacing between words, so very narrow columns may need a quick correction. Always compare numbers with the image: Windows text recognition sometimes misreads small print (46.279 as 46979).
 
+**Correcting cells:** "as table" shows the table in cells. Double-click changes a cell, and the matching part of the screenshot appears below for comparison. "delete row" and "delete column" remove what you don't need, Del empties cells, Ctrl+Z undoes it. "as text" shows what your AI receives.
+
+**Long lists:** take several screenshots while scrolling, select them in the history and choose "Text". If the tables have the same number of columns, Glut joins them from oldest to newest and leaves out repeated headers and duplicate rows. Let the images overlap by two or three rows. If in doubt, Glut keeps a row twice rather than losing one. For very long lists, the export of the original program is more reliable.
+
 "Replace sensitive data" turns emails, passwords and your own terms into placeholders such as `[email]`; Ctrl+Z undoes it.
 Before sending, Glut checks the text just like an image and asks you if it finds something. Copying is not checked.
 
