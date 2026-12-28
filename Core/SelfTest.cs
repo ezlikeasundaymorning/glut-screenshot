@@ -223,6 +223,58 @@ namespace Glut.Core
                 App.Instance.Settings.CheckSensitiveBeforeSend = checkWas;
                 textWin.Close();
 
+                // 4a1b) Tabellen
+                string Md(params OcrLine[] ls) => OcrTable.Find(ls.ToList())?.ToMarkdown();
+                string Flatly(string t) => t?.Replace("\r\n", " / ") ?? "null";
+                // so liest Windows Tabellen oft: Spalte für Spalte
+                var byColumn = new[] { Line("Preisliste 2027", 10, 0), Line("Artikel", 10, 40), Line("Roter Apfel", 10, 80), Line("Birne", 10, 120), Line("Menge", 200, 41), Line("3", 230, 80), Line("12", 220, 121), Line("Preis", 330, 40), Line("1,20 €", 330, 80), Line("0,90 €", 330, 120), Line("Alle Preise netto", 10, 170) };
+                const string prices = "Preisliste 2027\r\n\r\n| Artikel | Menge | Preis |\r\n| --- | --- | --- |\r\n| Roter Apfel | 3 | 1,20 € |\r\n| Birne | 12 | 0,90 € |\r\n\r\nAlle Preise netto";
+                Check("Tabelle: Spalten wieder zu Zeilen, Text davor und danach", Md(byColumn) == prices, Flatly(Md(byColumn)));
+                Check("Tabelle: leere Zelle bleibt leer", Md(Line("A", 10, 0), Line("B", 100, 0), Line("C", 200, 0), Line("a1", 10, 40), Line("c1", 200, 40)) == "| A | B | C |\r\n| --- | --- | --- |\r\n| a1 |  | c1 |");
+                Check("Tabelle: Überschrift über mehreren Spalten verschmilzt sie nicht",
+                    Md(Line("Name", 10, 0), Line("Adresse und Wohnort heute", 150, 0), Line("Max", 10, 40), Line("Weg 1", 150, 40), Line("Bonn", 300, 40), Line("Eva", 10, 80), Line("Weg 2", 150, 80), Line("Köln", 300, 80), Line("Ute", 10, 120), Line("Weg 3", 150, 120), Line("Kiel", 300, 120))
+                    ?.EndsWith("| Ute | Weg 3 | Kiel |") == true);
+                Check("Tabelle: Fließtext ist keine", Md(Line("Das ist ein Satz", 10, 0), Line("und noch einer", 10, 40), Line("Ende", 10, 80)) == null && Md() == null && Md(Line("Allein")) == null);
+                Check("Tabelle: Menü oben und Status unten machen aus Text keine", Md(Line("Datei", 10, 0), Line("Hilfe", 200, 0), Line("Erste Zeile", 10, 40), Line("Zweite Zeile", 10, 80), Line("Dritte Zeile", 10, 120), Line("Zeile 1", 10, 160), Line("UTF-8", 200, 160)) == null);
+                Check("Tabelle für Excel: nur die Tabelle, mit Tabulatoren", OcrTable.ToTabs(prices) == "Artikel\tMenge\tPreis\r\nRoter Apfel\t3\t1,20 €\r\nBirne\t12\t0,90 €" && OcrTable.ToTabs("a | b\r\nkeine Tabelle") == null, Flatly(OcrTable.ToTabs(prices)));
+                Check("Tabelle für Excel: Formeln laufen nicht, Zahlen bleiben Zahlen", OcrTable.ToTabs("| a | b | c | d | e |\r\n| --- | --- | --- | --- | --- |\r\n| =1+1 | -5,20 € | @x | 5\" | -cmd |") == "a\tb\tc\td\te\r\n'=1+1\t-5,20 €\t'@x\t\"5\"\"\"\t'-cmd", Flatly(OcrTable.ToTabs("| a | b |\r\n| --- | --- |\r\n| =1+1 | -5,20 € |")));
+                var pipe = Md(Line("a|b", 10, 0), Line("x", 200, 0), Line("c", 10, 40), Line("y", 200, 40));
+                Check("Tabelle: Trennstrich in einer Zelle", OcrTable.ToTabs(pipe) == "a|b\tx\r\nc\ty", Flatly(pipe));
+
+                var login = RecognizedText.From(new List<OcrLine> { Line("Dienst Passwort:", 10, 0), Line("blau Wal", 260, 0), Line("Ort Mail", 10, 40), Line("max@example.com", 260, 40), Line("Normal", 10, 80), Line("bleibt", 260, 80) });
+                var safe = login.Table == null ? null : Clean(login.Table, login.Known);
+                Check("Tabelle: sensible Daten verschwinden, die Tabelle bleibt", safe != null && !safe.Contains("Wal") && !safe.Contains("example") && safe.Contains("| Normal | bleibt |") && safe.Split("\r\n").All(l => l.StartsWith("| ") && l.EndsWith(" |")) && OcrTable.ToTabs(safe).Split("\r\n").All(l => l.Count(c => c == '\t') == 1), Flatly(safe));
+                // Ein Fund, der im Bild über zwei Spalten reicht
+                var wide = RecognizedText.From(new List<OcrLine> { new("Passwort: blau Wal77", new List<OcrWord> { new("Passwort:", new Rect(10, 0, 90, 20)), new("blau", new Rect(200, 0, 40, 20)), new("Wal77", new Rect(400, 0, 50, 20)) }), Line("a", 10, 40), Line("b", 200, 40), Line("c", 400, 40) });
+                var wideSafe = Clean(wide.Table ?? "", wide.Known);
+                Check("Tabelle: Fund über zwei Zellen wird in beiden ersetzt", wideSafe == "| Passwort: | [Zugangsdaten] | [Zugangsdaten] |\r\n| --- | --- | --- |\r\n| a | b | c |", Flatly(wideSafe));
+
+                var tableWin = new TextWindow(login.Text, login.Known, login.Table) { ShowActivated = false };
+                tableWin.Show();
+                tableWin.ReplaceSensitive();
+                tableWin.ShowTable();
+                Check("Textfenster: Tabelle bringt ersetzte Daten nicht zurück", tableWin.Text == safe && !tableWin.TableForExcel().Contains("Wal"), Flatly(tableWin.Text));
+                tableWin.Close();
+                var plainWin = new TextWindow(Ocr.ToText(byColumn.ToList()), new List<SensitiveHit>(), prices) { ShowActivated = false };
+                plainWin.Show();
+                await Task.Delay(300);
+                SaveWindow(plainWin, Path.Combine(outDir, "text_tabelle_vorher.png"));
+                Check("Textfenster: für Excel zeigt erst die Tabelle", plainWin.TableForExcel()?.StartsWith("Artikel\tMenge") == true && plainWin.Text == prices && !plainWin.BtnTable.IsVisible && plainWin.BtnExcel.IsVisible);
+                await Task.Delay(200);
+                SaveWindow(plainWin, Path.Combine(outDir, "text_tabelle.png"));
+                plainWin.Box.Undo();
+                Check("Textfenster: Rückgängig zeigt wieder den Text", plainWin.Text.StartsWith("Preisliste 2027\r\nArtikel") && plainWin.BtnTable.IsVisible);
+                plainWin.Close();
+                if (ocr)
+                {
+                    var grid = RenderTable();
+                    Save(grid, Path.Combine(outDir, "testtabelle.png"));
+                    var gridLines = await Ocr.RecognizeAsync(grid);
+                    var gridMd = OcrTable.Find(gridLines)?.ToMarkdown();
+                    Check("Tabelle: aus einem echten Bild gelesen", gridMd != null && gridMd.Contains("| Artikel | Menge | Preis |") && gridMd.Contains("| Roter Apfel | 35 | 1,20 € |") && gridMd.Contains("| Birne | 120 | 14,90 € |"), Flatly(gridMd) + "  statt  " + Flatly(Ocr.ToText(gridLines)));
+                    Check("Tabelle: das Testbild mit Fließtext ist keine", OcrTable.Find(await Ocr.RecognizeAsync(sample)) == null);
+                }
+
                 // 4a2) Vorhandene Bilder öffnen
                 var importFile = Path.Combine(outDir, "import.png");
                 var opaque = ImageImport.Flat(sample); // das Testbild selbst hat Kanten mit Deckkraft 254
@@ -643,7 +695,7 @@ namespace Glut.Core
                 }
                 if (ocr)
                 {
-                    var (allText, knownHits) = await hw.ReadSelected();
+                    var (allText, knownHits, _) = await hw.ReadSelected();
                     Check("Verlauf: Text mehrerer Screenshots mit Uhrzeit, Funde dabei", System.Text.RegularExpressions.Regex.Matches(allText, @"(?m)^--- \d\d:\d\d:\d\d ---").Count == 2 && allText.Contains("Normaler") && knownHits.Count > 0, allText.Replace("\r\n", " | "));
                     var cleaned = TextCheck.Replace(allText, TextCheck.Find(allText, knownHits));
                     Check("Verlauf: Uhrzeiten bleiben, sensible Daten verschwinden", !cleaned.Contains("example") && !cleaned.Contains("sk-ant") && !cleaned.Contains("1234567") && System.Text.RegularExpressions.Regex.Matches(cleaned, @"(?m)^--- \d\d:\d\d:\d\d ---").Count == 2, cleaned.Replace("\r\n", " | "));
@@ -915,7 +967,7 @@ namespace Glut.Core
                 await Task.Delay(300);
                 CheckEnglish("Verlauf", Texts(historyEn));
                 historyEn.Close();
-                var textEn = new TextWindow("Password: hunter2x", new List<SensitiveHit>()) { ShowActivated = false };
+                var textEn = new TextWindow("Password: hunter2x", new List<SensitiveHit>(), "| a | b |\r\n| --- | --- |\r\n| c | d |") { ShowActivated = false };
                 textEn.Show();
                 textEn.CheckBeforeSend(-1);
                 await Task.Delay(300);
@@ -1020,6 +1072,30 @@ namespace Glut.Core
 
         private static bool SamePixels(BitmapSource a, BitmapSource b) =>
             a.PixelWidth == b.PixelWidth && a.PixelHeight == b.PixelHeight && Img.Pixels(a).AsSpan().SequenceEqual(Img.Pixels(b));
+
+        private static BitmapSource RenderTable()
+        {
+            string[][] rows = { new[] { "Artikel", "Menge", "Preis" }, new[] { "Roter Apfel", "35", "1,20 €" }, new[] { "Birne", "120", "14,90 €" }, new[] { "Pflaume", "48", "2,75 €" } };
+            const int w = 620, h = 220;
+            var dv = new DrawingVisual();
+            using (var dc = dv.RenderOpen())
+            {
+                dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, w, h));
+                var line = new Pen(Brushes.LightGray, 1);
+                for (int r = 0; r < rows.Length; r++)
+                {
+                    dc.DrawLine(line, new Point(20, 62.5 + r * 45), new Point(600, 62.5 + r * 45));
+                    for (int c = 0; c < 3; c++)
+                    {
+                        var ft = new FormattedText(rows[r][c], System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 20, Brushes.Black, 1.0);
+                        dc.DrawText(ft, new Point(c == 0 ? 30 : (c == 1 ? 360 : 580) - ft.Width, 25 + r * 45)); // Zahlen rechtsbündig
+                    }
+                }
+            }
+            var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+            rtb.Render(dv);
+            return FromBgra(w, h, Img.Pixels(new FormatConvertedBitmap(rtb, PixelFormats.Bgra32, null, 0)));
+        }
 
         private static BitmapSource RenderSample()
         {

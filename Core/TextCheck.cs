@@ -62,7 +62,27 @@ namespace Glut.Core
                     merged[^1] = merged[^1] with { End = Math.Max(merged[^1].End, h.End) };
                 else merged.Add(h);
             }
-            return merged;
+            return merged.SelectMany(h => SplitAtCells(text, h)).ToList();
+        }
+
+        /// <summary>Ein Fund, der über Tabellenzellen reicht, wird je Zelle ersetzt; die Trennstriche bleiben stehen.</summary>
+        private static IEnumerable<TextHit> SplitAtCells(string text, TextHit hit)
+        {
+            int from = text.LastIndexOf('\n', Math.Max(0, hit.Start - 1)) + 1;
+            if (hit.Start == 0) from = 0;
+            if (!text.AsSpan(from).TrimStart().StartsWith("|")) { yield return hit; yield break; }
+            TextHit piece = null;
+            foreach (Match w in Regex.Matches(text[hit.Start..hit.End], @"\S+"))
+            {
+                int s = hit.Start + w.Index, e = s + w.Length;
+                if (w.Value == "|")
+                {
+                    if (piece != null) yield return piece;
+                    piece = null;
+                }
+                else piece = piece == null ? hit with { Start = s, End = e } : piece with { End = e };
+            }
+            if (piece != null) yield return piece;
         }
 
         /// <summary>Ersetzt die Funde (nach Position sortiert, ohne Überschneidungen) durch Platzhalter.</summary>

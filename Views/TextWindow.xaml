@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:c="clr-namespace:Glut.Core"
-        Title="{c:Tr 'Glut – Erkannter Text', 'Glut – Recognized text'}" Width="720" Height="480" MinWidth="600" MinHeight="300"
+        Title="{c:Tr 'Glut – Erkannter Text', 'Glut – Recognized text'}" Width="820" Height="480" MinWidth="780" MinHeight="300"
         WindowStartupLocation="CenterScreen" Style="{StaticResource GlutWindow}">
     <DockPanel>
         <!-- Kopfzeile im Tab-Stil -->
@@ -12,6 +12,10 @@
                     <TextBlock Text="text.txt" FontFamily="{StaticResource Mono}" FontSize="12"/>
                 </Border>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,8,0">
+                    <Button x:Name="BtnTable" Style="{StaticResource ToolAction}" Content="{c:Tr 'als tabelle', 'as table'}" Click="OnTable"
+                            ToolTip="{c:Tr 'Den Text als Tabelle anordnen, wie im Bild. KIs verstehen dieses Format (Markdown).', 'Arrange the text as a table, as in the image. AIs understand this format (Markdown).'}"/>
+                    <Button x:Name="BtnExcel" Style="{StaticResource ToolAction}" Content="{c:Tr 'für excel kopieren', 'copy for excel'}" Click="OnExcel"
+                            ToolTip="{c:Tr 'Nur die Tabelle kopieren. In Excel oder einer anderen Tabelle mit Strg+V einfügen.', 'Copy the table only. Paste it into Excel or another spreadsheet with Ctrl+V.'}"/>
                     <Button Style="{StaticResource ToolAction}" Content="{c:Tr 'zeilen verbinden', 'join lines'}" Click="OnJoin"
                             ToolTip="{c:Tr 'Umbrüche entfernen, Leerzeilen bleiben. Gilt für die Auswahl, sonst für den ganzen Text.', 'Remove line breaks, blank lines stay. Applies to the selection, otherwise to the whole text.'}"/>
                     <Button Style="{StaticResource ToolAction}" Content="{c:Tr 'sensible daten ersetzen', 'replace sensitive data'}" Click="OnReplace"

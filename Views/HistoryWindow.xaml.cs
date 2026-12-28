@@ -124,20 +124,24 @@ namespace Glut.Views
         }
 
         /// <summary>Text der ausgewählten Screenshots, ältester zuerst; bei mehreren steht über jedem die Uhrzeit.</summary>
-        internal async Task<(string Text, List<SensitiveHit> Known)> ReadSelected()
+        internal async Task<RecognizedText> ReadSelected()
         {
             var shots = SelectedIds.Select(History.Find).Where(s => s != null).OrderBy(s => s.At).ThenBy(s => s.Id).Select(s => (s.At, s.Image)).ToList();
             var parts = new List<string>();
+            var tables = new List<string>();
+            bool anyTable = false;
             var known = new List<SensitiveHit>();
             foreach (var (at, image) in shots)
             {
-                var lines = await Ocr.RecognizeAsync(image);
-                var text = Ocr.ToText(lines);
-                if (string.IsNullOrWhiteSpace(text)) continue;
-                known.AddRange(Ocr.FindSensitive(lines));
-                parts.Add(shots.Count > 1 ? $"--- {at:HH:mm:ss} ---\r\n{text}" : text);
+                var read = RecognizedText.From(await Ocr.RecognizeAsync(image));
+                if (string.IsNullOrWhiteSpace(read.Text)) continue;
+                known.AddRange(read.Known);
+                anyTable |= read.Table != null;
+                var head = shots.Count > 1 ? $"--- {at:HH:mm:ss} ---\r\n" : "";
+                parts.Add(head + read.Text);
+                tables.Add(head + (read.Table ?? read.Text));
             }
-            return (string.Join("\r\n\r\n", parts), known);
+            return new RecognizedText(string.Join("\r\n\r\n", parts), known, anyTable ? string.Join("\r\n\r\n", tables) : null);
         }
 
         private async void OnText(object sender, RoutedEventArgs e)
@@ -145,9 +149,9 @@ namespace Glut.Views
             IsEnabled = false;
             try
             {
-                var (text, known) = await ReadSelected();
-                if (text.Length == 0) Toast.Show(Lang.T("Texterkennung", "Text recognition"), Lang.T("Kein Text gefunden.", "No text found."), ToastKind.Error, 5);
-                else App.OpenText(text, known);
+                var read = await ReadSelected();
+                if (read.Text.Length == 0) Toast.Show(Lang.T("Texterkennung", "Text recognition"), Lang.T("Kein Text gefunden.", "No text found."), ToastKind.Error, 5);
+                else App.OpenText(read);
             }
             catch (Exception ex)
             {

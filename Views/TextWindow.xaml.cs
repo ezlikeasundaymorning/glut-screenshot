@@ -20,12 +20,16 @@ namespace Glut.Views
         /// <summary>Vorlage, mit der nach der Entscheidung in der Hinweisleiste gesendet wird.</summary>
         private int? _pendingTemplate;
 
-        public TextWindow(string text, List<SensitiveHit> known)
+        private readonly string _table; // derselbe Text mit Tabelle, null = keine erkannt
+        private bool _replaced;         // sensible Daten wurden schon ersetzt; die Tabelle darf sie nicht zurückbringen
+
+        public TextWindow(string text, List<SensitiveHit> known, string table = null)
         {
             InitializeComponent();
             Icon = AppIcon.WindowIcon;
             SourceInitialized += (_, _) => Native.UseDarkTitleBar(new WindowInteropHelper(this).Handle);
             _known = known;
+            _table = table;
             Box.IsUndoEnabled = false; // der Anfangstext soll sich nicht wegrückgängigmachen lassen
             Box.Text = _handedOver = text;
             Box.IsUndoEnabled = true;
@@ -43,6 +47,9 @@ namespace Glut.Views
         private void OnTextChanged(object sender, TextChangedEventArgs e)
         {
             SetPending(null); // die Hinweisleiste gehört zum vorigen Stand
+            bool isTable = OcrTable.ToTabs(Box.Text) != null;
+            BtnTable.Visibility = _table != null && !isTable ? Visibility.Visible : Visibility.Collapsed;
+            BtnExcel.Visibility = _table != null || isTable ? Visibility.Visible : Visibility.Collapsed;
             int words = Box.Text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Length;
             Status.Text = Lang.T($"{words} Wörter · {Box.Text.Length} Zeichen", $"{words} words · {Box.Text.Length} characters");
         }
@@ -63,6 +70,45 @@ namespace Glut.Views
         {
             Box.Select(start, length);
             Box.SelectedText = text;
+        }
+
+        private void OnTable(object sender, RoutedEventArgs e)
+        {
+            bool edited = Box.Text != _handedOver;
+            ShowTable();
+            Toast.Show(Lang.T("Als Tabelle", "As a table"), edited
+                ? Lang.T("Die Tabelle kommt frisch aus dem Bild. Strg+Z bringt deinen Text zurück.", "The table comes straight from the image. Ctrl+Z brings your text back.")
+                : Lang.T("Strg+Z zeigt wieder den normalen Text.", "Ctrl+Z shows the plain text again."), ToastKind.Success, 4);
+            Box.Focus();
+        }
+
+        internal void ShowTable()
+        {
+            if (_table == null) return;
+            bool unchanged = Box.Text == _handedOver;
+            Put(0, Box.Text.Length, _table);
+            Box.Select(0, 0);
+            if (_replaced) ReplaceSensitive();
+            else if (unchanged) _handedOver = Box.Text; // nur umgeformt: beim Schließen geht nichts verloren
+        }
+
+        private void OnExcel(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var tabs = TableForExcel();
+                if (tabs == null) return;
+                PrivateClipboard.Retry(() => Clipboard.SetText(tabs));
+                Toast.Show(Lang.T("Tabelle kopiert", "Table copied"), Lang.T("In Excel eine Zelle anklicken und mit Strg+V einfügen.", "Click a cell in Excel and paste with Ctrl+V."), ToastKind.Success, 4);
+            }
+            catch (Exception ex) { Toast.Show(Lang.T("Fehler", "Error"), ex.Message, ToastKind.Error, 6); }
+        }
+
+        /// <summary>Kopiert wird, was im Fenster steht. Steht dort noch keine Tabelle, wird sie erst angezeigt.</summary>
+        internal string TableForExcel()
+        {
+            if (OcrTable.ToTabs(Box.Text) == null) ShowTable();
+            return OcrTable.ToTabs(Box.Text);
         }
 
         private void OnJoin(object sender, RoutedEventArgs e) { JoinLines(); Box.Focus(); }
@@ -96,6 +142,7 @@ namespace Glut.Views
                 var hits = TextCheck.Find(Box.Text, _known);
                 if (hits.Count == 0) break;
                 total += hits.Count;
+                _replaced = true;
                 Put(0, Box.Text.Length, TextCheck.Replace(Box.Text, hits));
                 Box.Select(0, 0);
             }

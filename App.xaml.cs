@@ -441,7 +441,13 @@ namespace Glut
                 {
                     var lines = await Ocr.RecognizeAsync(img);
                     var hits = Settings.CheckSensitiveBeforeSend ? Ocr.FindSensitive(lines) : new List<SensitiveHit>();
-                    if (hits.Count == 0) { text = Ocr.ToText(lines); break; }
+                    if (hits.Count == 0)
+                    {
+                        // Tabellen als Tabelle, außer es käme erst durch die neue Anordnung etwas Sensibles zum Vorschein
+                        text = OcrTable.Find(lines)?.ToMarkdown();
+                        if (text == null || Settings.CheckSensitiveBeforeSend && TextCheck.Find(text).Count > 0) text = Ocr.ToText(lines);
+                        break;
+                    }
                     if (pass == 3) throw new InvalidOperationException(Lang.T("Sensible Stellen ließen sich nicht vollständig schwärzen.", "Sensitive parts could not be redacted completely."));
                     img = Img.FillBlack(img, hits.Select(h => h.Box));
                     redacted += hits.Count;
@@ -653,15 +659,18 @@ namespace Glut
             try
             {
                 var lines = await Ocr.RecognizeAsync(img);
-                var text = Ocr.ToText(lines);
+                var read = RecognizedText.From(lines);
+                var text = read.Text;
                 if (string.IsNullOrWhiteSpace(text))
                     toast.Update(Lang.T("Texterkennung", "Text recognition"), Lang.T("Kein Text gefunden.", "No text found."), ToastKind.Error);
                 else
                 {
                     PrivateClipboard.Retry(() => Clipboard.SetText(text));
                     toast.Update(Lang.T("Text kopiert", "Text copied"),
-                        (text.Length > 140 ? text[..140] + " …" : text) + "\n\n" + Lang.T("→ Hier klicken: bearbeiten oder als Text senden", "→ Click here: edit or send as text"),
-                        ToastKind.Success, () => OpenText(text, Ocr.FindSensitive(lines)));
+                        (text.Length > 140 ? text[..140] + " …" : text) + "\n\n" + (read.Table != null
+                            ? Lang.T("→ Tabelle erkannt. Hier klicken: als Tabelle senden oder nach Excel kopieren", "→ Table found. Click here: send it as a table or copy it for Excel")
+                            : Lang.T("→ Hier klicken: bearbeiten oder als Text senden", "→ Click here: edit or send as text")),
+                        ToastKind.Success, () => OpenText(read));
                 }
             }
             catch (Exception ex)
@@ -672,9 +681,9 @@ namespace Glut
             toast.CloseAfter(8);
         }
 
-        public static void OpenText(string text, List<SensitiveHit> known)
+        public static void OpenText(RecognizedText read)
         {
-            var w = new TextWindow(text, known);
+            var w = new TextWindow(read.Text, read.Known, read.Table);
             w.Show();
             w.Activate();
         }

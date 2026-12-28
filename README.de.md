@@ -80,6 +80,9 @@ Höchstens 64 Megapixel; bei animierten Bildern nur das erste Bild.
 Ein Klick auf die Meldung öffnet ihn im **Textfenster**. Dort kannst du ihn verbessern, umbrochene Zeilen verbinden, alles kopieren oder den Text
 ohne Bild an deine KI senden (Strg+Eingabe), auch mit Vorlage. „Text“ im Verlauf liest mehrere ausgewählte Screenshots auf einmal.
 
+**Tabellen:** Findet Glut eine Tabelle, bietet das Textfenster auch „als tabelle“ (Zeilen und Spalten wie im Bild, als Markdown für deine KI) und „für excel kopieren“
+(mit Strg+V einfügen, ein Wert pro Zelle). Glut richtet sich nach den Abständen zwischen den Wörtern. Sehr enge Spalten oder mehrzeilige Zellen musst du eventuell kurz nachbessern.
+
 „Sensible daten ersetzen“ macht aus E-Mails, Passwörtern und deinen eigenen Begriffen Platzhalter wie `[E-Mail]`; Strg+Z macht es rückgängig.
 Vor dem Senden prüft Glut den Text wie ein Bild und fragt bei Funden nach. Beim Kopieren wird nicht geprüft.
 

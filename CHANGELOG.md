@@ -1,6 +1,14 @@
 # Changelog / Änderungen
 
-## 1.4.0
+## 1.5.0
+
+### New / Neu
+- **EN:** Tables: if the recognized text contains a table, click the message and choose "as table". Rows and columns are then arranged as in the image, ready to send to your AI (Markdown). "Copy for Excel" puts only the table in the clipboard, so it lands in separate cells.
+- **EN:** Claude also gets tables as tables when it reads the text of a screenshot (MCP).
+- **DE:** Tabellen: Enthält der erkannte Text eine Tabelle, klick auf die Meldung und wähle „als tabelle“. Zeilen und Spalten stehen dann wie im Bild und lassen sich so an die KI senden (Markdown). „Für excel kopieren“ kopiert nur die Tabelle, sie landet in einzelnen Zellen.
+- **DE:** Auch Claude bekommt Tabellen als Tabelle, wenn es den Text eines Screenshots liest (MCP).
+
+## 1.4.0 (2026-12-28)
 
 ### New / Neu
 - **EN:** Change annotations after drawing them: pick "move" (9), click an annotation and drag its handles to resize it or to move one end of a line or arrow. Hold Shift for squares, circles and straight lines.
