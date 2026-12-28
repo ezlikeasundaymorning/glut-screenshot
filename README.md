@@ -67,6 +67,9 @@ Ctrl+Z undo · Ctrl+Y redo · Del deletes the annotation selected with "move" ·
 Hold Shift while dragging for circles and squares, and for straight lines and arrows (45° steps).
 To change text you have placed, double-click it with "move" or click it with the text tool. The arrow keys move the selected annotation, 10 pixels at a time with Shift.
 
+**Change annotations later:** click one with "move" (9) and drag its handles to change its size or the ends of a line. Color and thickness at the top right then apply to it as well,
+and Ctrl+D duplicates it. Redaction bars always stay black, pixelated areas stay put. Glut remembers the last color you used.
+
 **Open existing images:** right-click the tray icon and choose "Open image from clipboard" (an image or a copied image file) or "Open image file …".
 You can then redact, annotate and send them like a screenshot. Glut only takes the pixels, so metadata such as the location of a phone photo is not passed on.
 Up to 64 megapixels; for animated images only the first frame.

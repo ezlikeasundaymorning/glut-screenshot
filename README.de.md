@@ -67,6 +67,9 @@ Strg+Z rückgängig · Strg+Y wiederholen · Entf löscht die mit „verschieben
 Umschalt beim Ziehen macht Kreise und Quadrate gleichmäßig und Linien und Pfeile gerade (45°-Schritte).
 Gesetzten Text änderst du per Doppelklick mit „verschieben“ oder per Klick mit dem Textwerkzeug. Pfeiltasten verschieben die ausgewählte Markierung, mit Umschalt um 10 Pixel.
 
+**Nachträglich ändern:** Mit „verschieben“ (9) eine Markierung anklicken und an den Griffen ziehen, um Größe oder Linienenden zu ändern. Farbe und Strichstärke rechts oben gelten dann auch für sie,
+und Strg+D verdoppelt sie. Schwärzungen bleiben immer schwarz, Verpixeltes bleibt fest. Glut merkt sich die zuletzt benutzte Farbe.
+
 **Vorhandene Bilder öffnen:** Rechtsklick auf das Tray-Symbol, dann „Bild aus Zwischenablage öffnen“ (ein Bild oder eine kopierte Bilddatei) oder „Bilddatei öffnen …“.
 Danach kannst du sie wie einen Screenshot schwärzen, beschriften und senden. Glut übernimmt nur die Bildpunkte, Metadaten wie der Aufnahmeort eines Handyfotos gehen also nicht mit.
 Höchstens 64 Megapixel; bei animierten Bildern nur das erste Bild.

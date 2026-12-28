@@ -136,6 +136,8 @@ namespace Glut.Core
         public DateTime? LastUpdateCheck { get; set; }
         /// <summary>Strichstärke im Editor: 0 = fein, 1 = mittel, 2 = kräftig.</summary>
         public int EditorSize { get; set; } = 1;
+        /// <summary>Zuletzt gewählte Farbe im Editor.</summary>
+        public string EditorColor { get; set; } = "#F28C28";
         /// <summary>An welche KI „Senden“ geht (Id aus <see cref="AiTargets.Known"/> oder „custom“).</summary>
         public string AiTargetId { get; set; } = "claude";
         public string CustomAiName { get; set; } = "";

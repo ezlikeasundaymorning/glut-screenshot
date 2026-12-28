@@ -33,6 +33,12 @@ namespace Glut.Views
         private Rectangle _selFrame;        // Rahmen um die Auswahl, gehört nicht zum Bild
         private Point _moveFrom;            // Position der Markierung beim Anfassen
         private bool _moving;
+        private readonly List<Rectangle> _grips = new(); // Griffe der Auswahl, gehören nicht zum Bild
+        private int _grip = -1;             // Griff, an dem gerade gezogen wird
+        private Point _anchor;              // gegenüberliegende Ecke oder anderes Ende, bleibt beim Ziehen fest
+
+        /// <summary>Endpunkte von Linie und Pfeil, damit sie sich später noch ändern lassen (steht im Tag des Pfads).</summary>
+        private sealed record LineMark(bool Arrow, Point A, Point B);
 
         private Point? _dragStart;
         private FrameworkElement _preview;
@@ -76,7 +82,11 @@ namespace Glut.Views
             foreach (var tb in ToolPanel.Children.OfType<ToggleButton>())
                 tb.Click += (s, _) => SelectTool((string)((ToggleButton)s).Tag);
             foreach (var sw in ((Panel)ColOrange.Parent).Children.OfType<RadioButton>())
+            {
                 sw.Checked += (s, _) => _color = ((RadioButton)s).Background;
+                sw.Click += (s, _) => ChangeColor(((RadioButton)s).Background); // auch beim schon gewählten Feld
+                if (sw.Background.ToString() == ColorId(App.Instance.Settings.EditorColor)) sw.IsChecked = true;
+            }
             var sizes = SizePanel.Children.OfType<RadioButton>().ToList();
             foreach (var dot in sizes) dot.Click += (s, _) => ChangeSize(sizes.IndexOf((RadioButton)s));
             SetSize(App.Instance.Settings.EditorSize);
@@ -154,6 +164,9 @@ namespace Glut.Views
             Zoom.ScaleX = Zoom.ScaleY = _zoom / _dpi;
             Zoomer.InvalidateMeasure(); // sonst rechnet das Layout mit der alten Größe weiter
             UpdateStatus();
+            if (_selected == null) return;
+            ShowSelectionHint();
+            PlaceFrame(); // Griffe bleiben auf dem Bildschirm gleich groß
         }
 
         private void OnWheel(object sender, MouseWheelEventArgs e)
@@ -199,7 +212,7 @@ namespace Glut.Views
 
         // ================= Werkzeuge =================
 
-        private void SelectTool(string tool)
+        internal void SelectTool(string tool)
         {
             CommitText();
             Deselect();
@@ -211,7 +224,7 @@ namespace Glut.Views
         }
 
         private IEnumerable<UIElement> Annotations() =>
-            Board.Children.OfType<UIElement>().Where(e => e != BaseImage && e != _preview && e != _selFrame && !(e is FrameworkElement fe && SuggestTag.Equals(fe.Tag)));
+            Board.Children.OfType<UIElement>().Where(e => e != BaseImage && e != _preview && e != _selFrame && !_grips.Contains(e) && !(e is FrameworkElement fe && SuggestTag.Equals(fe.Tag)));
 
         private State Current() => new(_base, Annotations().Select(e => (e, Canvas.GetLeft(e), Canvas.GetTop(e))).ToList());
 
@@ -269,7 +282,24 @@ namespace Glut.Views
 
         private double StrokeWidth => Math.Clamp(Math.Min(_base.PixelWidth, _base.PixelHeight) / 220.0, 3, 8) * new[] { 0.5, 1, 2 }[_size];
 
-        /// <summary>Gilt für neue Markierungen; vorhandene bleiben, wie sie sind.</summary>
+        private static string ColorId(string setting)
+        {
+            try { return ((Color)ColorConverter.ConvertFromString(setting)).ToString(); }
+            catch (Exception) { return ""; } // von Hand geänderte Einstellung: es bleibt bei Orange
+        }
+
+        /// <summary>Farbe für neue Markierungen und für die ausgewählte.</summary>
+        private void ChangeColor(Brush color)
+        {
+            _color = color;
+            Restyle(color, null);
+            var id = color.ToString();
+            if (ColorId(App.Instance.Settings.EditorColor) == id) return;
+            App.Instance.Settings.EditorColor = id;
+            App.Instance.Settings.Save();
+        }
+
+        /// <summary>Gilt für neue Markierungen. Eine ausgewählte ändert <see cref="Restyle"/>.</summary>
         internal void SetSize(int size)
         {
             _size = Math.Clamp(size, 0, 2);
@@ -279,6 +309,7 @@ namespace Glut.Views
         private void ChangeSize(int size)
         {
             SetSize(size);
+            Restyle(null, _size);
             if (App.Instance.Settings.EditorSize == _size) return;
             App.Instance.Settings.EditorSize = _size; // auch beim nächsten Screenshot
             App.Instance.Settings.Save();
@@ -300,6 +331,12 @@ namespace Glut.Views
             if (_tool == "step") { AddStep(p); return; }
             if (_tool == "move")
             {
+                if (GripAt(p) is >= 0 and var grip)
+                {
+                    BeginResize(grip, p);
+                    Board.CaptureMouse();
+                    return;
+                }
                 if (SelectAt(p))
                 {
                     if (e.ClickCount == 2 && _selected is TextBlock label)
@@ -341,14 +378,16 @@ namespace Glut.Views
         private static bool ShiftHeld => Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
 
         /// <summary>Mit Umschalt: Linien in 45°-Schritten, Rechteck und Ellipse gleichmäßig. Bleibt innerhalb des Bildes.</summary>
-        private Point Snap(Point p, bool shift)
+        private Point Snap(Point p, bool shift) => _dragStart is Point a ? Snap(a, p, _tool, shift) : p;
+
+        private Point Snap(Point a, Point p, string tool, bool shift)
         {
-            if (!shift || _dragStart is not Point a) return p;
+            if (!shift) return p;
             var v = p - a;
             double sx = v.X < 0 ? -1 : 1, sy = v.Y < 0 ? -1 : 1;
             double roomX = sx < 0 ? a.X : Board.Width - a.X, roomY = sy < 0 ? a.Y : Board.Height - a.Y;
             double side = Math.Min(Math.Max(Math.Abs(v.X), Math.Abs(v.Y)), Math.Min(roomX, roomY));
-            switch (_tool)
+            switch (tool)
             {
                 case "rect" or "ellipse":
                     return new Point(a.X + sx * side, a.Y + sy * side);
@@ -364,9 +403,14 @@ namespace Glut.Views
 
         private void OnBoardMove(object sender, MouseEventArgs e)
         {
-            if (_dragStart == null) return;
             var p = Clamp(e.GetPosition(Board));
-            if (_tool == "move") MoveTo(p - _dragStart.Value);
+            if (_dragStart == null)
+            {
+                if (_tool == "move") Board.Cursor = GripAt(p) >= 0 ? Cursors.Cross : Cursors.SizeAll;
+                return;
+            }
+            if (_grip >= 0) ResizeTo(p, ShiftHeld);
+            else if (_tool == "move") MoveTo(p - _dragStart.Value);
             else UpdatePreview(Snap(p, ShiftHeld));
         }
 
@@ -379,7 +423,7 @@ namespace Glut.Views
             }
             else if (_preview is Path path)
             {
-                path.Data = _tool == "line" ? new LineGeometry(_dragStart.Value, p) : ArrowGeometry(_dragStart.Value, p, StrokeWidth);
+                SetLine(path, new LineMark(_tool == "arrow", _dragStart.Value, p));
                 Canvas.SetLeft(path, 0); Canvas.SetTop(path, 0);
             }
             else Place(_preview, RectOf(_dragStart.Value, p));
@@ -488,6 +532,12 @@ namespace Glut.Views
             return new SolidColorBrush(Color.FromArgb(a, c.R, c.G, c.B));
         }
 
+        private static void SetLine(Path path, LineMark line)
+        {
+            path.Tag = line;
+            path.Data = line.Arrow ? ArrowGeometry(line.A, line.B, path.StrokeThickness) : new LineGeometry(line.A, line.B);
+        }
+
         private static Geometry ArrowGeometry(Point a, Point b, double th)
         {
             var v = b - a;
@@ -510,7 +560,8 @@ namespace Glut.Views
         internal double AddArrow(Point a, Point b)
         {
             PushUndo();
-            var path = new Path { Stroke = _color, Fill = _color, StrokeThickness = StrokeWidth, Data = ArrowGeometry(a, b, StrokeWidth) };
+            var path = new Path { Stroke = _color, Fill = _color, StrokeThickness = StrokeWidth };
+            SetLine(path, new LineMark(true, a, b));
             Canvas.SetLeft(path, 0); Canvas.SetTop(path, 0);
             Board.Children.Add(path);
             MarkDirty();
@@ -523,18 +574,31 @@ namespace Glut.Views
         private sealed class StepMark : Border
         {
             public int Number { get; init; }
+            public double FontBase { get; init; }
         }
 
         internal int AddStep(Point p)
         {
-            int number = Annotations().OfType<StepMark>().Select(s => s.Number).DefaultIfEmpty(0).Max() + 1;
-            double d = Math.Round(FontSizeForImage * 1.7);
-            var c = ((SolidColorBrush)_color).Color;
+            int number = NextStep;
+            var mark = MakeStep(number, _color, FontSizeForImage, p);
+            PushUndo();
+            Board.Children.Add(mark);
+            MarkDirty();
+            return number;
+        }
+
+        private int NextStep => Annotations().OfType<StepMark>().Select(s => s.Number).DefaultIfEmpty(0).Max() + 1;
+
+        private StepMark MakeStep(int number, Brush color, double fontSize, Point center)
+        {
+            double d = Math.Round(fontSize * 1.7);
+            var c = ((SolidColorBrush)color).Color;
             var ink = 0.299 * c.R + 0.587 * c.G + 0.114 * c.B > 140 ? Brushes.Black : Brushes.White; // lesbar auf jeder Farbe
             var mark = new StepMark
             {
                 Number = number,
-                Background = _color,
+                FontBase = fontSize,
+                Background = color,
                 BorderBrush = ink,
                 BorderThickness = new Thickness(Math.Max(1.5, d / 20)),
                 CornerRadius = new CornerRadius(d / 2),
@@ -544,16 +608,13 @@ namespace Glut.Views
                     Foreground = ink,
                     FontFamily = (FontFamily)FindResource("Mono"),
                     FontWeight = FontWeights.Bold,
-                    FontSize = FontSizeForImage * (number > 99 ? 0.65 : 0.95),
+                    FontSize = fontSize * (number > 99 ? 0.65 : 0.95),
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center
                 }
             };
-            PushUndo();
-            Place(mark, new Rect(p.X - d / 2, p.Y - d / 2, d, d));
-            Board.Children.Add(mark);
-            MarkDirty();
-            return number;
+            Place(mark, new Rect(center.X - d / 2, center.Y - d / 2, d, d));
+            return mark;
         }
 
         // ---- Auswählen, verschieben, löschen ----
@@ -567,7 +628,7 @@ namespace Glut.Views
                 b.Offset(x, y);
                 return b;
             }
-            return new Rect(x, y, el.ActualWidth, el.ActualHeight);
+            return new Rect(x, y, double.IsNaN(el.Width) ? el.ActualWidth : el.Width, double.IsNaN(el.Height) ? el.ActualHeight : el.Height);
         }
 
         /// <summary>Trifft der Klick die Markierung selbst? Bei Rahmen und Pfeilen zählt die Linie samt etwas Spielraum.</summary>
@@ -610,6 +671,12 @@ namespace Glut.Views
                 StatusText.ToolTip = Lang.T("Verpixelte Stellen lassen sich nicht verschieben, nur rückgängig machen.", "Pixelated areas cannot be moved, only undone.");
                 return false;
             }
+            Select(hit);
+            return true;
+        }
+
+        private void Select(FrameworkElement hit)
+        {
             _selected = hit;
             _selFrame = new Rectangle
             {
@@ -617,19 +684,196 @@ namespace Glut.Views
                 IsHitTestVisible = false
             };
             Board.Children.Add(_selFrame);
+            foreach (var _ in GripPoints(hit))
+            {
+                var g = new Rectangle { Fill = (Brush)FindResource("Text"), Stroke = (Brush)FindResource("Accent"), IsHitTestVisible = false };
+                _grips.Add(g);
+                Board.Children.Add(g);
+            }
             PlaceFrame();
-            StatusText.Text = hit is TextBlock
-                ? Lang.T("ausgewählt · Doppelklick = ändern · Entf = löschen", "selected · double-click = edit · Del = delete")
-                : Lang.T("ausgewählt · Pfeiltasten = verschieben · Entf = löschen", "selected · arrow keys = move · Del = delete");
-            return true;
+            ShowSelectionHint();
         }
 
-        private void PlaceFrame() => Place(_selFrame, Rect.Inflate(BoundsOf(_selected), 4, 4));
+        private void ShowSelectionHint()
+        {
+            StatusText.Text = _selected is TextBlock ? Lang.T("Doppelklick = Text ändern", "Double-click = edit text")
+                : _grips.Count > 0 ? Lang.T("Griffe ziehen = Größe", "Drag handles = size")
+                : Lang.T("ausgewählt", "selected");
+            StatusText.ToolTip = Lang.T("Pfeiltasten = verschieben, Strg+D = verdoppeln, Entf = löschen. Farbe und Strichstärke rechts oben gelten auch für die Auswahl.",
+                "Arrow keys = move, Ctrl+D = duplicate, Del = delete. Color and thickness at the top right also apply to the selection.");
+        }
+
+        /// <summary>So viele Bildpixel entsprechen einer Einheit auf dem Bildschirm.</summary>
+        private double ImagePerUnit => _dpi / _zoom;
+
+        private void PlaceFrame()
+        {
+            Place(_selFrame, Rect.Inflate(BoundsOf(_selected), 4, 4));
+            var points = GripPoints(_selected);
+            double size = 9 * ImagePerUnit;
+            for (int i = 0; i < _grips.Count; i++)
+            {
+                _grips[i].StrokeThickness = 1.5 * ImagePerUnit;
+                Place(_grips[i], new Rect(points[i].X - size / 2, points[i].Y - size / 2, size, size));
+            }
+        }
+
+        // ---- Nachträglich ändern ----
+        // Geändert wird immer eine Kopie, die das Original ersetzt. So findet „Rückgängig“ das Original unverändert wieder.
+
+        /// <summary>Griffe: beide Enden einer Linie oder die vier Ecken, reihum. Leer = feste Größe.</summary>
+        private static List<Point> GripPoints(FrameworkElement el)
+        {
+            var at = new Vector(Canvas.GetLeft(el), Canvas.GetTop(el));
+            if (el.Tag is LineMark line) return new() { line.A + at, line.B + at };
+            if (el is not (Rectangle or Ellipse)) return new();
+            var b = BoundsOf(el);
+            return new() { b.TopLeft, b.TopRight, b.BottomRight, b.BottomLeft };
+        }
+
+        private int GripAt(Point p)
+        {
+            if (_selected == null) return -1;
+            double reach = 9 * ImagePerUnit;
+            var points = GripPoints(_selected);
+            int best = -1;
+            for (int i = 0; i < points.Count; i++)
+                if ((points[i] - p).Length <= reach && (best < 0 || (points[i] - p).Length < (points[best] - p).Length)) best = i;
+            return best;
+        }
+
+        private void BeginResize(int grip, Point p)
+        {
+            var points = GripPoints(_selected);
+            _grip = grip;
+            _anchor = points[(grip + points.Count / 2) % points.Count];
+            _dragStart = p;
+        }
+
+        private void ResizeTo(Point p, bool shift)
+        {
+            if (_selected == null) return;
+            bool isLine = _selected.Tag is LineMark;
+            p = Snap(_anchor, p, isLine ? "line" : "rect", shift);
+            var r = RectOf(_anchor, p);
+            if (isLine ? (p - _anchor).Length < 6 : r.Width < 4 || r.Height < 4) return;
+            if (!_moving)
+            {
+                if ((p - _dragStart.Value).Length < 2) return; // reines Anklicken ändert nichts
+                PushUndo();
+                Swap(Copy(_selected, null, null));
+                _moving = true;
+            }
+            if (_selected.Tag is LineMark line)
+            {
+                var local = p - new Vector(Canvas.GetLeft(_selected), Canvas.GetTop(_selected));
+                SetLine((Path)_selected, _grip == 0 ? line with { A = local } : line with { B = local });
+            }
+            else Place(_selected, r);
+            PlaceFrame();
+        }
+
+        /// <summary>Ersetzt die Auswahl auf derselben Ebene und lässt sie ausgewählt.</summary>
+        private void Swap(FrameworkElement by)
+        {
+            int layer = Board.Children.IndexOf(_selected);
+            Board.Children.RemoveAt(layer);
+            Board.Children.Insert(layer, by);
+            _selected = by;
+        }
+
+        /// <summary>Schwarze Balken sind Schwärzungen und behalten ihre Farbe.</summary>
+        private static bool IsRedaction(FrameworkElement el) => el is Rectangle { Stroke: null, Fill: SolidColorBrush { Color.A: 255 } };
+
+        /// <summary>Kopie einer Markierung, wahlweise in anderer Farbe (<paramref name="color"/>) oder in der aktuellen Strichstärke.</summary>
+        private FrameworkElement Copy(FrameworkElement el, Brush color, int? size)
+        {
+            double stroke(double old) => size == null ? old : StrokeWidth;
+            FrameworkElement copy;
+            switch (el)
+            {
+                case StepMark s:
+                    return MakeStep(s.Number, color ?? s.Background, size == null ? s.FontBase : FontSizeForImage,
+                        new Point(Canvas.GetLeft(s) + s.Width / 2, Canvas.GetTop(s) + s.Height / 2));
+                case TextBlock t:
+                    copy = new TextBlock { Text = t.Text, Foreground = color ?? t.Foreground, FontFamily = t.FontFamily, FontSize = size == null ? t.FontSize : FontSizeForImage, Effect = t.Effect };
+                    break;
+                case Path p:
+                    var path = new Path
+                    {
+                        Stroke = color ?? p.Stroke, Fill = p.Fill == null ? null : color ?? p.Fill, StrokeThickness = stroke(p.StrokeThickness), Data = p.Data,
+                        StrokeStartLineCap = p.StrokeStartLineCap, StrokeEndLineCap = p.StrokeEndLineCap, StrokeLineJoin = p.StrokeLineJoin
+                    };
+                    if (p.Tag is LineMark line) SetLine(path, line); // die Pfeilspitze wächst mit der Strichstärke
+                    copy = path;
+                    break;
+                case Shape s:
+                    Shape shape = s is Ellipse ? new Ellipse() : new Rectangle();
+                    shape.Stroke = s.Stroke == null ? null : color ?? s.Stroke;
+                    shape.StrokeThickness = s.Stroke == null ? s.StrokeThickness : stroke(s.StrokeThickness);
+                    shape.Fill = s.Fill == null || color == null || IsRedaction(s) ? s.Fill : WithAlpha(color, 0x55);
+                    shape.Width = s.Width; shape.Height = s.Height;
+                    copy = shape;
+                    break;
+                default:
+                    throw new InvalidOperationException(el.GetType().Name);
+            }
+            Canvas.SetLeft(copy, Canvas.GetLeft(el)); Canvas.SetTop(copy, Canvas.GetTop(el));
+            return copy;
+        }
+
+        /// <summary>Gibt der ausgewählten Markierung eine andere Farbe oder die aktuelle Strichstärke.</summary>
+        internal void Restyle(Brush color, int? size)
+        {
+            if (_selected == null || _moving) return;
+            bool filled = _selected is Rectangle { Stroke: null };
+            if (color != null ? IsRedaction(_selected) : filled) return; // Schwärzung bleibt schwarz, Flächen haben keinen Strich
+            var copy = Copy(_selected, color, size);
+            PushUndo();
+            Swap(copy);
+            Board.UpdateLayout();
+            PlaceFrame();
+            _checked = false; // kleinere Schrift kann etwas freigeben → vor dem Senden neu prüfen
+            MarkDirty();
+        }
+
+        /// <summary>Verdoppelt die Auswahl etwas versetzt; eine Schrittnummer bekommt die nächste Zahl.</summary>
+        internal void Duplicate()
+        {
+            if (_selected == null || _moving) return;
+            var el = _selected;
+            var copy = el is StepMark s ? MakeStep(NextStep, s.Background, s.FontBase, new Point(Canvas.GetLeft(s) + s.Width / 2, Canvas.GetTop(s) + s.Height / 2)) : Copy(el, null, null);
+            // Nach rechts unten, am Bildrand in die andere Richtung
+            var b = BoundsOf(el);
+            const double step = 16;
+            Canvas.SetLeft(copy, Canvas.GetLeft(copy) + (b.Right + step > Board.Width ? -step : step));
+            Canvas.SetTop(copy, Canvas.GetTop(copy) + (b.Bottom + step > Board.Height ? -step : step));
+            PushUndo();
+            Deselect();
+            Board.Children.Add(copy);
+            Board.UpdateLayout();
+            Select(copy);
+            MarkDirty();
+        }
+
+        /// <summary>Für den Selbsttest: zieht wie mit der Maus an einem Griff der Auswahl.</summary>
+        internal bool DragGrip(Point from, Point to, bool shift = false)
+        {
+            int grip = GripAt(from);
+            if (grip < 0) return false;
+            BeginResize(grip, from);
+            ResizeTo(to, shift);
+            _dragStart = null;
+            EndMove();
+            return true;
+        }
 
         private void Deselect()
         {
             if (_selected == null) return;
             Board.Children.Remove(_selFrame);
+            foreach (var g in _grips) Board.Children.Remove(g);
+            _grips.Clear();
             _selected = null; _selFrame = null; _nudged = null;
             UpdateStatus();
         }
@@ -650,6 +894,7 @@ namespace Glut.Views
 
         private void EndMove()
         {
+            _grip = -1;
             if (!_moving) return;
             _moving = false;
             _checked = false; // unter einem verschobenen Balken kann etwas zum Vorschein kommen → vor dem Senden neu prüfen
@@ -793,6 +1038,7 @@ namespace Glut.Views
 
             foreach (var s in _suggestions) s.Rect.Visibility = Visibility.Hidden;
             if (_selFrame != null) _selFrame.Visibility = Visibility.Hidden;
+            foreach (var g in _grips) g.Visibility = Visibility.Hidden;
             Board.UpdateLayout();
             int w = _base.PixelWidth, h = _base.PixelHeight;
             // Nur die Markierungen zeichnen und auf die Originalpixel setzen: WPF verkleinert sehr lange Bilder sonst intern.
@@ -828,6 +1074,7 @@ namespace Glut.Views
             BaseImage.Visibility = Visibility.Visible;
             foreach (var s in _suggestions) s.Rect.Visibility = Visibility.Visible;
             if (_selFrame != null) _selFrame.Visibility = Visibility.Visible;
+            foreach (var g in _grips) g.Visibility = Visibility.Visible;
 
             var copy = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, pixels, w * 4);
             copy.Freeze();
@@ -1095,6 +1342,7 @@ namespace Glut.Views
                 case Key.Z when ctrl: Undo(); break;
                 case Key.Delete when _selected != null: DeleteSelected(); break;
                 case Key.Escape when _selected != null && !_moving: Deselect(); break;
+                case Key.D when ctrl: Duplicate(); break;
                 case Key.C when ctrl: Copy(); break;
                 case Key.S when ctrl: Save(null); break;
                 case Key.Enter when ctrl: OnSendClaude(this, null); break;

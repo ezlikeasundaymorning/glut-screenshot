@@ -1,6 +1,18 @@
 # Changelog / Änderungen
 
-## 1.3.0
+## 1.4.0
+
+### New / Neu
+- **EN:** Change annotations after drawing them: pick "move" (9), click an annotation and drag its handles to resize it or to move one end of a line or arrow. Hold Shift for squares, circles and straight lines.
+- **EN:** Color and thickness at the top right now also apply to the selected annotation. Redaction bars always stay black.
+- **EN:** Ctrl+D duplicates the selected annotation. A step number gets the next number.
+- **EN:** Two new colors, blue and black. Glut remembers the last color you used.
+- **DE:** Markierungen nachträglich ändern: „verschieben“ (9) wählen, eine Markierung anklicken und an den Griffen ziehen, für die Größe oder das Ende einer Linie oder eines Pfeils. Mit Umschalt werden Formen gleichmäßig und Linien gerade.
+- **DE:** Farbe und Strichstärke rechts oben gelten jetzt auch für die ausgewählte Markierung. Schwärzungen bleiben immer schwarz.
+- **DE:** Strg+D verdoppelt die ausgewählte Markierung. Eine Schrittnummer bekommt die nächste Zahl.
+- **DE:** Zwei neue Farben, Blau und Schwarz. Glut merkt sich die zuletzt benutzte Farbe.
+
+## 1.3.0 (2026-12-28)
 
 ### New / Neu
 - **EN:** Text window: after recognizing text (Ctrl+Shift+5 or "Aa copy text" in the editor), click the message to check and edit the text, then copy it or send it to your AI without the image.

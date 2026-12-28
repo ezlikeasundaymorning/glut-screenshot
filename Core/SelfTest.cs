@@ -438,6 +438,82 @@ namespace Glut.Core
                 Check("Text ändern: leerer Text löscht", Labels().Count == 0);
                 dr.Close();
 
+                // 5f3) Vorhandene Markierungen ändern
+                var ch = new EditorWindow(sample) { ShowActivated = false };
+                ch.Show();
+                await Task.Delay(300);
+                ch.SetZoom(1);
+                ch.SetSize(1);
+                Color At(int x, int y) => PixelAt(ch.Flatten(), x, y);
+                bool Changed(int x, int y) => At(x, y) != PixelAt(sample, x, y);
+                Brush blue = new SolidColorBrush(Color.FromRgb(0x4A, 0x9E, 0xFF));
+                bool IsBlue(int x, int y) { var c = At(x, y); return c.B > 200 && c.R < 120; }
+                ch.Draw("rect", false, new Point(560, 20), new Point(640, 80));
+                Check("Griffe: ohne Auswahl keine", !ch.DragGrip(new Point(640, 80), new Point(700, 120)));
+                ch.SelectAt(new Point(561, 50));
+                Check("Griffe: gehören nicht zum Bild", At(556, 16) == PixelAt(sample, 556, 16) && At(643, 83) == PixelAt(sample, 643, 83));
+                Check("Griffe: Ecke ziehen ändert die Größe", ch.DragGrip(new Point(640, 80), new Point(720, 120)) && Changed(719, 100) && Changed(561, 50) && !Changed(639, 50));
+                ch.Undo();
+                Check("Griffe: Rückgängig bringt die alte Größe", Changed(639, 50) && !Changed(719, 100));
+                ch.Redo();
+                Check("Griffe: Wiederholen", Changed(719, 100) && !Changed(639, 50));
+                ch.SelectAt(new Point(719, 100));
+                ch.DragGrip(new Point(560, 20), new Point(740, 180));
+                Check("Griffe: über die feste Ecke hinaus", Changed(721, 150) && Changed(739, 150) && !Changed(561, 50));
+                ch.DragGrip(new Point(740, 180), new Point(600, 130), shift: true);
+                Check("Griffe: mit Umschalt gleichmäßig", Changed(601, 180) && Changed(660, 239) && !Changed(660, 180));
+                ch.Restyle(blue, null);
+                Check("Farbe ändern: Rechteck wird blau", IsBlue(601, 180));
+                ch.Undo();
+                Check("Farbe ändern: Rückgängig", !IsBlue(601, 180) && Changed(601, 180));
+                ch.Undo(); ch.Undo(); ch.Undo(); ch.Undo();
+                Check("Ändern: Rückgängig bis zum leeren Bild", !ch.Board.Children.OfType<System.Windows.Shapes.Rectangle>().Any() && SamePixels(ch.Flatten(), sample));
+
+                ch.Draw("line", false, new Point(560, 40), new Point(640, 40));
+                ch.SelectAt(new Point(600, 40));
+                ch.Nudge(0, 10);
+                Check("Griffe: Ende einer verschobenen Linie", ch.DragGrip(new Point(640, 50), new Point(640, 130)) && Changed(600, 90) && !Changed(630, 50));
+                ch.Undo(); ch.Undo(); ch.Undo();
+                ch.AddArrow(new Point(560, 200), new Point(700, 200));
+                ch.SelectAt(new Point(600, 200));
+                bool thin = !Changed(600, 203);
+                ch.SetSize(2); ch.Restyle(null, 2);
+                Check("Strichstärke ändern: Pfeil wird kräftiger", thin && Changed(600, 202));
+                ch.Restyle(blue, null);
+                Check("Farbe ändern: Pfeil samt Spitze", IsBlue(600, 200) && IsBlue(692, 200));
+                ch.Undo(); ch.Undo(); ch.Undo();
+
+                ch.AddRedaction(new Rect(600, 40, 60, 40));
+                ch.SelectAt(new Point(630, 60));
+                ch.Restyle(blue, null); ch.Restyle(null, 0);
+                Check("Farbe ändern: Schwärzung bleibt schwarz", At(630, 60) == Colors.Black);
+                await ch.CheckBeforeSend(Img.Crop(sample, new Int32Rect(0, 200, 760, 80)), -1);
+                ch.DragGrip(new Point(660, 80), new Point(630, 60));
+                Check("Griffe: verkleinerte Schwärzung wird vor dem Senden neu geprüft", ch.NeedsCheck && At(610, 50) == Colors.Black && !Changed(650, 70));
+                ch.Undo(); ch.Undo();
+
+                ch.SetSize(1);
+                ch.AddStep(new Point(600, 60));
+                ch.SelectAt(new Point(600, 60));
+                ch.Duplicate();
+                Check("Verdoppeln: Schrittnummer zählt weiter", ch.AddStep(new Point(700, 60)) == 3 && Changed(616, 76 + 10));
+                ch.TypeText(new Point(560, 200), "Hallo");
+                ch.SelectAt(new Point(570, 200));
+                ch.Restyle(blue, null); ch.Duplicate();
+                Check("Verdoppeln: Text mit Farbe", ch.Board.Children.OfType<TextBlock>().Count(t => t.Text == "Hallo" && t.Foreground == blue) == 2);
+                ch.Draw("ellipse", false, new Point(660, 120), new Point(740, 180));
+                ch.SelectTool("move");
+                ch.SelectAt(new Point(700, 121));
+                ch.SetZoom(0.8);
+                await Task.Delay(100);
+                SaveWindow(ch, Path.Combine(outDir, "editor_griffe.png"));
+                ch.Draw("pen", false, new Point(480, 220), new Point(500, 240), new Point(520, 220), new Point(540, 240));
+                ch.SelectAt(new Point(500, 240));
+                Check("Griffe: Freihand hat keine, Farbe geht", !ch.DragGrip(new Point(480, 220), new Point(400, 220)));
+                ch.Restyle(blue, null);
+                Check("Farbe ändern: Freihand", IsBlue(490, 230));
+                ch.Close();
+
                 // 5g) Auswahl: Fenstererkennung und Lupe (ohne die Auswahl auf dem Bildschirm zu öffnen)
                 var wins = new[] { new Int32Rect(200, 40, 300, 200), new Int32Rect(0, 0, 760, 280) };
                 Check("Fenstererkennung: vorderstes Fenster gewinnt", SelectionOverlay.WindowAt(wins, new Point(250, 100)) == wins[0]);
