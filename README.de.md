@@ -66,7 +66,7 @@ aufnehmen, gibt es bewusst nicht: Sonst könnte ein anderes Programm oder eine K
 
 ## Editor
 
-Tasten 1–9 = Pfeil, Rechteck, Text, Marker, Verpixeln, Schwärzen, Zuschneiden, Schrittnummer, Verschieben · E = Kreis, L = Linie, F = Freihand ·
+Tasten 1–9 = Pfeil, Rechteck, Text, Marker, Verpixeln, Schwärzen, Zuschneiden, Schrittnummer, Verschieben · E = Kreis, L = Linie, F = Freihand, H = Hervorheben ·
 Strg+Z rückgängig · Strg+Y wiederholen · Entf löscht die mit „verschieben“ gewählte Markierung · Strg+C kopieren · Strg+S speichern · Strg+Eingabe an die KI · Strg+Mausrad Zoom.
 − / + ändert die Strichstärke (auch Text und Schrittnummern) in drei Stufen; Glut merkt sie sich.
 
@@ -75,6 +75,10 @@ Gesetzten Text änderst du per Doppelklick mit „verschieben“ oder per Klick 
 
 **Nachträglich ändern:** Mit „verschieben“ (9) eine Markierung anklicken und an den Griffen ziehen, um Größe oder Linienenden zu ändern. Farbe und Strichstärke rechts oben gelten dann auch für sie,
 und Strg+D verdoppelt sie. Schwärzungen bleiben immer schwarz, Verpixeltes bleibt fest. Glut merkt sich die zuletzt benutzte Farbe.
+
+**Hervorheben:** Zieh mit „hervorheben“ (H) über eine oder mehrere Stellen, und alles andere wird abgedunkelt. Abgedunkelter Text bleibt lesbar. Was niemand sehen soll, gehört geschwärzt.
+
+**Verkleinern:** „verkleinern“ macht das Bild kleiner, auf 75 oder 50 % oder auf eine feste Breite. Markierungen werden dabei Teil des Bildes, Strg+Z bringt alles zurück.
 
 **Vorhandene Bilder öffnen:** Rechtsklick auf das Tray-Symbol, dann „Bild aus Zwischenablage öffnen“ (ein Bild oder eine kopierte Bilddatei) oder „Bilddatei öffnen …“.
 Danach kannst du sie wie einen Screenshot schwärzen, beschriften und senden. Glut übernimmt nur die Bildpunkte, Metadaten wie der Aufnahmeort eines Handyfotos gehen also nicht mit.

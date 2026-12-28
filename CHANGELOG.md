@@ -1,6 +1,14 @@
 # Changelog / Änderungen
 
-## 1.8.0
+## 1.9.0
+
+### New / Neu
+- **EN:** Spotlight (H) in the editor: drag over what matters, and everything else is dimmed. Several areas are possible, and you can move and resize them later. Dimmed text stays readable, so redact what nobody should see.
+- **EN:** Resize an image in the editor, by percentage or to a fixed width, e.g. for a website or an email. Undo brings back the full resolution.
+- **DE:** Hervorheben (H) im Editor: Zieh über die wichtige Stelle, und alles andere wird abgedunkelt. Mehrere Stellen sind möglich, und du kannst sie später verschieben und in der Größe ändern. Abgedunkelter Text bleibt lesbar: Was niemand sehen soll, musst du schwärzen.
+- **DE:** Bild im Editor verkleinern, prozentual oder auf eine feste Breite, z. B. für eine Webseite oder E-Mail. Rückgängig bringt die volle Auflösung zurück.
+
+## 1.8.0 (2026-12-28)
 
 ### New / Neu
 - **EN:** Search the history: type a word and Glut shows only the screenshots that contain it. Glut reads the text when you search and keeps it in memory only. Text you redact later is no longer found.

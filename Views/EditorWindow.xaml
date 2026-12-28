@@ -95,6 +95,7 @@
                     <ToggleButton Style="{StaticResource ToolButton}" Tag="pen" Content="{c:Tr '✎ freihand', '✎ pen'}" ToolTip="{c:Tr 'Freihand zeichnen (F)', 'Draw freehand (F)'}"/>
                     <ToggleButton Style="{StaticResource ToolButton}" Tag="text" Content="T text" ToolTip="{c:Tr 'Text (3); Klick auf vorhandenen Text ändert ihn', 'Text (3); click existing text to change it'}"/>
                     <ToggleButton Style="{StaticResource ToolButton}" Tag="marker" Content="{c:Tr '▌ marker', '▌ highlight'}" ToolTip="{c:Tr 'Markieren (4)', 'Highlight (4)'}"/>
+                    <ToggleButton Style="{StaticResource ToolButton}" Tag="spot" Content="{c:Tr '◉ hervorheben', '◉ spotlight'}" ToolTip="{c:Tr 'Alles außer dieser Stelle abdunkeln (H), auch mehrere Stellen', 'Dim everything except this area (H), several areas are possible'}"/>
                     <ToggleButton Style="{StaticResource ToolButton}" Tag="pixel" Content="{c:Tr '▦ verpixeln', '▦ pixelate'}" ToolTip="{c:Tr 'Verpixeln (5)', 'Pixelate (5)'}"/>
                     <ToggleButton Style="{StaticResource ToolButton}" Tag="black" Content="{c:Tr '■ schwärzen', '■ redact'}" ToolTip="{c:Tr 'Schwärzen (6)', 'Redact (6)'}"/>
                     <ToggleButton Style="{StaticResource ToolButton}" Tag="crop" Content="{c:Tr '⌗ zuschneiden', '⌗ crop'}" ToolTip="{c:Tr 'Zuschneiden (7)', 'Crop (7)'}"/>
@@ -105,6 +106,7 @@
                     <Button Style="{StaticResource ToolAction}" Content="{c:Tr '↷ wiederholen', '↷ redo'}" Click="OnRedo" ToolTip="{c:Tr 'Strg+Y', 'Ctrl+Y'}"/>
                     <Button Style="{StaticResource ToolAction}" Content="{c:Tr '⌕ sensible daten', '⌕ sensitive data'}" Click="OnScanSensitive" ToolTip="{c:Tr 'E-Mail, IBAN, Telefon, Passwörter, API-Schlüssel und eigene Begriffe suchen', 'Find emails, IBANs, phone numbers, passwords, API keys and your own terms'}"/>
                     <Button Style="{StaticResource ToolAction}" Content="{c:Tr 'Aa text kopieren', 'Aa copy text'}" Click="OnOcr" ToolTip="{c:Tr 'Text im Bild erkennen und kopieren. Ein Klick auf die Meldung danach öffnet ihn zum Bearbeiten.', 'Recognize and copy the text in the image. Click the message afterwards to edit it.'}"/>
+                    <Button x:Name="BtnScale" Style="{StaticResource ToolAction}" Content="{c:Tr '⤡ verkleinern', '⤡ resize'}" Click="OnScaleMenu" ToolTip="{c:Tr 'Bild verkleinern, z. B. für eine Webseite oder E-Mail', 'Make the image smaller, e.g. for a website or an email'}"/>
                     <Button Style="{StaticResource ToolAction}" Content="{c:Tr '⇱ anheften', '⇱ pin'}" Click="OnPin" ToolTip="{c:Tr 'Als kleines Fenster über allen anderen anzeigen (P)', 'Show as a small window on top of all others (P)'}"/>
                 </WrapPanel>
             </DockPanel>

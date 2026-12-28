@@ -67,7 +67,7 @@ a selection are left out on purpose: otherwise another program, or an AI with te
 
 ## Editor
 
-Keys 1–9 = arrow, rectangle, text, highlighter, pixelate, redact, crop, step number, move · E = ellipse, L = line, F = freehand pen ·
+Keys 1–9 = arrow, rectangle, text, highlighter, pixelate, redact, crop, step number, move · E = ellipse, L = line, F = freehand pen, H = spotlight ·
 Ctrl+Z undo · Ctrl+Y redo · Del deletes the annotation selected with "move" · Ctrl+C copy · Ctrl+S save · Ctrl+Enter send to your AI · Ctrl+mouse wheel zoom.
 − / + changes the line thickness (also text and step numbers) in three steps; Glut remembers it.
 
@@ -76,6 +76,10 @@ To change text you have placed, double-click it with "move" or click it with the
 
 **Change annotations later:** click one with "move" (9) and drag its handles to change its size or the ends of a line. Color and thickness at the top right then apply to it as well,
 and Ctrl+D duplicates it. Redaction bars always stay black, pixelated areas stay put. Glut remembers the last color you used.
+
+**Spotlight:** drag over one or more areas with "spotlight" (H), and everything else is dimmed. Dimmed text stays readable, so use "redact" for anything nobody should see.
+
+**Resize:** "resize" makes the image smaller, to 75 or 50 % or to a fixed width. Annotations become part of the image; Ctrl+Z brings everything back.
 
 **Open existing images:** right-click the tray icon and choose "Open image from clipboard" (an image or a copied image file) or "Open image file …".
 You can then redact, annotate and send them like a screenshot. Glut only takes the pixels, so metadata such as the location of a phone photo is not passed on.

@@ -705,6 +705,62 @@ namespace Glut.Core
                 Check("Farbe ändern: Freihand", IsBlue(490, 230));
                 ch.Close();
 
+                // 5f4) Hervorheben und Verkleinern
+                var sp = new EditorWindow(sample) { ShowActivated = false };
+                sp.Show();
+                await Task.Delay(300);
+                sp.SetZoom(1);
+                Color Now(int x, int y) => PixelAt(sp.Flatten(), x, y);
+                bool Bright(int x, int y) => Now(x, y) == PixelAt(sample, x, y);
+                bool Dimmed(int x, int y) => PixelAt(sample, x, y).G > 240 && Now(x, y).G is > 90 and < 140;
+                sp.Draw("spot", false, new Point(560, 20), new Point(640, 100));
+                Check("Hervorheben: Stelle bleibt hell, der Rest wird dunkler", Bright(600, 60) && Bright(562, 22) && Dimmed(550, 60) && Dimmed(700, 200) && Dimmed(2, 2));
+                sp.Draw("spot", false, new Point(620, 60), new Point(720, 140));
+                Check("Hervorheben: mehrere Stellen, auch überlappend", Bright(600, 60) && Bright(630, 80) && Bright(700, 120) && Dimmed(700, 40));
+                sp.AddRedaction(new Rect(660, 80, 20, 20));
+                sp.AddRedaction(new Rect(560, 200, 40, 40));
+                Check("Hervorheben: Schwärzungen bleiben schwarz und anklickbar", Now(670, 90) == Colors.Black && Now(580, 220) == Colors.Black && sp.SelectAt(new Point(670, 90)) && sp.DragGrip(new Point(680, 100), new Point(690, 110)));
+                sp.Undo();
+                sp.SelectTool("move");
+                sp.SelectAt(new Point(600, 40));
+                sp.Restyle(blue, null); sp.Restyle(null, 2);
+                Check("Hervorheben: Farbe und Strichstärke ändern nichts", Bright(600, 40));
+                sp.MoveSelected(new Vector(0, 140));
+                Check("Hervorheben: verschieben", Dimmed(600, 40) && Bright(620, 230));
+                sp.DragGrip(new Point(640, 240), new Point(660, 260));
+                Check("Hervorheben: Griffe ändern die Größe", Bright(655, 255) && Dimmed(670, 255));
+                sp.Duplicate();
+                Check("Hervorheben: verdoppeln", Bright(670, 270));
+                SaveWindow(sp, Path.Combine(outDir, "editor_hervorheben.png"));
+                for (int i = 0; i < 7; i++) sp.Undo(); sp.Board.UpdateLayout();
+                Check("Hervorheben: Rückgängig bis zum Original", SamePixels(sp.Flatten(), sample) && sp.Board.Children.Count == 1, $"{sp.Board.Children.Count} Elemente");
+                sp.Redo();
+                Check("Hervorheben: Wiederholen", Bright(600, 60) && Dimmed(550, 60));
+                Check("Hervorheben: Prüfung sieht das helle Bild", SamePixels(sp.Flatten(dim: false), sample) && Dimmed(550, 60));
+                if (ocr)
+                {
+                    Check("Hervorheben: sensible Daten werden auch abgedunkelt gefunden", Ocr.FindSensitive(await Ocr.RecognizeAsync(sp.Flatten())).Count >= hits.Count);
+                    var night = Img.Pixels(sample);
+                    for (int i = 0; i < night.Length; i++) if (i % 4 != 3) night[i] = (byte)(255 - night[i]);
+                    var dark = new EditorWindow(FromBgra(sample.PixelWidth, sample.PixelHeight, night)) { ShowActivated = false };
+                    dark.Show();
+                    dark.Draw("spot", false, new Point(560, 20), new Point(640, 100));
+                    Check("Hervorheben: auch auf dunklem Grund", Ocr.FindSensitive(await Ocr.RecognizeAsync(dark.Flatten())).Count >= hits.Count);
+                    dark.Close();
+                }
+                Save(sp.Flatten(), Path.Combine(outDir, "hervorheben.png"));
+
+                Check("Verkleinern: Auswahl je nach Breite", EditorWindow.ScaleChoices(760).Count == 2 && EditorWindow.ScaleChoices(1300).Select(c => c.Width).SequenceEqual(new[] { 975, 650, 1200, 800 }));
+                sp.ScaleToWidth(380);
+                var half = sp.Flatten();
+                Check("Verkleinern: halbe Größe samt Markierung", half.PixelWidth == 380 && half.PixelHeight == 140 && PixelAt(half, 300, 30) == PixelAt(sample, 600, 60) && PixelAt(half, 270, 30).G is > 90 and < 140);
+                sp.ScaleToWidth(900);
+                Check("Verkleinern: vergrößert nie", sp.Flatten().PixelWidth == 380);
+                sp.Undo();
+                Check("Verkleinern: Rückgängig bringt die volle Auflösung", sp.Flatten().PixelWidth == 760 && Bright(600, 60) && Dimmed(550, 60));
+                sp.CropTo(new Int32Rect(540, 0, 200, 200));
+                Check("Hervorheben: Zuschneiden behält die Abdunklung", Now(60, 60) == PixelAt(sample, 600, 60) && Now(5, 60).G is > 90 and < 140 && sp.Board.Children.Count == 1);
+                sp.Close();
                 // 5g) Auswahl: Fenstererkennung und Lupe (ohne die Auswahl auf dem Bildschirm zu öffnen)
                 var wins = new[] { new Int32Rect(200, 40, 300, 200), new Int32Rect(0, 0, 760, 280) };
                 Check("Fenstererkennung: vorderstes Fenster gewinnt", SelectionOverlay.WindowAt(wins, new Point(250, 100)) == wins[0]);

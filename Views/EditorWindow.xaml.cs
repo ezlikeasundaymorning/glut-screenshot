@@ -58,7 +58,7 @@ namespace Glut.Views
 
         private static Dictionary<string, string> ToolNames => new()
         {
-            ["arrow"] = Lang.T("pfeil", "arrow"), ["rect"] = Lang.T("rechteck", "rectangle"), ["ellipse"] = Lang.T("kreis", "ellipse"), ["line"] = Lang.T("linie", "line"), ["pen"] = Lang.T("freihand", "pen"), ["text"] = "text", ["marker"] = Lang.T("marker", "highlight"),
+            ["arrow"] = Lang.T("pfeil", "arrow"), ["rect"] = Lang.T("rechteck", "rectangle"), ["ellipse"] = Lang.T("kreis", "ellipse"), ["line"] = Lang.T("linie", "line"), ["pen"] = Lang.T("freihand", "pen"), ["text"] = "text", ["marker"] = Lang.T("marker", "highlight"), ["spot"] = Lang.T("hervorheben", "spotlight"),
             ["pixel"] = Lang.T("verpixeln", "pixelate"), ["black"] = Lang.T("schwärzen", "redact"), ["crop"] = Lang.T("zuschneiden", "crop"),
             ["step"] = Lang.T("schritt", "step"), ["move"] = Lang.T("verschieben", "move")
         };
@@ -98,6 +98,7 @@ namespace Glut.Views
             Board.LostMouseCapture += (_, _) => CancelDrag(); // z. B. Fensterwechsel mitten im Ziehen
             PreviewKeyDown += OnKey;
             Scroller.PreviewMouseWheel += OnWheel;
+            Board.LayoutUpdated += (_, _) => UpdateDim();
 
             SourceInitialized += (_, _) =>
             {
@@ -224,7 +225,7 @@ namespace Glut.Views
         }
 
         private IEnumerable<UIElement> Annotations() =>
-            Board.Children.OfType<UIElement>().Where(e => e != BaseImage && e != _preview && e != _selFrame && !_grips.Contains(e) && !(e is FrameworkElement fe && SuggestTag.Equals(fe.Tag)));
+            Board.Children.OfType<UIElement>().Where(e => e != BaseImage && e != _dim && e != _preview && e != _selFrame && !_grips.Contains(e) && !(e is FrameworkElement fe && SuggestTag.Equals(fe.Tag)));
 
         private State Current() => new(_base, Annotations().Select(e => (e, Canvas.GetLeft(e), Canvas.GetTop(e))).ToList());
 
@@ -367,6 +368,7 @@ namespace Glut.Views
                 "rect" => new Rectangle { Stroke = _color, StrokeThickness = StrokeWidth },
                 "marker" => new Rectangle { Fill = WithAlpha(_color, 0x55) },
                 "black" => new Rectangle { Fill = Brushes.Black },
+                "spot" => new Rectangle { Fill = Brushes.Transparent, Tag = SpotTag },
                 _ => new Rectangle { Stroke = (Brush)FindResource("Accent"), StrokeThickness = 1.5, StrokeDashArray = new DoubleCollection { 5, 3 }, Fill = new SolidColorBrush(Color.FromArgb(0x22, 0xF2, 0x8C, 0x28)) }
             };
             if (_penLine != null)
@@ -468,7 +470,7 @@ namespace Glut.Views
 
                 default:
                     PushUndo();
-                    Board.Children.Add(preview);
+                    AddMark(preview);
                     break;
             }
             MarkDirty();
@@ -501,12 +503,17 @@ namespace Glut.Views
 
         internal void CropTo(Int32Rect ir)
         {
-            var flat = Flatten();
+            ReplaceBase(Img.Crop(Flatten(), ir));
+        }
+
+        /// <summary>Neues Grundbild, in dem alle Markierungen schon enthalten sind.</summary>
+        private void ReplaceBase(BitmapSource img)
+        {
             PushUndo();
             foreach (var el in Annotations().ToList()) Board.Children.Remove(el);
             if (HasOpenFindings) _checked = false; // die Vorschläge verschwinden, die Daten im Bild nicht
             ClearSuggestions();
-            SetBase(Img.Crop(flat, ir));
+            SetBase(img);
             FitZoom();
             MarkDirty();
         }
@@ -813,6 +820,7 @@ namespace Glut.Views
                     shape.StrokeThickness = s.Stroke == null ? s.StrokeThickness : stroke(s.StrokeThickness);
                     shape.Fill = s.Fill == null || color == null || IsRedaction(s) ? s.Fill : WithAlpha(color, 0x55);
                     shape.Width = s.Width; shape.Height = s.Height;
+                    shape.Tag = s.Tag; // eine hervorgehobene Stelle bleibt eine
                     copy = shape;
                     break;
                 default:
@@ -827,7 +835,7 @@ namespace Glut.Views
         {
             if (_selected == null || _moving) return;
             bool filled = _selected is Rectangle { Stroke: null };
-            if (color != null ? IsRedaction(_selected) : filled) return; // Schwärzung bleibt schwarz, Flächen haben keinen Strich
+            if (color != null ? IsRedaction(_selected) || IsSpot(_selected) : filled) return; // Schwärzung bleibt schwarz, Flächen haben keinen Strich
             var copy = Copy(_selected, color, size);
             PushUndo();
             Swap(copy);
@@ -850,7 +858,7 @@ namespace Glut.Views
             Canvas.SetTop(copy, Canvas.GetTop(copy) + (b.Bottom + step > Board.Height ? -step : step));
             PushUndo();
             Deselect();
-            Board.Children.Add(copy);
+            AddMark(copy);
             Board.UpdateLayout();
             Select(copy);
             MarkDirty();
@@ -1031,11 +1039,14 @@ namespace Glut.Views
         // ================= Rendern =================
 
         /// <summary>Bild mit allen Markierungen als ein Bitmap (in Originalpixeln).</summary>
-        internal BitmapSource Flatten(bool commitText = true)
+        /// <param name="dim">false = ohne die Abdunklung beim Hervorheben. Für die Prüfung auf sensible Daten, damit sie nichts übersieht.</param>
+        internal BitmapSource Flatten(bool commitText = true, bool dim = true)
         {
             if (commitText) CommitText();
             if (!Annotations().Any()) return _base; // unverändert → exakte Originalpixel
 
+            UpdateDim();
+            if (_dim != null && !dim) _dim.Visibility = Visibility.Hidden;
             foreach (var s in _suggestions) s.Rect.Visibility = Visibility.Hidden;
             if (_selFrame != null) _selFrame.Visibility = Visibility.Hidden;
             foreach (var g in _grips) g.Visibility = Visibility.Hidden;
@@ -1075,6 +1086,7 @@ namespace Glut.Views
             foreach (var s in _suggestions) s.Rect.Visibility = Visibility.Visible;
             if (_selFrame != null) _selFrame.Visibility = Visibility.Visible;
             foreach (var g in _grips) g.Visibility = Visibility.Visible;
+            if (_dim != null) _dim.Visibility = Visibility.Visible;
 
             var copy = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, pixels, w * 4);
             copy.Freeze();
@@ -1088,7 +1100,7 @@ namespace Glut.Views
             var toast = Toast.Show(Lang.T("Prüfung", "Check"), Lang.T("Suche nach sensiblen Daten …", "Looking for sensitive data …"), ToastKind.Info, 0);
             try
             {
-                var hits = Ocr.FindSensitive(await Ocr.RecognizeAsync(Flatten()));
+                var hits = Ocr.FindSensitive(await Ocr.RecognizeAsync(Flatten(dim: false)));
                 if (hits.Count == 0) { toast.Update(Lang.T("Prüfung", "Check"), Lang.T("Keine sensiblen Daten gefunden.", "No sensitive data found."), ToastKind.Success); toast.CloseAfter(3); return; }
                 Toast.Hide(toast);
                 ShowSuggestions(hits);
@@ -1294,7 +1306,7 @@ namespace Glut.Views
             IsEnabled = false;
             try
             {
-                if (!await CheckBeforeSend(img, templateIndex)) return;
+                if (!await CheckBeforeSend(Flatten(dim: false), templateIndex)) return;
                 if (await App.Instance.SendToClaude(img, prompt) == SendResult.Pasted)
                 {
                     _unsaved = false;
@@ -1355,6 +1367,7 @@ namespace Glut.Views
                 case Key.E when Keyboard.Modifiers == ModifierKeys.None: SelectTool("ellipse"); break;
                 case Key.L when Keyboard.Modifiers == ModifierKeys.None: SelectTool("line"); break;
                 case Key.F when Keyboard.Modifiers == ModifierKeys.None: SelectTool("pen"); break;
+                case Key.H when Keyboard.Modifiers == ModifierKeys.None: SelectTool("spot"); break;
                 case Key.Escape: Close(); break;
                 case Key.D1: SelectTool("arrow"); break;
                 case Key.D2: SelectTool("rect"); break;
