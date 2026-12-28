@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:c="clr-namespace:Glut.Core"
-        Title="{c:Tr 'Glut – Verlauf', 'Glut – History'}" Width="860" Height="600" MinWidth="700" MinHeight="380"
+        Title="{c:Tr 'Glut – Verlauf', 'Glut – History'}" Width="940" Height="600" MinWidth="800" MinHeight="380"
         WindowStartupLocation="CenterScreen" Style="{StaticResource GlutWindow}">
     <DockPanel>
         <!-- Kopfzeile im Tab-Stil -->
@@ -35,6 +35,7 @@
                     <Button x:Name="BtnClear" Content="{c:Tr 'Verlauf leeren', 'Clear history'}" Click="OnClear" Margin="0,0,6,0"/>
                     <Button x:Name="BtnRemove" Content="{c:Tr 'Entfernen', 'Remove'}" Click="OnRemove" ToolTip="{c:Tr 'Entf', 'Del'}" Margin="0,0,6,0"/>
                     <Button x:Name="BtnPin" Content="{c:Tr 'Anheften', 'Pin'}" Click="OnPin" ToolTip="{c:Tr 'Über allen Fenstern anzeigen', 'Show on top of all windows'}" Margin="0,0,6,0"/>
+                    <Button x:Name="BtnText" Content="Text" Click="OnText" ToolTip="{c:Tr 'Text erkennen, bearbeiten und ohne Bild senden', 'Recognize the text, edit it and send it without the image'}" Margin="0,0,6,0"/>
                     <Button x:Name="BtnCompare" Content="{c:Tr 'Vergleichen', 'Compare'}" Click="OnCompare" ToolTip="{c:Tr '2 bis 4 Screenshots in einem Bild zusammensetzen, ältester zuerst', 'Join 2 to 4 screenshots in one image, oldest first'}" Margin="0,0,6,0"/>
                     <Button x:Name="BtnOpen" Content="{c:Tr 'Öffnen', 'Open'}" Click="OnOpen" ToolTip="{c:Tr 'Doppelklick', 'Double-click'}" Margin="0,0,12,0"/>
                     <Button x:Name="BtnSend" Style="{StaticResource AccentButton}" Click="OnSend" ToolTip="{c:Tr 'Strg+Eingabe', 'Ctrl+Enter'}"/>

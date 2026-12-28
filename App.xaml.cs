@@ -173,10 +173,10 @@ namespace Glut
             base.OnSessionEnding(e);
         }
 
-        /// <summary>Beendet Glut. Offene Editoren mit ungesicherten Markierungen fragen vorher nach.</summary>
+        /// <summary>Beendet Glut. Offene Editoren und Textfenster mit ungesicherten Änderungen fragen vorher nach.</summary>
         private void Quit()
         {
-            foreach (var w in Windows.OfType<EditorWindow>().ToList())
+            foreach (var w in Windows.OfType<Window>().Where(w => w is EditorWindow or TextWindow).ToList())
             {
                 w.Close();
                 if (w.IsVisible) return; // „Abbrechen“ gewählt
@@ -643,20 +643,63 @@ namespace Glut
         {
             var img = await SelectRegion(Lang.T("Bereich mit Text aufziehen  ·  Esc = abbrechen", "Drag a region with text  ·  Esc = cancel"));
             if (img == null) return;
+            await CopyTextFrom(img);
+        }
+
+        /// <summary>Erkennt den Text im Bild und kopiert ihn. Ein Klick auf die Meldung öffnet das Textfenster.</summary>
+        public async Task CopyTextFrom(BitmapSource img)
+        {
             var toast = Toast.Show(Lang.T("Texterkennung", "Text recognition"), Lang.T("Text wird erkannt …", "Recognizing text …"), ToastKind.Info, 0);
-            var lines = await Ocr.RecognizeAsync(img);
-            var text = Ocr.ToText(lines);
-            if (string.IsNullOrWhiteSpace(text))
+            try
             {
-                toast.Update(Lang.T("Texterkennung", "Text recognition"), Lang.T("Kein Text gefunden.", "No text found."), ToastKind.Error);
+                var lines = await Ocr.RecognizeAsync(img);
+                var text = Ocr.ToText(lines);
+                if (string.IsNullOrWhiteSpace(text))
+                    toast.Update(Lang.T("Texterkennung", "Text recognition"), Lang.T("Kein Text gefunden.", "No text found."), ToastKind.Error);
+                else
+                {
+                    PrivateClipboard.Retry(() => Clipboard.SetText(text));
+                    toast.Update(Lang.T("Text kopiert", "Text copied"),
+                        (text.Length > 140 ? text[..140] + " …" : text) + "\n\n" + Lang.T("→ Hier klicken: bearbeiten oder als Text senden", "→ Click here: edit or send as text"),
+                        ToastKind.Success, () => OpenText(text, Ocr.FindSensitive(lines)));
+                }
             }
-            else
+            catch (Exception ex)
             {
-                PrivateClipboard.Retry(() => Clipboard.SetText(text));
-                var preview = text.Length > 140 ? text[..140] + " …" : text;
-                toast.Update(Lang.T("Text kopiert", "Text copied"), preview, ToastKind.Success);
+                Log.Error("Texterkennung", ex);
+                toast.Update(Lang.T("Fehler", "Error"), ex.Message, ToastKind.Error);
             }
-            toast.CloseAfter(5);
+            toast.CloseAfter(8);
+        }
+
+        public static void OpenText(string text, List<SensitiveHit> known)
+        {
+            var w = new TextWindow(text, known);
+            w.Show();
+            w.Activate();
+        }
+
+        /// <summary>Sendet reinen Text an die gewählte KI, samt Begleittext schon in einem Stück.</summary>
+        public async Task<SendResult> SendText(string text)
+        {
+            var ai = Ai;
+            var (result, _) = await ClaudeSender.SendAsync(Array.Empty<BitmapSource>(), text, Settings);
+            switch (result)
+            {
+                case SendResult.Pasted:
+                    Toast.Show(Lang.T($"An {ai.Name} gesendet", $"Sent to {ai.Name}"), Lang.T("Der Text steht im Eingabefeld. Mit Eingabe abschicken.", "The text is in the input field. Press Enter to submit."), ToastKind.Success);
+                    break;
+                case SendResult.OpenedInBrowser:
+                    Toast.Show(Lang.T($"{ai.Name} wird geöffnet", $"Opening {ai.Name}"), Lang.T("Der Text liegt in der Zwischenablage – sobald die Seite geladen ist, mit Strg+V einfügen.", "The text is in the clipboard – paste it with Ctrl+V once the page has loaded."), ToastKind.Info, 8);
+                    break;
+                case SendResult.NotFound:
+                    Toast.Show(Lang.T($"{ai.Name} nicht gefunden", $"{ai.Name} not found"), Lang.T($"Weder App noch Browser-Tab von {ai.Name} ist offen. Der Text liegt in der Zwischenablage – dort mit Strg+V einfügen.", $"Neither the app nor a browser tab of {ai.Name} is open. The text is in the clipboard – paste it there with Ctrl+V."), ToastKind.Error, 7);
+                    break;
+                default:
+                    Toast.Show(Lang.T($"{ai.Name} nicht im Vordergrund", $"{ai.Name} is not in the foreground"), Lang.T($"Windows hat den Fensterwechsel blockiert. Der Text liegt in der Zwischenablage – in {ai.Name} mit Strg+V einfügen.", $"Windows blocked switching windows. The text is in the clipboard – paste it in {ai.Name} with Ctrl+V."), ToastKind.Error, 7);
+                    break;
+            }
+            return result;
         }
 
         private async Task CaptureRegionToClaude(int templateIndex)

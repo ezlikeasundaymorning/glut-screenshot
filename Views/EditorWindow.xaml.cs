@@ -1010,22 +1010,7 @@ namespace Glut.Views
             Toast.Show(Lang.T("Gespeichert", "Saved"), path, ToastKind.Success, 4);
         }
 
-        private async void OnOcr(object sender, RoutedEventArgs e)
-        {
-            var toast = Toast.Show(Lang.T("Texterkennung", "Text recognition"), Lang.T("Text wird erkannt …", "Recognizing text …"), ToastKind.Info, 0);
-            try
-            {
-                var text = Ocr.ToText(await Ocr.RecognizeAsync(Flatten()));
-                if (string.IsNullOrWhiteSpace(text)) toast.Update(Lang.T("Texterkennung", "Text recognition"), Lang.T("Kein Text gefunden.", "No text found."), ToastKind.Error);
-                else
-                {
-                    PrivateClipboard.Retry(() => Clipboard.SetText(text));
-                    toast.Update(Lang.T("Text kopiert", "Text copied"), text.Length > 140 ? text[..140] + " …" : text, ToastKind.Success);
-                }
-            }
-            catch (Exception ex) { toast.Update(Lang.T("Fehler", "Error"), ex.Message, ToastKind.Error); }
-            toast.CloseAfter(5);
-        }
+        private async void OnOcr(object sender, RoutedEventArgs e) => await App.Instance.CopyTextFrom(Flatten());
 
         private async void OnSendClaude(object sender, RoutedEventArgs e) =>
             await Send(_reviewTemplate ?? App.Instance.Settings.DefaultTemplateIndex);

@@ -71,7 +71,7 @@ namespace Glut.Views
             int n = List.SelectedItems.Count;
             var ai = App.Instance.Ai.Name;
             BtnSend.Content = n > 1 ? Lang.T($"{n} Bilder an {ai}", $"Send {n} images to {ai}") : Lang.T($"An {ai}", $"Send to {ai}");
-            BtnSend.IsEnabled = BtnSendMenu.IsEnabled = BtnRemove.IsEnabled = BtnPin.IsEnabled = n > 0;
+            BtnSend.IsEnabled = BtnSendMenu.IsEnabled = BtnRemove.IsEnabled = BtnPin.IsEnabled = BtnText.IsEnabled = n > 0;
             BtnOpen.IsEnabled = n == 1;
             BtnCompare.IsEnabled = n >= 2 && n <= Collage.MaxImages;
             BtnClear.IsEnabled = List.Items.Count > 0;
@@ -121,6 +121,40 @@ namespace Glut.Views
             if (joined == null)
                 Toast.Show(Lang.T("Zu groß", "Too large"), Lang.T("Zusammen wären die Bilder zu groß. Wähle weniger oder kleinere Screenshots.", "Together the images would be too large. Select fewer or smaller screenshots."), ToastKind.Error, 6);
             else new EditorWindow(joined).Show();
+        }
+
+        /// <summary>Text der ausgewählten Screenshots, ältester zuerst; bei mehreren steht über jedem die Uhrzeit.</summary>
+        internal async Task<(string Text, List<SensitiveHit> Known)> ReadSelected()
+        {
+            var shots = SelectedIds.Select(History.Find).Where(s => s != null).OrderBy(s => s.At).ThenBy(s => s.Id).Select(s => (s.At, s.Image)).ToList();
+            var parts = new List<string>();
+            var known = new List<SensitiveHit>();
+            foreach (var (at, image) in shots)
+            {
+                var lines = await Ocr.RecognizeAsync(image);
+                var text = Ocr.ToText(lines);
+                if (string.IsNullOrWhiteSpace(text)) continue;
+                known.AddRange(Ocr.FindSensitive(lines));
+                parts.Add(shots.Count > 1 ? $"--- {at:HH:mm:ss} ---\r\n{text}" : text);
+            }
+            return (string.Join("\r\n\r\n", parts), known);
+        }
+
+        private async void OnText(object sender, RoutedEventArgs e)
+        {
+            IsEnabled = false;
+            try
+            {
+                var (text, known) = await ReadSelected();
+                if (text.Length == 0) Toast.Show(Lang.T("Texterkennung", "Text recognition"), Lang.T("Kein Text gefunden.", "No text found."), ToastKind.Error, 5);
+                else App.OpenText(text, known);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Text aus dem Verlauf", ex);
+                Toast.Show(Lang.T("Fehler", "Error"), ex.Message, ToastKind.Error, 6);
+            }
+            finally { IsEnabled = true; }
         }
 
         private void OnRemove(object sender, RoutedEventArgs e) => Remove(SelectedIds);

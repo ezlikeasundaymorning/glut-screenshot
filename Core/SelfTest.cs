@@ -189,6 +189,40 @@ namespace Glut.Core
                 Check("Eigene Begriffe: Eingabe wird bereinigt", SettingsWindow.ParseTerms(" Muster GmbH \r\n\r\nmuster gmbh\nSeeadler").SequenceEqual(new[] { "Muster GmbH", "Seeadler" }));
                 Check("Sprache: neue Fundarten benannt", Lang.Kind(Ocr.Credentials) != "" && Lang.Kind(Ocr.CustomTerm) == Lang.T("eigener Begriff", "custom term"));
 
+                // 4a1) Sensible Stellen in reinem Text
+                string Clean(string t, IEnumerable<SensitiveHit> known = null, params string[] own) => TextCheck.Replace(t, TextCheck.Find(t, known, own));
+                void Cleans(string t, string expected) { var got = Clean(t); Check($"Text ersetzen: „{t.Replace("\r\n", " | ")}“", got == expected, got.Replace("\r\n", " | ")); }
+                Cleans("Mail  an max@example.com, bitte\r\nPasswort:   blau Wal 77\r\nEnde", "Mail  an [E-Mail] bitte\r\nPasswort:   [Zugangsdaten]\r\nEnde");
+                Cleans("Zeile eins\n\n\tIBAN DE89 3704 0044 0532 0130 00 ok", "Zeile eins\n\n\tIBAN [IBAN] ok");
+                Cleans("Ganz normaler Text", "Ganz normaler Text");
+                Cleans("", "");
+                Check("Text ersetzen: eigener Begriff", Clean("Angebot für Muster GmbH heute", null, "Muster GmbH") == "Angebot für [eigener Begriff] heute", Clean("Angebot für Muster GmbH heute", null, "Muster GmbH"));
+                Check("Text ersetzen: Fund aus dem Bild gilt auch ohne Beschriftung daneben", Clean("Kennwort:\r\nHinweis\r\nTr0ub4dor", form) == "Kennwort:\r\nHinweis\r\n[Zugangsdaten]", Clean("Kennwort:\r\nHinweis\r\nTr0ub4dor", form));
+                Check("Text ersetzen: Platzhalter sind kein neuer Fund", TextCheck.Find("Passwort: [Zugangsdaten]\r\nan [eigener Begriff], [E-Mail]", null, new[] { "Begriff", "Mail" }).Count == 0);
+                Check("Text: Zeilen verbinden", TextCheck.JoinLines("Der Bild-\r\nschirm ist\r\nneu.\r\n\r\nZweiter Absatz\r\nEin- \r\nund Ausgang") == "Der Bildschirm ist neu.\r\n\r\nZweiter Absatz Ein- und Ausgang", TextCheck.JoinLines("Der Bild-\r\nschirm ist\r\nneu.\r\n\r\nZweiter Absatz\r\nEin- \r\nund Ausgang").Replace("\r\n", " | "));
+                Check("Text: Begleittext davor", TextCheck.WithPrompt("Erkläre:", "abc") == "Erkläre:\r\n\r\nabc" && TextCheck.WithPrompt(null, "abc") == "abc");
+                var checkWas = App.Instance.Settings.CheckSensitiveBeforeSend;
+                App.Instance.Settings.CheckSensitiveBeforeSend = true;
+                const string sampleText = "Kontakt: max.mustermann@example.com\r\nPasswort: Geheim42!\r\nNormaler Text\r\nohne Daten";
+                var textWin = new TextWindow(sampleText, new List<SensitiveHit>()) { ShowActivated = false };
+                textWin.Show();
+                Check("Textfenster: Funde halten das Senden an", !textWin.CheckBeforeSend(-1) && textWin.IsWaiting);
+                await Task.Delay(300);
+                SaveWindow(textWin, Path.Combine(outDir, "text_pruefung.png"));
+                Check("Textfenster: Ersetzen räumt alles weg, danach ist Senden frei", textWin.ReplaceSensitive() == 2 && !textWin.IsWaiting && textWin.CheckBeforeSend(-1)
+                    && textWin.Text == "Kontakt: [E-Mail]\r\nPasswort: [Zugangsdaten]\r\nNormaler Text\r\nohne Daten", textWin.Text.Replace("\r\n", " | "));
+                textWin.Box.Undo();
+                Check("Textfenster: Ersetzen lässt sich rückgängig machen", textWin.Text == sampleText, textWin.Text.Replace("\r\n", " | "));
+                textWin.Box.Undo();
+                Check("Textfenster: Anfangstext bleibt beim Rückgängigmachen", textWin.Text == sampleText);
+                textWin.Box.Select(sampleText.IndexOf("Normaler"), sampleText.Length - sampleText.IndexOf("Normaler"));
+                textWin.JoinLines();
+                Check("Textfenster: nur die Auswahl wird verbunden", textWin.Text == "Kontakt: max.mustermann@example.com\r\nPasswort: Geheim42!\r\nNormaler Text ohne Daten", textWin.Text.Replace("\r\n", " | "));
+                App.Instance.Settings.CheckSensitiveBeforeSend = false;
+                Check("Textfenster: ausgeschaltete Prüfung hält nichts auf", textWin.CheckBeforeSend(-1));
+                App.Instance.Settings.CheckSensitiveBeforeSend = checkWas;
+                textWin.Close();
+
                 // 4a2) Vorhandene Bilder öffnen
                 var importFile = Path.Combine(outDir, "import.png");
                 var opaque = ImageImport.Flat(sample); // das Testbild selbst hat Kanten mit Deckkraft 254
@@ -531,6 +565,13 @@ namespace Glut.Core
                     Check("MCP: Text ohne sensible Daten", read.Ok && read.Data == null && read.Redacted > 0 && read.Text.Contains("Normaler") && !read.Text.Contains("example") && !read.Text.Contains("sk-ant") && !read.Text.Contains("1234567"),
                         read.Text?.Replace("\r\n", " | "));
                 }
+                if (ocr)
+                {
+                    var (allText, knownHits) = await hw.ReadSelected();
+                    Check("Verlauf: Text mehrerer Screenshots mit Uhrzeit, Funde dabei", System.Text.RegularExpressions.Regex.Matches(allText, @"(?m)^--- \d\d:\d\d:\d\d ---").Count == 2 && allText.Contains("Normaler") && knownHits.Count > 0, allText.Replace("\r\n", " | "));
+                    var cleaned = TextCheck.Replace(allText, TextCheck.Find(allText, knownHits));
+                    Check("Verlauf: Uhrzeiten bleiben, sensible Daten verschwinden", !cleaned.Contains("example") && !cleaned.Contains("sk-ant") && !cleaned.Contains("1234567") && System.Text.RegularExpressions.Regex.Matches(cleaned, @"(?m)^--- \d\d:\d\d:\d\d ---").Count == 2, cleaned.Replace("\r\n", " | "));
+                }
                 await Task.Delay(400);
                 SaveWindow(hw, Path.Combine(outDir, "verlauf.png"));
                 // Vergleich in einem Bild
@@ -751,7 +792,16 @@ namespace Glut.Core
                 var toast = Toast.Show("An Claude gesendet", "Bild und Text stehen im Eingabefeld. Mit Eingabe abschicken.", ToastKind.Success, 0);
                 await Task.Delay(400);
                 SaveWindow(toast, Path.Combine(outDir, "toast.png"));
-                toast.Close();
+                int clicks = 0;
+                void Click(Toast t) => t.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonUpEvent });
+                toast.Update("Text kopiert", "Beispiel", ToastKind.Success, () => clicks++);
+                toast = Toast.Show("Andere Meldung", "ohne Aktion", ToastKind.Info, 0);
+                Click(toast);
+                Check("Meldung: neue Meldung erbt keine Klick-Aktion", clicks == 0 && !toast.IsVisible);
+                toast = Toast.Show("Text kopiert", "Beispiel", ToastKind.Success, 0);
+                toast.Update("Text kopiert", "Beispiel", ToastKind.Success, () => clicks++);
+                Click(toast);
+                Check("Meldung: Klick führt die Aktion einmal aus und schließt", clicks == 1 && !toast.IsVisible);
 
                 // 9) Englische Oberfläche mit frischen Einstellungen (nur im Speicher)
                 Lang.Set(Lang.En);
@@ -789,6 +839,14 @@ namespace Glut.Core
                 await Task.Delay(300);
                 CheckEnglish("Verlauf", Texts(historyEn));
                 historyEn.Close();
+                var textEn = new TextWindow("Password: hunter2x", new List<SensitiveHit>()) { ShowActivated = false };
+                textEn.Show();
+                textEn.CheckBeforeSend(-1);
+                await Task.Delay(300);
+                SaveWindow(textEn, Path.Combine(outDir, "text_en.png"));
+                CheckEnglish("Textfenster", Texts(textEn));
+                Check("Sprache: Platzhalter englisch", textEn.ReplaceSensitive() == 1 && textEn.Text == "Password: [credentials]", textEn.Text);
+                textEn.Close();
                 CheckEnglish("Aktionen im Tray-Menü", Actions.All.Select(a => a.Label));
 
                 var tpl = new AppSettings();

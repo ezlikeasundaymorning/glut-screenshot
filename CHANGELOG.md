@@ -1,6 +1,18 @@
 # Changelog / Änderungen
 
-## 1.2.0
+## 1.3.0
+
+### New / Neu
+- **EN:** Text window: after recognizing text (Ctrl+Shift+5 or "Aa copy text" in the editor), click the message to check and edit the text, then copy it or send it to your AI without the image.
+- **EN:** Sensitive data in the text can be replaced with placeholders such as `[email]`. Before sending, Glut checks the text just like it checks images.
+- **EN:** "Join lines" turns wrapped lines into running text.
+- **EN:** "Text" in the history recognizes the text of one or more screenshots at once, each with its time.
+- **DE:** Textfenster: Nach der Texterkennung (Strg+Umschalt+5 oder „Aa text kopieren“ im Editor) die Meldung anklicken, den Text prüfen und bearbeiten, dann kopieren oder ohne Bild an die KI senden.
+- **DE:** Sensible Daten im Text lassen sich durch Platzhalter wie `[E-Mail]` ersetzen. Vor dem Senden prüft Glut den Text genauso wie Bilder.
+- **DE:** „Zeilen verbinden“ macht aus umbrochenen Zeilen Fließtext.
+- **DE:** „Text“ im Verlauf erkennt den Text eines oder mehrerer Screenshots auf einmal, jeweils mit Uhrzeit.
+
+## 1.2.0 (2026-12-28)
 
 ### New / Neu
 - **EN:** Three new tools in the editor: circle/ellipse (E), line (L) and freehand pen (F). Hold Shift for circles, squares and straight lines.

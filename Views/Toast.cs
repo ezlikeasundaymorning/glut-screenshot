@@ -16,6 +16,8 @@ namespace Glut.Views
         private readonly TextBlock _title, _message;
         private readonly Border _frame;
         private readonly DispatcherTimer _timer = new();
+        /// <summary>Läuft beim Anklicken; ohne Aktion schließt der Klick nur die Meldung.</summary>
+        private Action _onClick;
 
         private Toast()
         {
@@ -48,7 +50,12 @@ namespace Glut.Views
             Content = outer;
 
             _timer.Tick += (_, _) => { _timer.Stop(); Close(); };
-            MouseLeftButtonUp += (_, _) => Close();
+            MouseLeftButtonUp += (_, _) =>
+            {
+                var action = _onClick;
+                Close();
+                action?.Invoke();
+            };
             Loaded += (_, _) => Place();
             SizeChanged += (_, _) => Place();
             Closed += (_, _) => { if (_current == this) _current = null; };
@@ -78,8 +85,10 @@ namespace Glut.Views
             return t;
         }
 
-        public void Update(string title, string message, ToastKind kind = ToastKind.Info)
+        public void Update(string title, string message, ToastKind kind = ToastKind.Info, Action onClick = null)
         {
+            _onClick = onClick;
+            Cursor = onClick == null ? null : System.Windows.Input.Cursors.Hand;
             _title.Text = "// " + title;
             _message.Text = message;
             var brush = kind switch

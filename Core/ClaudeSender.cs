@@ -239,14 +239,16 @@ namespace Glut.Core
 
         /// <summary>
         /// Fügt die Bilder nacheinander ein, danach den Text. Die Zwischenablage fasst nur ein Bild: Klappt das Einfügen nicht,
-        /// bleibt ein einzelnes Bild dort liegen, bei mehreren bleibt sie unverändert.
+        /// bleibt ein einzelnes Bild dort liegen, bei mehreren bleibt sie unverändert. Ohne Bilder geht nur der Text hinüber.
         /// </summary>
         public static async Task<(SendResult Result, int Pasted)> SendAsync(IReadOnlyList<BitmapSource> images, string promptText, AppSettings settings)
         {
             var target = AiTargets.Resolve(settings);
             var restore = settings.RestoreClipboard ? PrivateClipboard.Snapshot() : null;
             bool single = images.Count == 1;
+            bool textOnly = images.Count == 0;
             if (single) PrivateClipboard.SetImage(images[0], true);
+            else if (textOnly) PrivateClipboard.SetText(promptText, true);
 
             var hwnd = await FindWindowAsync(target);
             if (hwnd == IntPtr.Zero)
@@ -274,7 +276,7 @@ namespace Glut.Core
                 // Bei mehreren Bildern etwas länger: erst muss die App das vorige aus der Zwischenablage gelesen haben
                 await Task.Delay(text ? 400 : single ? 500 : 800);
             });
-            if (done == 0 && single) return (SendResult.CouldNotFocus, 0); // das Bild bleibt in der Zwischenablage
+            if (done == 0 && (single || textOnly)) return (SendResult.CouldNotFocus, 0); // der Inhalt bleibt in der Zwischenablage
 
             if (restore != null)
             {

@@ -71,6 +71,15 @@ Gesetzten Text änderst du per Doppelklick mit „verschieben“ oder per Klick 
 Danach kannst du sie wie einen Screenshot schwärzen, beschriften und senden. Glut übernimmt nur die Bildpunkte, Metadaten wie der Aufnahmeort eines Handyfotos gehen also nicht mit.
 Höchstens 64 Megapixel; bei animierten Bildern nur das erste Bild.
 
+## Text erkennen
+
+`Strg+Umschalt+5` oder „Aa text kopieren“ im Editor erkennt den Text (offline, mit der Windows-Texterkennung) und kopiert ihn sofort.
+Ein Klick auf die Meldung öffnet ihn im **Textfenster**. Dort kannst du ihn verbessern, umbrochene Zeilen verbinden, alles kopieren oder den Text
+ohne Bild an deine KI senden (Strg+Eingabe), auch mit Vorlage. „Text“ im Verlauf liest mehrere ausgewählte Screenshots auf einmal.
+
+„Sensible daten ersetzen“ macht aus E-Mails, Passwörtern und deinen eigenen Begriffen Platzhalter wie `[E-Mail]`; Strg+Z macht es rückgängig.
+Vor dem Senden prüft Glut den Text wie ein Bild und fragt bei Funden nach. Beim Kopieren wird nicht geprüft.
+
 ## Scrollaufnahme
 
 Bereich aufziehen, dann selbst langsam nach unten scrollen. Glut nimmt laufend auf und setzt alles zu einem langen Bild zusammen.

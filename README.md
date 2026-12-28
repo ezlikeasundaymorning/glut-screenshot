@@ -71,6 +71,15 @@ To change text you have placed, double-click it with "move" or click it with the
 You can then redact, annotate and send them like a screenshot. Glut only takes the pixels, so metadata such as the location of a phone photo is not passed on.
 Up to 64 megapixels; for animated images only the first frame.
 
+## Recognizing text
+
+`Ctrl+Shift+5` or "Aa copy text" in the editor recognizes the text (offline, using Windows text recognition) and copies it right away.
+Click the message to open it in the **text window**. There you can correct it, join wrapped lines, copy everything or send the text to your AI
+without the image (Ctrl+Enter), also with a template. "Text" in the history reads several selected screenshots at once.
+
+"Replace sensitive data" turns emails, passwords and your own terms into placeholders such as `[email]`; Ctrl+Z undoes it.
+Before sending, Glut checks the text just like an image and asks you if it finds something. Copying is not checked.
+
 ## Scrolling capture
 
 Drag a region, then scroll down slowly yourself. Glut keeps capturing and joins everything into one long image.

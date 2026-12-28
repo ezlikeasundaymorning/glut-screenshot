@@ -122,6 +122,9 @@ namespace Glut.Core
 
         public const string Credentials = "Zugangsdaten", PrivateKey = "Privater Schlüssel", CustomTerm = "Eigener Begriff";
 
+        /// <summary>Alle Fundarten, auch die ohne festes Muster.</summary>
+        internal static IEnumerable<string> AllKinds => Patterns.Select(p => p.Kind).Concat(new[] { Credentials, PrivateKey, CustomTerm });
+
         private const string SecretLabel = @"[\w\-]*(?:passwor[dt]|kennwort|passwd|passphrase|(?<![\p{L}])pwd|(?:client|app)[ _\-]?secret|secret[ _\-]?key|access[ _\-]?key|accountkey|api[ _\-]?key|api[ _\-]?schlüssel|(?:access|auth|bearer|refresh)[ _\-]?token)(?:\s?\([^)]{1,30}\))?[""']?\s?[:=]";
 
         /// <summary>Wert hinter „Passwort:“ und Ähnlichem. Er reicht bis zur nächsten Beschriftung oder zum Zeilenende, denn die Texterkennung trennt Passwörter gern.</summary>
