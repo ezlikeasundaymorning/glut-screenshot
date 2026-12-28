@@ -133,7 +133,7 @@ namespace Glut.Views
             var known = new List<SensitiveHit>();
             foreach (var (at, image) in shots)
             {
-                var read = RecognizedText.From(await Ocr.RecognizeAsync(image));
+                var read = RecognizedText.From(await Ocr.RecognizeTableAsync(image), image);
                 if (string.IsNullOrWhiteSpace(read.Text)) continue;
                 known.AddRange(read.Known);
                 anyTable |= read.Table != null;

@@ -98,7 +98,10 @@ namespace Glut.Views
             {
                 var tabs = TableForExcel();
                 if (tabs == null) return;
-                PrivateClipboard.Retry(() => Clipboard.SetText(tabs));
+                var data = new DataObject();
+                data.SetText(tabs, TextDataFormat.UnicodeText);
+                data.SetText(OcrTable.ClipboardHtml(OcrTable.ToHtml(Box.Text)), TextDataFormat.Html);
+                PrivateClipboard.Retry(() => Clipboard.SetDataObject(data, true));
                 Toast.Show(Lang.T("Tabelle kopiert", "Table copied"), Lang.T("In Excel eine Zelle anklicken und mit Strg+V einfügen. Zahlen bitte mit dem Bild vergleichen, kleine Schrift wird manchmal verlesen.", "Click a cell in Excel and paste with Ctrl+V. Please compare numbers with the image, small print is sometimes misread."), ToastKind.Success, 7);
             }
             catch (Exception ex) { Toast.Show(Lang.T("Fehler", "Error"), ex.Message, ToastKind.Error, 6); }

@@ -283,6 +283,14 @@ namespace Glut.Core
                 Check("Tabelle für Excel: nur die Tabelle, mit Tabulatoren", OcrTable.ToTabs(prices) == "Artikel\tMenge\tPreis\r\nRoter Apfel\t3\t1,20 €\r\nBirne\t12\t0,90 €" && OcrTable.ToTabs("a | b\r\nkeine Tabelle") == null, Flatly(OcrTable.ToTabs(prices)));
                 Check("Tabelle für Excel: Formeln laufen nicht, Zahlen bleiben Zahlen", OcrTable.ToTabs("| a | b | c | d | e |\r\n| --- | --- | --- | --- | --- |\r\n| =1+1 | -5,20 € | @x | 5\" | -cmd |") == "a\tb\tc\td\te\r\n'=1+1\t-5,20 €\t'@x\t\"5\"\"\"\t'-cmd", Flatly(OcrTable.ToTabs("| a | b |\r\n| --- | --- |\r\n| =1+1 | -5,20 € |")));
                 var pipe = Md(Line("a|b", 10, 0), Line("x", 200, 0), Line("c", 10, 40), Line("y", 200, 40));
+                var htmlMd = "| Name | Telefon | Datum | Wert |\r\n| --- | --- | --- | --- |\r\n| Müller <b> & Co | 07231 55 | 1-5 | 12,5 |\r\n| =1+1 | +49 7231 | x | -3 |";
+                var html = OcrTable.ToHtml(htmlMd);
+                Check("Excel-Format: Telefonnummern, 1-5 und Formeln bleiben Text, Zahlen nicht", new[] { "07231 55", "1-5", "=1+1", "+49 7231" }.All(v => html.Contains("mso-number-format:\"\\@\"'>" + v + "<")) && new[] { "12,5", "-3" }.All(v => html.Contains("white-space:normal'>" + v + "<")), html);
+                Check("Excel-Format: Sonderzeichen sind entschärft", html.Contains("M&#252;ller &lt;b&gt; &amp; Co") || html.Contains("Müller &lt;b&gt; &amp; Co"), html);
+                var clip = OcrTable.ClipboardHtml("<table>ü€</table>");
+                var clipBytes = System.Text.Encoding.UTF8.GetBytes(clip);
+                int Offset(string key) => int.Parse(clip.Substring(clip.IndexOf(key) + key.Length, 10));
+                Check("Excel-Format: Positionen für die Zwischenablage stimmen", System.Text.Encoding.UTF8.GetString(clipBytes[Offset("StartFragment:")..Offset("EndFragment:")]) == "<table>ü€</table>" && Offset("EndHTML:") == clipBytes.Length && System.Text.Encoding.UTF8.GetString(clipBytes[Offset("StartHTML:")..]).StartsWith("<html"));
                 Check("Tabelle: Trennstrich in einer Zelle", OcrTable.ToTabs(pipe) == "a|b\tx\r\nc\ty", Flatly(pipe));
 
                 var login = RecognizedText.From(new List<OcrLine> { Line("Dienst Passwort:", 10, 0), Line("blau Wal", 260, 0), Line("Ort Mail", 10, 40), Line("max@example.com", 260, 40), Line("Normal", 10, 80), Line("bleibt", 260, 80) });
@@ -316,6 +324,14 @@ namespace Glut.Core
                     var gridLines = await Ocr.RecognizeAsync(grid);
                     var gridMd = OcrTable.Find(gridLines)?.ToMarkdown();
                     Check("Tabelle: aus einem echten Bild gelesen", gridMd != null && gridMd.Contains("| Artikel | Menge | Preis |") && gridMd.Contains("| Roter Apfel | 35 | 1,20 € |") && gridMd.Contains("| Birne | 120 | 14,90 € |"), Flatly(gridMd) + "  statt  " + Flatly(Ocr.ToText(gridLines)));
+                    var sheet = RenderSheet();
+                    Save(sheet, Path.Combine(outDir, "testblatt.png"));
+                    var sheetRead = RecognizedText.From(await Ocr.RecognizeTableAsync(sheet), sheet);
+                    var sheetRows = OcrTable.ToTabs(sheetRead.Table ?? "")?.Split("\r\n") ?? Array.Empty<string>();
+                    Check("Tabelle mit Gitterlinien: ohne Menü, Fußzeile, A B C und 1 2 3", sheetRows.Length == 5 && sheetRows[0] == "Firma\tBranche\tLand\tNote" && !string.Join(" ", sheetRows).Contains("Datei") && !string.Join(" ", sheetRows).Contains("Anzahl"), Flatly(sheetRead.Table));
+                    Check("Tabelle mit Gitterlinien: enge Spalten bleiben getrennt", sheetRows.Any(r => r.StartsWith("Holzbau Muster GmbH\tSchreiner\t")) && sheetRows.All(r => r.Count(c => c == '\t') == 3), Flatly(sheetRead.Table));
+                    Check("Tabelle mit Gitterlinien: Menü bleibt normaler Text", sheetRead.Text.Contains("Datei") && sheetRead.Table?.Contains("Datei") == true && !sheetRead.Table.Contains("| Datei"));
+                    Check("Tabelle: das Testbild mit Fließtext hat kein Gitter", OcrTable.Find(await Ocr.RecognizeAsync(sample), sample) == null);
                     Check("Tabelle: das Testbild mit Fließtext ist keine", OcrTable.Find(await Ocr.RecognizeAsync(sample)) == null);
                 }
 
@@ -1139,6 +1155,31 @@ namespace Glut.Core
 
         private static bool SamePixels(BitmapSource a, BitmapSource b) =>
             a.PixelWidth == b.PixelWidth && a.PixelHeight == b.PixelHeight && Img.Pixels(a).AsSpan().SequenceEqual(Img.Pixels(b));
+
+        /// <summary>Tabellenblatt wie in Excel oder Google Tabellen: Menü darüber, A B C und 1 2 3, helle Linien, Text bis an den Rand.</summary>
+        private static BitmapSource RenderSheet()
+        {
+            string[][] rows = { new[] { "", "A", "B", "C", "D" }, new[] { "1", "Firma", "Branche", "Land", "Note" }, new[] { "2", "Holzbau Muster GmbH", "Schreiner", "Bayern", "gut" }, new[] { "3", "Elektro Beispiel", "Elektriker", "Hessen", "mittel" }, new[] { "4", "Metallbau Test", "Schlosser", "Berlin", "gut" }, new[] { "5", "Malerei Farbe", "Maler", "Hamburg", "schlecht" } };
+            int[] x = { 10, 50, 197, 270, 340, 410 };
+            const int w = 700, h = 260, top = 70, step = 26;
+            var dv = new DrawingVisual();
+            RenderOptions.SetEdgeMode(dv, EdgeMode.Aliased);
+            using (var dc = dv.RenderOpen())
+            {
+                dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, w, h));
+                void Write(string s, double left, double y) => dc.DrawText(new FormattedText(s, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Arial"), 14, Brushes.Black, 1.0), new Point(left, y));
+                Write("Datei     Bearbeiten     Ansicht     Erweiterungen     Hilfe", 20, 25);
+                Write("Tabelle1          Anzahl: 1.333          18:37", 20, 236);
+                var line = new SolidColorBrush(Color.FromRgb(0xE1, 0xE1, 0xE1));
+                for (int r = 0; r <= rows.Length; r++) dc.DrawRectangle(line, null, new Rect(x[0], top + r * step, x[^1] - x[0] + 1, 1));
+                foreach (int v in x) dc.DrawRectangle(line, null, new Rect(v, top, 1, rows.Length * step));
+                for (int r = 0; r < rows.Length; r++)
+                    for (int c = 0; c < 5; c++) Write(rows[r][c], x[c] + 4, top + r * step + 5);
+            }
+            var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+            rtb.Render(dv);
+            return FromBgra(w, h, Img.Pixels(new FormatConvertedBitmap(rtb, PixelFormats.Bgra32, null, 0)));
+        }
 
         private static BitmapSource RenderTable()
         {

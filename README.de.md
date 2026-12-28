@@ -85,7 +85,7 @@ Ein Klick auf die Meldung öffnet ihn im **Textfenster**. Dort kannst du ihn ver
 ohne Bild an deine KI senden (Strg+Eingabe), auch mit Vorlage. „Text“ im Verlauf liest mehrere ausgewählte Screenshots auf einmal.
 
 **Tabellen:** Findet Glut eine Tabelle, bietet das Textfenster auch „als tabelle“ (Zeilen und Spalten wie im Bild, als Markdown für deine KI) und „für excel kopieren“
-(mit Strg+V einfügen, ein Wert pro Zelle). Glut richtet sich nach den Abständen zwischen den Wörtern. Sehr enge Spalten musst du eventuell kurz nachbessern. Vergleiche Zahlen immer mit dem Bild: Die Windows-Texterkennung verliest kleine Schrift manchmal (46.279 als 46979).
+(mit Strg+V einfügen, ein Wert pro Zelle). Glut richtet sich nach den Gitterlinien im Bild und lässt Menüs und Leisten um die Tabelle weg. Ohne Linien zählen die Abstände zwischen den Wörtern, sehr enge Spalten musst du eventuell kurz nachbessern. Vergleiche Zahlen immer mit dem Bild: Die Windows-Texterkennung verliest kleine Schrift manchmal (46.279 als 46979).
 
 „Sensible daten ersetzen“ macht aus E-Mails, Passwörtern und deinen eigenen Begriffen Platzhalter wie `[E-Mail]`; Strg+Z macht es rückgängig.
 Vor dem Senden prüft Glut den Text wie ein Bild und fragt bei Funden nach. Beim Kopieren wird nicht geprüft.

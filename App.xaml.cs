@@ -469,12 +469,12 @@ namespace Glut
             {
                 for (int pass = 0; ; pass++)
                 {
-                    var lines = await Ocr.RecognizeAsync(img);
+                    var lines = await Ocr.RecognizeTableAsync(img);
                     var hits = Settings.CheckSensitiveBeforeSend ? Ocr.FindSensitive(lines) : new List<SensitiveHit>();
                     if (hits.Count == 0)
                     {
                         // Tabellen als Tabelle, außer es käme erst durch die neue Anordnung etwas Sensibles zum Vorschein
-                        text = OcrTable.Find(lines)?.ToMarkdown();
+                        text = OcrTable.Find(lines, img)?.ToMarkdown();
                         if (text == null || Settings.CheckSensitiveBeforeSend && TextCheck.Find(text).Count > 0) text = Ocr.ToText(lines);
                         break;
                     }
@@ -688,8 +688,8 @@ namespace Glut
             var toast = Toast.Show(Lang.T("Texterkennung", "Text recognition"), Lang.T("Text wird erkannt …", "Recognizing text …"), ToastKind.Info, 0);
             try
             {
-                var lines = await Ocr.RecognizeAsync(img);
-                var read = RecognizedText.From(lines);
+                var lines = await Ocr.RecognizeTableAsync(img);
+                var read = RecognizedText.From(lines, img);
                 var text = read.Text;
                 if (string.IsNullOrWhiteSpace(text))
                     toast.Update(Lang.T("Texterkennung", "Text recognition"), Lang.T("Kein Text gefunden.", "No text found."), ToastKind.Error);

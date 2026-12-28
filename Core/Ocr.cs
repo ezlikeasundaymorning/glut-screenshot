@@ -58,6 +58,67 @@ namespace Glut.Core
             }
         }
 
+        private const int MaxMissedCells = 250;
+
+        /// <summary>Wie <see cref="RecognizeAsync(BitmapSource)"/>, liest aber in Tabellen mit Gitterlinien übersehene Felder einzeln nach.</summary>
+        public static async Task<List<OcrLine>> RecognizeTableAsync(BitmapSource image)
+        {
+            var lines = await RecognizeAsync(image);
+            var words = lines.SelectMany(l => l.Words).ToList();
+            var missed = TableGrid.Find(image, words)?.MissedCells(image, words);
+            if (missed == null || missed.Count == 0 || missed.Count > MaxMissedCells) return lines;
+            var engine = OcrEngine.TryCreateFromUserProfileLanguages() ?? OcrEngine.TryCreateFromLanguage(new Language("en-US"));
+            foreach (var cell in missed)
+            {
+                foreach (var found in await RecognizeCell(engine, Img.Crop(image, cell)))
+                {
+                    var moved = new OcrLine(found.Text, found.Words.Select(w => w with { Box = Rect.Offset(w.Box, cell.X, cell.Y) }).ToList());
+                    // Hinter die Zeile, die im Bild am nächsten steht, damit auch der normale Text lesbar bleibt
+                    int near = lines.Count == 0 ? -1 : Enumerable.Range(0, lines.Count).Where(i => lines[i].Words.Count > 0)
+                        .MinBy(i => lines[i].Words.Min(w => Math.Abs(w.Box.Top - moved.Words[0].Box.Top) * 4 + Math.Abs(w.Box.Right - moved.Words[0].Box.Left)));
+                    lines.Insert(near + 1, moved);
+                }
+            }
+            return lines;
+        }
+
+        /// <summary>
+        /// Sehr kurzen Text wie „CA“ oder „7,2“ überliest Windows je nach Größe. Deshalb mehrere Versuche: doppelt und vierfach
+        /// vergrößert, danach dreimal nebeneinander. Dann zählt das Ergebnis nur, wenn alle drei gleich gelesen wurden.
+        /// </summary>
+        private static async Task<List<OcrLine>> RecognizeCell(OcrEngine engine, BitmapSource cell)
+        {
+            foreach (var (zoom, repeat) in new[] { (2, 1), (4, 1), (2, 3), (3, 3) })
+            {
+                if (repeat > 1 && cell.PixelWidth > 200) break; // Wiederholen hilft nur bei kurzem Text in schmalen Feldern
+                const double margin = 40;
+                double step = (cell.PixelWidth + 10) * zoom;
+                double w = step * repeat + 2 * margin, h = cell.PixelHeight * zoom + 2 * margin;
+                var edge = Img.Pixels(Img.Crop(cell, new Int32Rect(0, 0, 1, 1)));
+                var drawing = new DrawingVisual();
+                RenderOptions.SetBitmapScalingMode(drawing, BitmapScalingMode.HighQuality);
+                using (var dc = drawing.RenderOpen())
+                {
+                    dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(edge[2], edge[1], edge[0])), null, new Rect(0, 0, w, h));
+                    for (int i = 0; i < repeat; i++) dc.DrawImage(cell, new Rect(margin + i * step, margin, cell.PixelWidth * zoom, cell.PixelHeight * zoom));
+                }
+                var big = new RenderTargetBitmap((int)w, (int)h, 96, 96, PixelFormats.Pbgra32);
+                big.Render(drawing);
+                var words = (await engine.RecognizeAsync(await ToSoftwareBitmap(big))).Lines.SelectMany(l => l.Words).Select(x => new OcrWord(x.Text,
+                    new Rect((x.BoundingRect.X - margin) / zoom, (x.BoundingRect.Y - margin) / zoom, x.BoundingRect.Width / zoom, x.BoundingRect.Height / zoom))).ToList();
+                if (repeat > 1)
+                {
+                    if (words.Count != repeat || words.Any(x => x.Text != words[0].Text)) continue;
+                    words = words.OrderBy(x => x.Box.Left).Take(1).ToList();
+                }
+                if (words.Count == 0) continue;
+                // Am Rand des Felds liegende Kästchen hineinrücken, sonst landet das Wort im Nachbarfeld
+                var inside = new Rect(0, 0, cell.PixelWidth, cell.PixelHeight);
+                words = words.Select(x => x with { Box = Rect.Intersect(x.Box, inside) }).Where(x => !x.Box.IsEmpty).ToList();
+                if (words.Count > 0) return new List<OcrLine> { new(string.Join(" ", words.Select(x => x.Text)), words) };
+            }
+            return new List<OcrLine>();
+        }
         private const int StripFrom = 2400, StripHeight = 1500, StripOverlap = 160;
 
         private static double Middle(OcrLine line) => line.Words.Average(w => w.Box.Y + w.Box.Height / 2);
@@ -67,7 +128,7 @@ namespace Glut.Core
             // Kleine Bilder hochskalieren: Windows-OCR erkennt größere Schrift deutlich besser
             double scale = 1;
             uint max = OcrEngine.MaxImageDimension;
-            if (image.PixelWidth < 1600 && image.PixelHeight < 1600 && image.PixelWidth * 2 <= max && image.PixelHeight * 2 <= max)
+            if (image.PixelWidth <= 2600 && image.PixelHeight < 1600 && image.PixelWidth * 2 <= max && image.PixelHeight * 2 <= max)
                 scale = 2;
             BitmapSource src = scale == 1 ? image : new TransformedBitmap(image, new ScaleTransform(scale, scale));
             if (src.PixelWidth > max || src.PixelHeight > max)

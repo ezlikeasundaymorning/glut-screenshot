@@ -86,7 +86,7 @@ Click the message to open it in the **text window**. There you can correct it, j
 without the image (Ctrl+Enter), also with a template. "Text" in the history reads several selected screenshots at once.
 
 **Tables:** if Glut finds a table, the text window also offers "as table" (rows and columns as in the image, as Markdown for your AI) and "copy for Excel"
-(paste with Ctrl+V, one value per cell). It goes by the spacing between words, so very narrow columns may need a quick correction. Always compare numbers with the image: Windows text recognition sometimes misreads small print (46.279 as 46979).
+(paste with Ctrl+V, one value per cell). It follows the grid lines in the image and leaves out menus and bars around the table. Without lines it goes by the spacing between words, so very narrow columns may need a quick correction. Always compare numbers with the image: Windows text recognition sometimes misreads small print (46.279 as 46979).
 
 "Replace sensitive data" turns emails, passwords and your own terms into placeholders such as `[email]`; Ctrl+Z undoes it.
 Before sending, Glut checks the text just like an image and asks you if it finds something. Copying is not checked.

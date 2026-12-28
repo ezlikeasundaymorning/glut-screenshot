@@ -1,6 +1,16 @@
 # Changelog / Änderungen
 
-## 1.6.0
+## 1.6.1
+
+### Fixed / Behoben
+- **EN:** Tables with grid lines (Google Sheets, Excel, many websites) now follow those lines. Narrow columns stay apart, and menus, the address bar, the taskbar and the A B C / 1 2 3 bars no longer end up in the table.
+- **EN:** "Copy for Excel" now brings column widths, line wrapping and a bold header row. Phone numbers keep their leading 0, and "1-5" no longer turns into a date.
+- **EN:** Short entries such as "CA" or "7.2" are missed less often, and text in large screenshots is read more accurately.
+- **DE:** Bei Tabellen mit Gitterlinien (Google Tabellen, Excel, viele Webseiten) richtet sich Glut jetzt nach diesen Linien. Enge Spalten bleiben getrennt, und Menüs, Adressleiste, Taskleiste sowie die Leisten A B C / 1 2 3 landen nicht mehr in der Tabelle.
+- **DE:** „Für excel kopieren“ bringt jetzt Spaltenbreiten, Zeilenumbruch und eine fette Kopfzeile mit. Telefonnummern behalten ihre führende 0, und „1-5“ wird nicht mehr zum Datum.
+- **DE:** Kurze Einträge wie „CA“ oder „7,2“ werden seltener übersehen, und Text in großen Screenshots wird genauer gelesen.
+
+## 1.6.0 (2026-12-28)
 
 ### New / Neu
 - **EN:** The settings show which hotkeys get in the way of browsers or typing, for example Ctrl+A or Ctrl+Shift+T. "Replace clashing ones" swaps only those. If you still use such keys, Glut tells you once at startup.
