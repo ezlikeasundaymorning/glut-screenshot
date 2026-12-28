@@ -284,6 +284,7 @@ namespace Glut
             }
             menu.Items.Add(new WinForms.ToolStripSeparator());
             if (_newVersion != null) Add(Lang.T($"Glut {_newVersion} herunterladen …", $"Download Glut {_newVersion} …"), "", OpenDownloadPage);
+            Add(Lang.T("Bilddatei öffnen …", "Open image file …"), "", OpenImageFile);
             Add(Lang.T("Einstellungen …", "Settings …"), "", OpenSettings);
             Add(Lang.T("Speicherordner öffnen", "Open save folder"), "", OpenSaveFolder);
             menu.Items.Add(new WinForms.ToolStripSeparator());
@@ -337,6 +338,7 @@ namespace Glut
                     case Actions.History: OpenHistory(); break;
                     case Actions.Pin: await CaptureRegionToPin(); break;
                     case Actions.Scroll: await CaptureScrolling(); break;
+                    case Actions.Clipboard: OpenFromClipboard(); break;
                     default:
                         if (action.StartsWith("tpl:") && int.TryParse(action[4..], out var idx))
                             await CaptureRegionToClaude(idx);
@@ -562,6 +564,29 @@ namespace Glut
             new EditorWindow(result).Show();
             if (result.PixelHeight == area.Height)
                 Toast.Show(Lang.T("Nichts angefügt", "Nothing added"), Lang.T("Glut hat keinen gescrollten Inhalt erkannt und nur den sichtbaren Bereich aufgenommen.", "Glut did not detect any scrolled content and captured only the visible region."), ToastKind.Info, 7);
+        }
+
+        private static void OpenFromClipboard()
+        {
+            var img = ImageImport.FromClipboard();
+            if (img != null) new EditorWindow(img).Show();
+            else Toast.Show(Lang.T("Kein Bild", "No image"), Lang.T("In der Zwischenablage liegt weder ein Bild noch eine Bilddatei.", "The clipboard contains neither an image nor an image file."), ToastKind.Error, 5);
+        }
+
+        private static void OpenImageFile()
+        {
+            var dlg = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = Lang.T("Bild öffnen", "Open image"),
+                Filter = Lang.T("Bilder", "Images") + "|" + string.Join(";", ImageImport.Extensions.Select(x => "*" + x))
+            };
+            if (dlg.ShowDialog() != true) return;
+            try { new EditorWindow(ImageImport.FromFile(dlg.FileName)).Show(); }
+            catch (Exception ex)
+            {
+                Log.Error("Bild öffnen", ex);
+                Toast.Show(Lang.T("Bild nicht geöffnet", "Image not opened"), ex.Message, ToastKind.Error, 7);
+            }
         }
 
         private static string RegionHint => Lang.T("Bereich aufziehen  ·  Klick = Fenster  ·  Eingabe = ganzer Monitor  ·  Esc = abbrechen", "Drag a region  ·  click = window  ·  Enter = whole monitor  ·  Esc = cancel");

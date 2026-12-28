@@ -1,6 +1,16 @@
 # Changelog / Änderungen
 
-## 1.0.0
+## 1.1.0
+
+### New / Neu
+- **EN:** The check for sensitive data now also finds passwords and PINs behind a label such as `Password:`, logins in web addresses, private keys and more kinds of API keys (GitHub, GitLab, Stripe, npm, Hugging Face, SendGrid).
+- **EN:** Your own terms: list names, customers or projects in the settings, and Glut treats them like sensitive data.
+- **EN:** Open existing images from the clipboard or a file, then redact, annotate and send them. Metadata such as the location is not passed on.
+- **DE:** Die Prüfung auf sensible Daten findet jetzt auch Passwörter und PINs hinter einer Beschriftung wie `Passwort:`, Zugangsdaten in Web-Adressen, private Schlüssel und weitere Arten von API-Schlüsseln (GitHub, GitLab, Stripe, npm, Hugging Face, SendGrid).
+- **DE:** Eigene Begriffe: Trage in den Einstellungen Namen, Kunden oder Projekte ein, und Glut behandelt sie wie sensible Daten.
+- **DE:** Vorhandene Bilder aus der Zwischenablage oder einer Datei öffnen, dann schwärzen, beschriften und senden. Metadaten wie der Aufnahmeort gehen nicht mit.
+
+## 1.0.0 (2026-12-28)
 
 ### Privacy fixes / Datenschutz
 - **EN:** After sending to an AI, Glut put your previous clipboard content back without protection. A password copied from a password manager could end up in the Windows clipboard history (Win+V). Now it stays out of the history and the cloud.

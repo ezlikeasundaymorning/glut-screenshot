@@ -13,6 +13,7 @@ namespace Glut.Core
     /// Befehle im Terminal, z. B. „glut region“. Läuft Glut schon, reicht der zweite Start den Befehl weiter.
     /// Aufnahmen ohne Auswahl (Fenster, ganzer Bildschirm, verzögert) fehlen bewusst: Sonst könnte ein anderes Programm
     /// oder eine KI mit Terminalzugriff den Bildschirm ohne Zutun des Nutzers aufnehmen und über den MCP-Server lesen.
+    /// Aus demselben Grund fehlt das Öffnen der Zwischenablage.
     /// </summary>
     public static class AppCommands
     {

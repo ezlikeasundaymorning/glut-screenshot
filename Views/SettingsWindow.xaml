@@ -90,7 +90,10 @@
                                        Text="{c:Tr 'Prozess z. B. „MeineKI.exe“ (im Task-Manager unter Details), Stichwort z. B. „MeineKI“ aus dem Tab-Titel. Mehrere Werte mit Komma trennen. Mindestens eines der drei Felder ausfüllen.', 'Process e.g. “MyAI.exe” (in Task Manager under Details), keyword e.g. “MyAI” from the tab title. Separate multiple values with commas. Fill in at least one of the three fields.'}"/>
                         </Grid>
                     </Border>
-                    <CheckBox x:Name="ChkSensitive" Content="{c:Tr 'Vor dem Senden auf sensible Daten prüfen (E-Mail, IBAN, Telefon, API-Schlüssel …)', 'Check for sensitive data before sending (email, IBAN, phone, API keys …)'}" Margin="0,0,0,8"/>
+                    <CheckBox x:Name="ChkSensitive" Content="{c:Tr 'Vor dem Senden auf sensible Daten prüfen (E-Mail, IBAN, Passwörter, API-Schlüssel …)', 'Check for sensitive data before sending (email, IBAN, passwords, API keys …)'}" Margin="0,0,0,6"/>
+                    <TextBlock Style="{StaticResource MutedText}" Margin="24,0,0,4" TextWrapping="Wrap"
+                               Text="{c:Tr 'Eigene Begriffe, die Glut ebenfalls finden soll, einer pro Zeile: Namen, Kunden, Projekte. Kurze Begriffe (bis 4 Zeichen) zählen nur als ganzes Wort. Sie stehen unverschlüsselt in deiner Einstellungsdatei, trage hier also keine Passwörter ein.', 'Your own terms for Glut to find as well, one per line: names, customers, projects. Short terms (up to 4 characters) only count as a whole word. They are stored unencrypted in your settings file, so do not enter passwords here.'}"/>
+                    <TextBox x:Name="TxtTerms" Margin="24,0,0,12" MinHeight="62" MaxHeight="130" AcceptsReturn="True" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
                     <CheckBox x:Name="ChkRestore" Content="{c:Tr 'Vorherigen Inhalt der Zwischenablage danach wiederherstellen', 'Restore the previous clipboard content afterwards'}" Margin="0,0,0,8"/>
                     <CheckBox x:Name="ChkMcp" Content="{c:Tr 'Claude darf Screenshots abrufen und anfordern (MCP-Server)', 'Claude may fetch and request screenshots (MCP server)'}" Margin="0,0,0,2"/>
                     <TextBlock Style="{StaticResource MutedText}" Margin="24,0,0,8"

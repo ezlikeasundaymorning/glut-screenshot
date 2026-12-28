@@ -97,7 +97,7 @@ namespace GlutMcp
                 {
                     ["name"] = "get_latest_screenshot",
                     ["title"] = "Get latest screenshot",
-                    ["description"] = "Returns the screenshot the user last took with Glut, including annotations made in the editor. Use it when the user refers to \"my screenshot\", \"the image\" or \"what I just captured\". Sensitive data (email, IBAN, phone number, API keys) may have been redacted first.",
+                    ["description"] = "Returns the screenshot the user last took with Glut, including annotations made in the editor. Use it when the user refers to \"my screenshot\", \"the image\" or \"what I just captured\". Sensitive data (email, IBAN, phone number, passwords, API keys, terms chosen by the user) may have been redacted first.",
                     ["inputSchema"] = new JsonObject { ["type"] = "object", ["properties"] = new JsonObject() },
                     ["annotations"] = new JsonObject { ["readOnlyHint"] = true, ["openWorldHint"] = false }
                 },

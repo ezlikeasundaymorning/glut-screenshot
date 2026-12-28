@@ -41,7 +41,7 @@ namespace Glut.Core
                 Check("Einstellungen: Standard-Hotkeys", clone.Hotkeys[Actions.Region].ToString() == "Strg+Umschalt+1", clone.Hotkeys[Actions.Region].ToString());
                 Check("Einstellungen: Vorlagen", clone.Templates.Count == 4);
                 Check("Einstellungen: Verlauf ist für Claude zunächst gesperrt", !clone.AllowMcpHistory);
-                var defs = Actions.Defaults().Values.ToList();
+                var defs = Actions.Defaults().Where(d => d.Key != Actions.Clipboard).Select(d => d.Value).ToList(); // „Zwischenablage“ hat ab Werk keinen Hotkey
                 Check("Einstellungen: Standard-Hotkeys ohne Buchstaben und ohne Doppelte",
                     defs.All(h => h.Key >= 0x31 && h.Key <= 0x39) && defs.Select(h => h.ToString()).Distinct().Count() == defs.Count,
                     string.Join(", ", defs));
@@ -150,6 +150,69 @@ namespace Glut.Core
                 Check("Sensibel: API-Schlüssel", hits.Any(h => h.Kind == "API-Schlüssel"));
                 Check("Sensibel: normaler Text bleibt unmarkiert", !hits.Any(h => h.Value.Contains("Normaler")));
                 }
+
+                // 4a) Zugangsdaten und eigene Begriffe an festen Zeilen: unabhängig davon, wie gut die Texterkennung liest
+                OcrLine Line(string t, double x = 10, double y = 10)
+                {
+                    var words = new List<OcrWord>();
+                    double at = x;
+                    foreach (var w in t.Split(' ')) { words.Add(new OcrWord(w, new Rect(at, y, w.Length * 10, 20))); at += w.Length * 10 + 10; }
+                    return new OcrLine(t, words);
+                }
+                string Found(string t, params string[] own) => string.Join("|", Ocr.FindSensitive(new List<OcrLine> { Line(t) }, own).Select(h => h.Value));
+                void Finds(string t, string expected, params string[] own) { var got = Found(t, own); Check($"Sensibel: „{t}“", got == expected, got == "" ? "nichts" : got); }
+                Finds("Passwort: Geheim42!", "Geheim42!");
+                Finds("WLAN-Passwort (Gast): blau Wal 77", "blau Wal 77");
+                Finds("Password: hunter2x Benutzer: max", "hunter2x");
+                Finds("\"password\": \"abc123\",", "abc123\",");
+                Finds("DB_PASSWORD=s3cr3t", "s3cr3t");
+                Finds("Passwort: Geh@im.de42", "Geh@im.de|Geh@im.de42");
+                Finds("PIN: 4711", "4711");
+                Finds("https://max:geheim1@example.org/x", "geheim1@example.org");
+                Finds("postgres://max:geheim1@localhost/db", "geheim1");
+                Finds("Passwort vergessen? Hier klicken", "");
+                Finds("password: string", "");
+                Finds("Passwort: ••••••••", "");
+                Finds("Passwort: Benutzer:", "");
+                Finds("max_tokens: 4096", "");
+                Finds("Spinnen: 12345", "");
+                Finds("Rechnung an MUSTER  GmbH".Replace("  ", " "), "MUSTER GmbH", "Muster GmbH");
+                Finds("Projekt Seeadler-2", "Seeadler", "seeadler");
+                Finds("Maximal Max", "Max", "max");
+                Finds("Formel a+b (x)", "a+b (x)", "a+b (x)");
+                var form = Ocr.FindSensitive(new List<OcrLine> { Line("Kennwort:"), Line("Tr0ub4dor", 150, 12), Line("Hinweis", 150, 60) }, Array.Empty<string>());
+                Check("Sensibel: Wert rechts neben der Beschriftung", form.Count == 1 && form[0].Value == "Tr0ub4dor" && form[0].Box.Contains(new Rect(150, 12, 90, 20)));
+                var label = Ocr.FindSensitive(new List<OcrLine> { Line("Passwort: Geheim42!") }, Array.Empty<string>())[0].Box;
+                Check("Sensibel: nur der Wert wird geschwärzt, nicht die Beschriftung", label.Left > 100 && label.Right >= 200, $"{label}");
+                var pem = Ocr.FindSensitive(new List<OcrLine> { Line("-----BEGIN RSA PRIVATE KEY-----"), Line("MIIEpAIBAAKCAQEA7bq+x/9", 10, 40), Line("Qw==", 10, 70), Line("-----END RSA PRIVATE KEY-----", 10, 100), Line("Danach", 10, 130) }, Array.Empty<string>());
+                Check("Sensibel: privater Schlüssel über mehrere Zeilen", pem.Count == 4 && pem.All(h => h.Kind == Ocr.PrivateKey), $"{pem.Count} Zeilen");
+                Check("Eigene Begriffe: Eingabe wird bereinigt", SettingsWindow.ParseTerms(" Muster GmbH \r\n\r\nmuster gmbh\nSeeadler").SequenceEqual(new[] { "Muster GmbH", "Seeadler" }));
+                Check("Sprache: neue Fundarten benannt", Lang.Kind(Ocr.Credentials) != "" && Lang.Kind(Ocr.CustomTerm) == Lang.T("eigener Begriff", "custom term"));
+
+                // 4a2) Vorhandene Bilder öffnen
+                var importFile = Path.Combine(outDir, "import.png");
+                var opaque = ImageImport.Flat(sample); // das Testbild selbst hat Kanten mit Deckkraft 254
+                File.WriteAllBytes(importFile, Img.Encode(opaque, "png"));
+                var imported = ImageImport.FromFile(importFile);
+                Check("Bild öffnen: PNG unverändert", SamePixels(imported, opaque) && MaxDifference(opaque, sample) <= 1);
+                var clear = BitmapSource.Create(2, 1, 96, 96, PixelFormats.Bgra32, null, new byte[] { 10, 20, 30, 0, 0, 0, 0, 255 }, 8);
+                var whitened = ImageImport.Flat(clear);
+                Check("Bild öffnen: Durchsichtiges wird weiß, nichts bleibt versteckt", PixelAt(whitened, 0, 0) == Colors.White && PixelAt(whitened, 1, 0) == Colors.Black);
+                var turned = Path.Combine(outDir, "import_gedreht.jpg");
+                var photoMeta = new BitmapMetadata("jpg");
+                photoMeta.SetQuery("/app1/ifd/{ushort=274}", (ushort)6);
+                var photo = new JpegBitmapEncoder();
+                photo.Frames.Add(BitmapFrame.Create(new FormatConvertedBitmap(sample, PixelFormats.Bgr24, null, 0), null, photoMeta, null));
+                using (var fs = File.Create(turned)) photo.Save(fs);
+                var upright = ImageImport.FromFile(turned);
+                Check("Bild öffnen: gedrehtes Foto steht aufrecht", upright.PixelWidth == sample.PixelHeight && upright.PixelHeight == sample.PixelWidth, $"{upright.PixelWidth} × {upright.PixelHeight}");
+                var broken = Path.Combine(outDir, "import_kaputt.png");
+                File.WriteAllText(broken, "kein Bild");
+                bool rejected = false;
+                try { ImageImport.FromFile(broken); } catch (InvalidOperationException) { rejected = true; }
+                Check("Bild öffnen: kaputte Datei gibt eine klare Meldung", rejected);
+                Check("Bild öffnen: Terminal darf die Zwischenablage nicht öffnen", !AppCommands.IsAllowed(Actions.Clipboard) && !AppCommands.TryParse(new[] { "clipboard" }, out _));
+                Check("Bild öffnen: kopierte Datei wird erkannt", ImageImport.FirstImage(new System.Collections.Specialized.StringCollection { "a.txt", "B.PNG" }) == "B.PNG");
 
                 // 4b) Automatisches Schwärzen und Verkleinern für den MCP-Server
                 var auto = Img.FillBlack(sample, hits.Select(h => h.Box));
@@ -597,6 +660,7 @@ namespace Glut.Core
                 }
                 if (settings.FindName("AiTargetPanel") is FrameworkElement aiPanel)
                 {
+                    ((System.Windows.Controls.TextBox)settings.FindName("TxtTerms")).Text = "Muster GmbH\r\nSeeadler";
                     aiPanel.BringIntoView(new Rect(0, -40, 10, 400));
                     await Task.Delay(400);
                     SaveWindow(settings, Path.Combine(outDir, "einstellungen_ki.png"));

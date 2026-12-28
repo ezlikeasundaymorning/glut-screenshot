@@ -37,6 +37,7 @@ Glut ruft dafür nur die Release-Seite auf GitHub auf (GitHub sieht dabei wie be
 | Verlauf öffnen | Strg+Umschalt+7 |
 | Bereich → anheften | Strg+Umschalt+8 |
 | Scrollaufnahme | Strg+Umschalt+9 |
+| Bild aus Zwischenablage öffnen | keiner, selbst vergeben |
 
 Bei der Auswahl: Ziehen = Bereich, Klick = das hervorgehobene Fenster, Eingabe = ganzer Monitor, Esc/Rechtsklick = abbrechen.
 Eine Lupe neben dem Mauszeiger hilft, den Pixel genau zu treffen.
@@ -62,6 +63,10 @@ aufnehmen, gibt es bewusst nicht: Sonst könnte ein anderes Programm oder eine K
 Tasten 1–9 = Pfeil, Rechteck, Text, Marker, Verpixeln, Schwärzen, Zuschneiden, Schrittnummer, Verschieben ·
 Strg+Z rückgängig · Strg+Y wiederholen · Entf löscht die mit „verschieben“ gewählte Markierung · Strg+C kopieren · Strg+S speichern · Strg+Eingabe an die KI · Strg+Mausrad Zoom.
 − / + ändert die Strichstärke (auch Text und Schrittnummern) in drei Stufen; Glut merkt sie sich.
+
+**Vorhandene Bilder öffnen:** Rechtsklick auf das Tray-Symbol, dann „Bild aus Zwischenablage öffnen“ (ein Bild oder eine kopierte Bilddatei) oder „Bilddatei öffnen …“.
+Danach kannst du sie wie einen Screenshot schwärzen, beschriften und senden. Glut übernimmt nur die Bildpunkte, Metadaten wie der Aufnahmeort eines Handyfotos gehen also nicht mit.
+Höchstens 64 Megapixel; bei animierten Bildern nur das erste Bild.
 
 ## Scrollaufnahme
 
@@ -98,8 +103,15 @@ Es entsteht keine Datei, und das Bild ist vom Windows-Zwischenablageverlauf (Win
 der Zwischenablage wird danach wiederhergestellt, ebenfalls ohne Eintrag im Verlauf. Prompt-Vorlagen (z. B. „Erkläre diesen Fehler“) lassen sich mitsenden,
 jede auch mit eigenem Hotkey.
 
-Vorher prüft Glut per Texterkennung (offline) auf E-Mails, IBANs, Telefonnummern und API-Schlüssel und schlägt Schwärzungen vor.
+Vorher prüft Glut per Texterkennung (offline) auf E-Mails, IBANs, Karten- und Telefonnummern, API-Schlüssel, private Schlüssel
+und Passwörter (der Wert hinter einer Beschriftung wie `Passwort:`) und schlägt Schwärzungen vor.
 Kann die Prüfung nicht laufen, wird nichts ohne Rückfrage gesendet. Solange im Editor gefundene Stellen offen sind, bleibt das Senden gesperrt.
+
+**Eigene Begriffe:** In den Einstellungen unter „// An KI senden“ kannst du Namen, Kunden oder Projekte eintragen, einen pro Zeile. Glut behandelt sie dann
+wie sensible Daten, auch wenn Claude einen Screenshot abruft. Groß- und Kleinschreibung ist egal; Begriffe bis 4 Zeichen zählen nur als ganzes Wort.
+Die Liste steht unverschlüsselt in `settings.json` auf deinem Rechner, trage dort also keine Passwörter ein.
+
+Die Prüfung ist eine Hilfe, keine Garantie: Die Texterkennung kann Wörter falsch lesen oder übersehen. Sieh dir das Bild selbst an, wenn es darauf ankommt.
 
 ## MCP-Server: Claude holt sich den Screenshot selbst
 

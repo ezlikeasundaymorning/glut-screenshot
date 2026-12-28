@@ -114,17 +114,57 @@ namespace Glut.Core
         {
             ("E-Mail", new Regex(@"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}", RegexOptions.Compiled)),
             ("IBAN", new Regex(@"\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){2,7}(?:\s?[A-Z0-9]{1,4})?\b", RegexOptions.Compiled)),
-            ("API-Schlüssel", new Regex(@"\b(?:sk-(?:ant-)?[A-Za-z0-9_\-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_\-]{30,}|xox[abprs]-[A-Za-z0-9\-]{10,}|eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]+)", RegexOptions.Compiled)),
+            ("API-Schlüssel", new Regex(@"\b(?:sk-(?:ant-)?[A-Za-z0-9_\-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_\-]{16,}|[sr]k_(?:live|test)_[A-Za-z0-9]{16,}|whsec_[A-Za-z0-9]{16,}|npm_[A-Za-z0-9]{30,}|hf_[A-Za-z0-9]{20,}|SG\.[A-Za-z0-9_\-]{16,}\.[A-Za-z0-9_\-]{16,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_\-]{30,}|xox[abprs]-[A-Za-z0-9\-]{10,}|eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]+)", RegexOptions.Compiled)),
             ("Token", new Regex(@"\b(?=[A-Za-z0-9_\-]*\d)(?=[A-Za-z0-9_\-]*[A-Za-z])[A-Za-z0-9_\-]{32,}\b", RegexOptions.Compiled)),
             ("Telefon", new Regex(@"(?:\+|00)\d{1,3}[\s/\-]?(?:\(0\)\s?)?\d{2,5}(?:[\s/\-]?\d{2,}){1,4}|\b0\d{2,5}[\s/\-]\d{3,}(?:[\s\-]?\d{2,})*", RegexOptions.Compiled)),
             ("Kartennummer", new Regex(@"\b(?:\d[ \-]?){13,19}\b", RegexOptions.Compiled)),
         };
 
-        public static List<SensitiveHit> FindSensitive(List<OcrLine> lines)
+        public const string Credentials = "Zugangsdaten", PrivateKey = "Privater Schlüssel", CustomTerm = "Eigener Begriff";
+
+        private const string SecretLabel = @"[\w\-]*(?:passwor[dt]|kennwort|passwd|passphrase|(?<![\p{L}])pwd|(?:client|app)[ _\-]?secret|secret[ _\-]?key|access[ _\-]?key|accountkey|api[ _\-]?key|api[ _\-]?schlüssel|(?:access|auth|bearer|refresh)[ _\-]?token)(?:\s?\([^)]{1,30}\))?[""']?\s?[:=]";
+
+        /// <summary>Wert hinter „Passwort:“ und Ähnlichem. Er reicht bis zur nächsten Beschriftung oder zum Zeilenende, denn die Texterkennung trennt Passwörter gern.</summary>
+        private static readonly Regex Labelled = new(SecretLabel + @"\s*[""']?(?<v>\S.*?)(?=\s+[\w\-]+\s?[:=](?:\s|$)|$)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex LabelOnly = new(SecretLabel + @"\s*$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex PinCode = new(@"(?<![\p{L}\p{N}])(?:pin|puk|tan)(?:-?code|-?nummer)?\s?[:=]\s*(?<v>\d[\d ]{2,9}\d)(?!\d)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex UrlLogin = new(@"://[^\s:/@]+:(?<v>[^\s@/]+)@", RegexOptions.Compiled);
+        /// <summary>Kein Geheimnis: Platzhalter und Typnamen aus Programmcode, die nächste Beschriftung.</summary>
+        private static readonly Regex NoSecret = new(@"^(?:string|str|null|none|nil|true|false|undefined|required|optional)\b|^[\w\-]+\s?[:=]$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        private static bool IsSecret(string value) => value.Count(char.IsLetterOrDigit) >= 3 && !NoSecret.IsMatch(value);
+
+        /// <summary>Eigener Begriff als Muster: Groß-/Kleinschreibung und Leerzeichen sind egal, kurze Begriffe zählen nur als ganzes Wort.</summary>
+        private static Regex TermPattern(string term)
         {
+            var body = string.Join(@"\s*", term.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Select(Regex.Escape));
+            if (term.Count(char.IsLetterOrDigit) <= 4) body = @"(?<![\p{L}\p{N}])" + body + @"(?![\p{L}\p{N}])";
+            return new Regex(body, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        }
+
+        /// <summary>Sucht sensible Stellen. Ohne <paramref name="terms"/> gelten die eigenen Begriffe aus den Einstellungen.</summary>
+        public static List<SensitiveHit> FindSensitive(List<OcrLine> lines, IEnumerable<string> terms = null)
+        {
+            terms ??= App.Instance?.Settings?.SensitiveTerms;
+            var own = (terms ?? Array.Empty<string>()).Where(t => !string.IsNullOrWhiteSpace(t)).Select(TermPattern).ToList();
             var hits = new List<SensitiveHit>();
+            bool inKey = false; // zwischen „BEGIN … PRIVATE KEY“ und „END“
             foreach (var line in lines)
             {
+                if (line.Words.Count == 0) continue;
+                bool begin = Regex.IsMatch(line.Text, @"BEGIN\b.*PRIVATE\s*KEY", RegexOptions.IgnoreCase);
+                if (begin || inKey)
+                {
+                    bool end = Regex.IsMatch(line.Text, @"END\b.*PRIVATE\s*KEY", RegexOptions.IgnoreCase);
+                    if (begin || end || Regex.IsMatch(line.Text.Replace(" ", ""), @"^[A-Za-z0-9+/=]+$") && (line.Words.Count == 1 || line.Text.Length >= 20))
+                    {
+                        hits.Add(new SensitiveHit(PrivateKey, line.Text, BoxOf(line.Words)));
+                        inKey = !end;
+                        continue;
+                    }
+                    inKey = false;
+                }
+
                 // Zeichenpositionen der einzelnen Wörter im Zeilentext merken
                 var spans = new List<(int Start, int End, OcrWord Word)>();
                 int pos = 0;
@@ -134,25 +174,65 @@ namespace Glut.Core
                     pos += w.Text.Length + 1;
                 }
 
-                var taken = new List<(int, int)>();
+                var taken = new List<(int Start, int End)>();
+                void Add(string kind, int s, int e)
+                {
+                    var words = spans.Where(sp => sp.Start < e && sp.End > s).Select(sp => sp.Word).ToList();
+                    if (words.Count == 0) return;
+                    hits.Add(new SensitiveHit(kind, line.Text[s..e], BoxOf(words)));
+                    taken.Add((s, e));
+                }
+                // Nur überspringen, was schon ganz abgedeckt ist: sonst bliebe der Rest eines Passworts sichtbar
+                bool Covered(int s, int e) => taken.Any(t => t.Start <= s && t.End >= e);
+
                 foreach (var (kind, rx) in Patterns)
                 {
                     foreach (Match m in rx.Matches(line.Text))
                     {
                         int s = m.Index, e = m.Index + m.Length;
-                        if (taken.Any(t => s < t.Item2 && e > t.Item1)) continue; // schon von einem genaueren Muster erfasst
+                        if (taken.Any(t => s < t.End && e > t.Start)) continue; // schon von einem genaueren Muster erfasst
                         if (kind == "Kartennummer" && !Luhn(m.Value)) continue;
-                        var box = Rect.Empty;
-                        foreach (var sp in spans.Where(sp => sp.Start < e && sp.End > s))
-                            box.Union(sp.Word.Box);
-                        if (box.IsEmpty) continue;
-                        box.Inflate(3, 3);
-                        hits.Add(new SensitiveHit(kind, m.Value, box));
-                        taken.Add((s, e));
+                        Add(kind, s, e);
                     }
                 }
+
+                foreach (var rx in new[] { Labelled, PinCode, UrlLogin })
+                    foreach (Match m in rx.Matches(line.Text))
+                    {
+                        var v = m.Groups["v"];
+                        if (IsSecret(v.Value) && !Covered(v.Index, v.Index + v.Length)) Add(Credentials, v.Index, v.Index + v.Length);
+                    }
+
+                // Formular oder Tabelle: die Beschriftung endet mit „:“, der Wert steht als eigene Zeile rechts daneben
+                if (LabelOnly.IsMatch(line.Text) && RightOf(line, lines) is { } value && IsSecret(value.Text))
+                {
+                    var box = BoxOf(value.Words);
+                    if (!hits.Any(h => h.Box.Contains(box))) hits.Add(new SensitiveHit(Credentials, value.Text, box));
+                }
+
+                foreach (var rx in own)
+                    foreach (Match m in rx.Matches(line.Text))
+                        if (m.Length > 0 && !Covered(m.Index, m.Index + m.Length)) Add(CustomTerm, m.Index, m.Index + m.Length);
             }
             return hits;
+        }
+
+        private static Rect BoxOf(IEnumerable<OcrWord> words)
+        {
+            var box = Rect.Empty;
+            foreach (var w in words) box.Union(w.Box);
+            box.Inflate(3, 3);
+            return box;
+        }
+
+        /// <summary>Die nächste Zeile rechts auf gleicher Höhe, höchstens 15 Zeilenhöhen entfernt.</summary>
+        private static OcrLine RightOf(OcrLine label, List<OcrLine> lines)
+        {
+            var a = BoxOf(label.Words);
+            return lines.Where(l => l != label && l.Words.Count > 0).Select(l => (Line: l, Box: BoxOf(l.Words)))
+                .Where(o => o.Box.Left >= a.Right - 6 && o.Box.Left - a.Right < 15 * a.Height
+                    && Math.Min(a.Bottom, o.Box.Bottom) - Math.Max(a.Top, o.Box.Top) > 0.5 * Math.Min(a.Height, o.Box.Height))
+                .OrderBy(o => o.Box.Left).Select(o => o.Line).FirstOrDefault();
         }
 
         private static bool Luhn(string s)

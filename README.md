@@ -36,6 +36,7 @@ Glut only requests the release page on GitHub (which sees your IP address, as wi
 | Open history | Ctrl+Shift+7 |
 | Region → pin on top | Ctrl+Shift+8 |
 | Scrolling capture | Ctrl+Shift+9 |
+| Open image from clipboard | none, set your own |
 
 While selecting: drag = region, click = the highlighted window, Enter = whole monitor, Esc/right-click = cancel.
 A magnifier next to the pointer helps you hit the exact pixel.
@@ -62,6 +63,10 @@ a selection are left out on purpose: otherwise another program, or an AI with te
 Keys 1–9 = arrow, rectangle, text, highlighter, pixelate, redact, crop, step number, move ·
 Ctrl+Z undo · Ctrl+Y redo · Del deletes the annotation selected with "move" · Ctrl+C copy · Ctrl+S save · Ctrl+Enter send to your AI · Ctrl+mouse wheel zoom.
 − / + changes the line thickness (also text and step numbers) in three steps; Glut remembers it.
+
+**Open existing images:** right-click the tray icon and choose "Open image from clipboard" (an image or a copied image file) or "Open image file …".
+You can then redact, annotate and send them like a screenshot. Glut only takes the pixels, so metadata such as the location of a phone photo is not passed on.
+Up to 64 megapixels; for animated images only the first frame.
 
 ## Scrolling capture
 
@@ -98,8 +103,14 @@ it opens the web page and leaves the image in the clipboard for you to paste wit
 No file is created, and the image is excluded from the Windows clipboard history (Win+V). Your previous clipboard
 content is restored afterwards, also without an entry in the history. Prompt templates (e.g. "Explain this error") can be sent along, each with its own hotkey.
 
-Before sending, Glut runs offline text recognition to look for e-mail addresses, IBANs, phone numbers and API keys,
-and suggests redacting them. If the check cannot run, nothing is sent without asking you. While findings are still open in the editor, sending stays locked.
+Before sending, Glut runs offline text recognition to look for e-mail addresses, IBANs, card and phone numbers, API keys, private keys
+and passwords (the value after a label such as `Password:`), and suggests redacting them. If the check cannot run, nothing is sent without asking you. While findings are still open in the editor, sending stays locked.
+
+**Your own terms:** in the settings under "// Send to AI" you can list names, customers or projects, one per line. Glut then treats them like
+sensitive data, also when Claude fetches a screenshot. Upper and lower case do not matter; terms of up to 4 characters only count as a whole word.
+The list is stored unencrypted in `settings.json` on your computer, so do not enter passwords there.
+
+The check is an aid, not a guarantee: text recognition can misread or miss words. Look at the image yourself when it matters.
 
 ## MCP server: let Claude fetch the screenshot itself
 

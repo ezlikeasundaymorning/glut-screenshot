@@ -36,6 +36,9 @@ namespace Glut.Core
             "Telefon" => T(kind, "phone number"),
             "Kartennummer" => T(kind, "card number"),
             "Token" => T(kind, "token"),
+            Ocr.Credentials => T(kind, "credentials"),
+            Ocr.PrivateKey => T("privater Schlüssel", "private key"),
+            Ocr.CustomTerm => T("eigener Begriff", "custom term"),
             _ => kind
         };
     }

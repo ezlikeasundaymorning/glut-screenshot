@@ -36,6 +36,7 @@ namespace Glut.Views
             LangDe.IsChecked = _s.Language == Lang.De;
             LangEn.IsChecked = _s.Language == Lang.En;
             ChkSensitive.IsChecked = _s.CheckSensitiveBeforeSend;
+            TxtTerms.Text = string.Join(Environment.NewLine, _s.SensitiveTerms);
             ChkRestore.IsChecked = _s.RestoreClipboard;
             ChkMcp.IsChecked = _s.AllowMcp;
             ChkMcpHistory.IsChecked = _s.AllowMcpHistory;
@@ -280,6 +281,8 @@ namespace Glut.Views
             if (dlg.ShowDialog() == WinForms.DialogResult.OK) TxtFolder.Text = dlg.SelectedPath;
         }
 
+        internal static List<string> ParseTerms(string text) => text.Split('\r', '\n').Select(t => t.Trim()).Where(t => t != "").Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
         private void OnCancel(object sender, RoutedEventArgs e) => Close();
 
         private void OnSave(object sender, RoutedEventArgs e)
@@ -287,6 +290,14 @@ namespace Glut.Views
             if (!Validate())
             {
                 Status.Text = Lang.T("✕ Eine Kombination ist doppelt vergeben.", "✕ A combination is used twice.");
+                Status.Foreground = (Brush)FindResource("Error");
+                return;
+            }
+
+            _s.SensitiveTerms = ParseTerms(TxtTerms.Text);
+            if (_s.SensitiveTerms.FirstOrDefault(t => t.Count(char.IsLetterOrDigit) < 2) is { } tooShort)
+            {
+                Status.Text = Lang.T($"✕ Eigener Begriff „{tooShort}“ ist zu kurz (mindestens 2 Buchstaben oder Ziffern).", $"✕ Custom term “{tooShort}” is too short (at least 2 letters or digits).");
                 Status.Foreground = (Brush)FindResource("Error");
                 return;
             }

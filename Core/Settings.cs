@@ -83,6 +83,7 @@ namespace Glut.Core
         public const string History = "history";
         public const string Pin = "pin";
         public const string Scroll = "scroll";
+        public const string Clipboard = "clipboard";
 
         public static (string Id, string Label)[] All => new[]
         {
@@ -95,6 +96,7 @@ namespace Glut.Core
             (History, Lang.T("Verlauf öffnen", "Open history")),
             (Pin, Lang.T("Bereich → anheften", "Region → pin on top")),
             (Scroll, Lang.T("Scrollaufnahme", "Scrolling capture")),
+            (Clipboard, Lang.T("Bild aus Zwischenablage öffnen", "Open image from clipboard")),
         };
 
         public static string Label(string id) => All.FirstOrDefault(a => a.Id == id).Label ?? id;
@@ -111,6 +113,7 @@ namespace Glut.Core
             [History] = new HotkeyBinding(Native.MOD_CONTROL | Native.MOD_SHIFT, 0x37),    // Strg+Umschalt+7
             [Pin] = new HotkeyBinding(Native.MOD_CONTROL | Native.MOD_SHIFT, 0x38),        // Strg+Umschalt+8
             [Scroll] = new HotkeyBinding(Native.MOD_CONTROL | Native.MOD_SHIFT, 0x39),     // Strg+Umschalt+9
+            [Clipboard] = new HotkeyBinding(), // ab Werk frei: Strg+Umschalt+0 fängt Windows oft selbst ab
         };
     }
 
@@ -125,6 +128,8 @@ namespace Glut.Core
         public int JpegQuality { get; set; } = 90;
         public int DelaySeconds { get; set; } = 3;
         public bool CheckSensitiveBeforeSend { get; set; } = true;
+        /// <summary>Eigene Begriffe (Namen, Kunden, Projekte), die wie sensible Daten behandelt werden.</summary>
+        public List<string> SensitiveTerms { get; set; } = new();
         public bool RestoreClipboard { get; set; } = true;
         /// <summary>Einmal täglich bei GitHub nach einer neuen Version fragen? Bewusst aus, bis der Nutzer es einschaltet.</summary>
         public bool CheckForUpdates { get; set; }
@@ -197,6 +202,7 @@ namespace Glut.Core
                     s.Hotkeys ??= Actions.Defaults();
                     Lang.Set(s.Language);
                     s.Templates ??= DefaultTemplates();
+                    s.SensitiveTerms ??= new();
                     if (string.IsNullOrWhiteSpace(s.AiTargetId)) s.AiTargetId = "claude";
                     foreach (var t in s.Templates) t.Hotkey ??= new HotkeyBinding();
                     s.AddMissingHotkeys();
