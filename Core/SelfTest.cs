@@ -356,6 +356,54 @@ namespace Glut.Core
                 Check("Verschieben: verpixelte Stelle bleibt fest", !ed.SelectAt(new Point(60, 45)));
                 ed.Close();
 
+                // 5f2) Kreis, Linie, Freihand, Text ändern, Pfeiltasten
+                var dr = new EditorWindow(sample) { ShowActivated = false };
+                dr.Show();
+                await Task.Delay(300);
+                Check("Editor: kleines Bild ist ganz zu sehen", dr.FitsView, dr.ViewInfo);
+                double shown = dr.ShownWidth;
+                dr.SetZoom(2);
+                await Task.Delay(100);
+                Check("Editor: Zoom wirkt sofort", dr.ShownWidth > shown * 1.5, $"{shown:0} → {dr.ShownWidth:0}");
+                dr.SetZoom(1);
+                dr.SetSize(1);
+                bool Drawn(int x, int y) => PixelAt(dr.Flatten(), x, y) != PixelAt(sample, x, y);
+                dr.Draw("ellipse", true, new Point(600, 20), new Point(700, 60));
+                Check("Kreis: mit Umschalt gleichmäßig", Drawn(650, 21) && Drawn(650, 118) && Drawn(601, 70) && Drawn(698, 70) && !Drawn(650, 70));
+                Check("Kreis: Linie wird getroffen", dr.SelectAt(new Point(650, 21)));
+                dr.Undo();
+                Check("Kreis: Rückgängig", !Drawn(650, 21));
+                dr.Draw("line", true, new Point(560, 200), new Point(640, 204), new Point(720, 206));
+                Check("Linie: mit Umschalt waagerecht", Drawn(640, 200) && Drawn(718, 200) && !Drawn(718, 208));
+                dr.Draw("line", false, new Point(600, 250), new Point(602, 251));
+                Check("Linie: ein Zucken der Maus zeichnet nichts", !Drawn(601, 250));
+                dr.Draw("pen", false, new Point(560, 100), new Point(600, 140), new Point(640, 100), new Point(680, 140));
+                Check("Freihand: folgt der Maus", Drawn(580, 120) && Drawn(620, 120) && Drawn(660, 120) && !Drawn(620, 104));
+                Check("Freihand: Linie wird getroffen", dr.SelectAt(new Point(620, 120)));
+                dr.Nudge(0, 10); dr.Nudge(0, 10);
+                Check("Pfeiltasten: Markierung wandert", !Drawn(600, 140) && Drawn(600, 160));
+                dr.Undo();
+                Check("Pfeiltasten: mehrere Schritte, einmal rückgängig", Drawn(600, 140) && !Drawn(600, 160));
+
+                List<string> Labels() => dr.Board.Children.OfType<TextBlock>().Where(l => l.IsVisible).Select(l => l.Text).ToList();
+                dr.TypeText(new Point(420, 40), "Falsch");
+                await dr.CheckBeforeSend(Img.Crop(sample, new Int32Rect(0, 200, 760, 80)), -1);
+                var spot = dr.Board.Children.OfType<TextBlock>().Single();
+                double left = Canvas.GetLeft(spot), top = Canvas.GetTop(spot);
+                dr.TypeText(new Point(430, 40), "Richtig");
+                var edited = dr.Board.Children.OfType<TextBlock>().Single();
+                Check("Text ändern: ersetzt den alten an derselben Stelle", Labels().SequenceEqual(new[] { "Richtig" }) && Canvas.GetLeft(edited) == left && Canvas.GetTop(edited) == top);
+                Check("Text ändern: vor dem Senden wird neu geprüft", dr.NeedsCheck);
+                dr.Undo();
+                Check("Text ändern: Rückgängig bringt den alten Text", Labels().SequenceEqual(new[] { "Falsch" }));
+                dr.Redo();
+                Check("Text ändern: Wiederholen", Labels().SequenceEqual(new[] { "Richtig" }));
+                Save(dr.Flatten(), Path.Combine(outDir, "zeichnen.png"));
+                SaveWindow(dr, Path.Combine(outDir, "editor_zeichnen.png"));
+                dr.TypeText(new Point(430, 40), "");
+                Check("Text ändern: leerer Text löscht", Labels().Count == 0);
+                dr.Close();
+
                 // 5g) Auswahl: Fenstererkennung und Lupe (ohne die Auswahl auf dem Bildschirm zu öffnen)
                 var wins = new[] { new Int32Rect(200, 40, 300, 200), new Int32Rect(0, 0, 760, 280) };
                 Check("Fenstererkennung: vorderstes Fenster gewinnt", SelectionOverlay.WindowAt(wins, new Point(250, 100)) == wins[0]);
@@ -485,6 +533,25 @@ namespace Glut.Core
                 }
                 await Task.Delay(400);
                 SaveWindow(hw, Path.Combine(outDir, "verlauf.png"));
+                // Vergleich in einem Bild
+                var joined = hw.CompareSelected();
+                Check("Vergleich: breite Bilder untereinander, ältestes oben", joined.PixelWidth == sample.PixelWidth && joined.PixelHeight == sample.PixelHeight + harmless.PixelHeight + 2 * Collage.Header + Collage.Gap
+                    && SamePixels(Img.Crop(joined, new Int32Rect(0, Collage.Header, sample.PixelWidth, sample.PixelHeight)), sample)
+                    && SamePixels(Img.Crop(joined, new Int32Rect(0, joined.PixelHeight - harmless.PixelHeight, harmless.PixelWidth, harmless.PixelHeight)), harmless));
+                Save(joined, Path.Combine(outDir, "vergleich.png"));
+                var slim = Img.Crop(sample, new Int32Rect(0, 0, 100, 280));
+                var slimPair = Collage.Compare(new[] { (slim, "1 · 12:00:00"), (slim, "2 · 12:00:05") });
+                Check("Vergleich: schmale Bilder nebeneinander, Kopfzeile passt", slimPair.PixelWidth == 2 * Collage.MinCell + Collage.Gap && slimPair.PixelHeight == 280 + Collage.Header
+                    && SamePixels(Img.Crop(slimPair, new Int32Rect(Collage.MinCell + Collage.Gap, Collage.Header, 100, 280)), slim));
+                Save(slimPair, Path.Combine(outDir, "vergleich_schmal.png"));
+                if (ocr)
+                {
+                    Check("Vergleich: Kopfzeile löst keinen Fund aus", Ocr.FindSensitive(await Ocr.RecognizeAsync(Collage.Compare(new[] { (harmless, "1 · 09:03:22"), (harmless, "2 · 17:01:23") }))).Count == 0);
+                    Check("Vergleich: sensible Daten werden weiter gefunden", Ocr.FindSensitive(await Ocr.RecognizeAsync(joined)).Count >= hits.Count);
+                }
+                var bigShot = FromBgra(3000, 5000, new byte[3000 * 5000 * 4]);
+                Check("Vergleich: zu große Ergebnisse werden abgelehnt", Collage.Compare(new[] { (bigShot, "1"), (bigShot, "2"), (bigShot, "3") }) == null);
+
                 hw.Select(new[] { newId });
                 Check("Mehrere senden: neue Auswahl verwirft die wartende", !hw.IsWaiting);
 

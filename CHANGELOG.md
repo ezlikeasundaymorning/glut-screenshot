@@ -1,6 +1,22 @@
 # Changelog / Änderungen
 
-## 1.1.0
+## 1.2.0
+
+### New / Neu
+- **EN:** Three new tools in the editor: circle/ellipse (E), line (L) and freehand pen (F). Hold Shift for circles, squares and straight lines.
+- **EN:** Change text you have already placed: double-click it with "move", or click it with the text tool.
+- **EN:** Move a selected annotation with the arrow keys, 10 pixels at a time with Shift.
+- **EN:** Compare: join 2 to 4 screenshots from the history in one image, for example before and after. Each gets a number and its time, and redactions stay in place.
+- **DE:** Drei neue Werkzeuge im Editor: Kreis/Ellipse (E), Linie (L) und Freihand (F). Mit Umschalt werden Kreise, Quadrate und Linien gerade.
+- **DE:** Schon gesetzten Text ändern: Doppelklick mit „verschieben“ oder Klick mit dem Textwerkzeug.
+- **DE:** Eine ausgewählte Markierung mit den Pfeiltasten verschieben, mit Umschalt um 10 Pixel.
+- **DE:** Vergleichen: 2 bis 4 Screenshots aus dem Verlauf in einem Bild zusammensetzen, z. B. vorher und nachher. Jeder bekommt eine Nummer und die Uhrzeit, Schwärzungen bleiben erhalten.
+
+### Fixed / Behoben
+- **EN:** The editor often cut off small screenshots because the toolbar takes up several rows. The window now grows to fit, and "100 %" really is 100 % with Windows display scaling.
+- **DE:** Der Editor schnitt kleine Screenshots oft ab, weil die Werkzeugleiste mehrere Zeilen braucht. Das Fenster wird jetzt passend höher, und „100 %“ sind auch bei vergrößerter Windows-Anzeige wirklich 100 %.
+
+## 1.1.0 (2026-12-28)
 
 ### New / Neu
 - **EN:** The check for sensitive data now also finds passwords and PINs behind a label such as `Password:`, logins in web addresses, private keys and more kinds of API keys (GitHub, GitLab, Stripe, npm, Hugging Face, SendGrid).

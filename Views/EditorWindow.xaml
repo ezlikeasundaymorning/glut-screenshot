@@ -88,13 +88,16 @@
                 <WrapPanel x:Name="ToolPanel">
                     <ToggleButton Style="{StaticResource ToolButton}" Tag="arrow" Content="{c:Tr '→ pfeil', '→ arrow'}" ToolTip="{c:Tr 'Pfeil (1)', 'Arrow (1)'}"/>
                     <ToggleButton Style="{StaticResource ToolButton}" Tag="rect" Content="{c:Tr '▭ rechteck', '▭ rectangle'}" ToolTip="{c:Tr 'Rechteck (2)', 'Rectangle (2)'}"/>
-                    <ToggleButton Style="{StaticResource ToolButton}" Tag="text" Content="T text" ToolTip="Text (3)"/>
+                    <ToggleButton Style="{StaticResource ToolButton}" Tag="ellipse" Content="{c:Tr '◯ kreis', '◯ ellipse'}" ToolTip="{c:Tr 'Kreis oder Ellipse (E), mit Umschalt gleichmäßig', 'Circle or ellipse (E), hold Shift for a circle'}"/>
+                    <ToggleButton Style="{StaticResource ToolButton}" Tag="line" Content="{c:Tr '╱ linie', '╱ line'}" ToolTip="{c:Tr 'Linie (L), mit Umschalt gerade', 'Line (L), hold Shift to keep it straight'}"/>
+                    <ToggleButton Style="{StaticResource ToolButton}" Tag="pen" Content="{c:Tr '✎ freihand', '✎ pen'}" ToolTip="{c:Tr 'Freihand zeichnen (F)', 'Draw freehand (F)'}"/>
+                    <ToggleButton Style="{StaticResource ToolButton}" Tag="text" Content="T text" ToolTip="{c:Tr 'Text (3); Klick auf vorhandenen Text ändert ihn', 'Text (3); click existing text to change it'}"/>
                     <ToggleButton Style="{StaticResource ToolButton}" Tag="marker" Content="{c:Tr '▌ marker', '▌ highlight'}" ToolTip="{c:Tr 'Markieren (4)', 'Highlight (4)'}"/>
                     <ToggleButton Style="{StaticResource ToolButton}" Tag="pixel" Content="{c:Tr '▦ verpixeln', '▦ pixelate'}" ToolTip="{c:Tr 'Verpixeln (5)', 'Pixelate (5)'}"/>
                     <ToggleButton Style="{StaticResource ToolButton}" Tag="black" Content="{c:Tr '■ schwärzen', '■ redact'}" ToolTip="{c:Tr 'Schwärzen (6)', 'Redact (6)'}"/>
                     <ToggleButton Style="{StaticResource ToolButton}" Tag="crop" Content="{c:Tr '⌗ zuschneiden', '⌗ crop'}" ToolTip="{c:Tr 'Zuschneiden (7)', 'Crop (7)'}"/>
                     <ToggleButton Style="{StaticResource ToolButton}" Tag="step" Content="{c:Tr '① schritt', '① step'}" ToolTip="{c:Tr 'Schrittnummer setzen (8)', 'Add step number (8)'}"/>
-                    <ToggleButton Style="{StaticResource ToolButton}" Tag="move" Content="{c:Tr '✥ verschieben', '✥ move'}" ToolTip="{c:Tr 'Markierung verschieben oder mit Entf löschen (9)', 'Move an annotation or delete it with Del (9)'}"/>
+                    <ToggleButton Style="{StaticResource ToolButton}" Tag="move" Content="{c:Tr '✥ verschieben', '✥ move'}" ToolTip="{c:Tr 'Markierung verschieben, auch mit den Pfeiltasten, oder mit Entf löschen (9)', 'Move an annotation, also with the arrow keys, or delete it with Del (9)'}"/>
                     <Rectangle Width="1" Fill="{StaticResource Line}" Margin="6,6"/>
                     <Button Style="{StaticResource ToolAction}" Content="{c:Tr '↶ rückgängig', '↶ undo'}" Click="OnUndo" ToolTip="{c:Tr 'Strg+Z', 'Ctrl+Z'}"/>
                     <Button Style="{StaticResource ToolAction}" Content="{c:Tr '↷ wiederholen', '↷ redo'}" Click="OnRedo" ToolTip="{c:Tr 'Strg+Y', 'Ctrl+Y'}"/>

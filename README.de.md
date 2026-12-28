@@ -60,9 +60,12 @@ aufnehmen, gibt es bewusst nicht: Sonst könnte ein anderes Programm oder eine K
 
 ## Editor
 
-Tasten 1–9 = Pfeil, Rechteck, Text, Marker, Verpixeln, Schwärzen, Zuschneiden, Schrittnummer, Verschieben ·
+Tasten 1–9 = Pfeil, Rechteck, Text, Marker, Verpixeln, Schwärzen, Zuschneiden, Schrittnummer, Verschieben · E = Kreis, L = Linie, F = Freihand ·
 Strg+Z rückgängig · Strg+Y wiederholen · Entf löscht die mit „verschieben“ gewählte Markierung · Strg+C kopieren · Strg+S speichern · Strg+Eingabe an die KI · Strg+Mausrad Zoom.
 − / + ändert die Strichstärke (auch Text und Schrittnummern) in drei Stufen; Glut merkt sie sich.
+
+Umschalt beim Ziehen macht Kreise und Quadrate gleichmäßig und Linien und Pfeile gerade (45°-Schritte).
+Gesetzten Text änderst du per Doppelklick mit „verschieben“ oder per Klick mit dem Textwerkzeug. Pfeiltasten verschieben die ausgewählte Markierung, mit Umschalt um 10 Pixel.
 
 **Vorhandene Bilder öffnen:** Rechtsklick auf das Tray-Symbol, dann „Bild aus Zwischenablage öffnen“ (ein Bild oder eine kopierte Bilddatei) oder „Bilddatei öffnen …“.
 Danach kannst du sie wie einen Screenshot schwärzen, beschriften und senden. Glut übernimmt nur die Bildpunkte, Metadaten wie der Aufnahmeort eines Handyfotos gehen also nicht mit.
@@ -87,6 +90,9 @@ Glut behält die letzten 10 Screenshots im Arbeitsspeicher (einstellbar: nur let
 Auf die Festplatte kommt davon nichts, und nach dem Beenden ist alles weg. Schwärzungen aus dem Editor gelten auch im Verlauf.
 
 Im Verlaufsfenster: Anklicken = auswählen (auch mehrere), Doppelklick = im Editor öffnen, Entf = entfernen, Strg+Eingabe = an die KI senden.
+**Vergleichen** setzt 2 bis 4 ausgewählte Screenshots zu einem Bild zusammen, ältester zuerst, mit Nummer und Uhrzeit. Glut wählt nebeneinander oder untereinander,
+damit das Bild kompakt bleibt, und öffnet es im Editor. Schwärzungen bleiben erhalten. Höchstens 40 Megapixel.
+
 Mehrere Bilder fügt Glut nacheinander ein, das älteste zuerst. Kommt dabei ein anderes Fenster nach vorn, hört Glut auf.
 
 ## An KI senden

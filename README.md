@@ -60,9 +60,12 @@ a selection are left out on purpose: otherwise another program, or an AI with te
 
 ## Editor
 
-Keys 1–9 = arrow, rectangle, text, highlighter, pixelate, redact, crop, step number, move ·
+Keys 1–9 = arrow, rectangle, text, highlighter, pixelate, redact, crop, step number, move · E = ellipse, L = line, F = freehand pen ·
 Ctrl+Z undo · Ctrl+Y redo · Del deletes the annotation selected with "move" · Ctrl+C copy · Ctrl+S save · Ctrl+Enter send to your AI · Ctrl+mouse wheel zoom.
 − / + changes the line thickness (also text and step numbers) in three steps; Glut remembers it.
+
+Hold Shift while dragging for circles and squares, and for straight lines and arrows (45° steps).
+To change text you have placed, double-click it with "move" or click it with the text tool. The arrow keys move the selected annotation, 10 pixels at a time with Shift.
 
 **Open existing images:** right-click the tray icon and choose "Open image from clipboard" (an image or a copied image file) or "Open image file …".
 You can then redact, annotate and send them like a screenshot. Glut only takes the pixels, so metadata such as the location of a phone photo is not passed on.
@@ -87,6 +90,9 @@ Glut keeps the last 10 screenshots in memory (adjustable: latest only, 5, 10 or 
 None of it is written to disk, and it is all gone when you quit. Redactions made in the editor also apply in the history.
 
 In the history window: click = select (also several), double-click = open in the editor, Del = remove, Ctrl+Enter = send to your AI.
+**Compare** joins 2 to 4 selected screenshots in one image, oldest first, each with a number and its time. Glut places them side by side or on top of each other,
+whichever keeps the image compact, and opens the result in the editor. Redactions stay in place. Up to 40 megapixels.
+
 Several images are pasted one after another, oldest first. If another window comes to the front meanwhile, Glut stops.
 
 ## Send to AI

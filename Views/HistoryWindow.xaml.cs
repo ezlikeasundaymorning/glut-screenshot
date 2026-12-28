@@ -73,6 +73,7 @@ namespace Glut.Views
             BtnSend.Content = n > 1 ? Lang.T($"{n} Bilder an {ai}", $"Send {n} images to {ai}") : Lang.T($"An {ai}", $"Send to {ai}");
             BtnSend.IsEnabled = BtnSendMenu.IsEnabled = BtnRemove.IsEnabled = BtnPin.IsEnabled = n > 0;
             BtnOpen.IsEnabled = n == 1;
+            BtnCompare.IsEnabled = n >= 2 && n <= Collage.MaxImages;
             BtnClear.IsEnabled = List.Items.Count > 0;
             Status.Text = n > 0 ? Lang.T($"{n} von {List.Items.Count} ausgewählt", $"{n} of {List.Items.Count} selected")
                 : List.Items.Count > 0 ? Lang.T("Anklicken = auswählen, auch mehrere", "Click to select, also several") : "";
@@ -107,6 +108,19 @@ namespace Glut.Views
         private void OnPin(object sender, RoutedEventArgs e)
         {
             foreach (var shot in SelectedIds.Select(History.Find).Where(s => s != null)) new PinWindow(shot.Image).Show();
+        }
+
+        /// <summary>Die ausgewählten Screenshots in einem Bild, ältester zuerst und mit allen Schwärzungen. null = zu groß.</summary>
+        internal BitmapSource CompareSelected() =>
+            Collage.Compare(SelectedIds.Select(History.Find).Where(s => s != null).OrderBy(s => s.At).ThenBy(s => s.Id)
+                .Select((s, i) => (s.Image, $"{i + 1} · {s.At:HH:mm:ss}")).ToList());
+
+        private void OnCompare(object sender, RoutedEventArgs e)
+        {
+            var joined = CompareSelected();
+            if (joined == null)
+                Toast.Show(Lang.T("Zu groß", "Too large"), Lang.T("Zusammen wären die Bilder zu groß. Wähle weniger oder kleinere Screenshots.", "Together the images would be too large. Select fewer or smaller screenshots."), ToastKind.Error, 6);
+            else new EditorWindow(joined).Show();
         }
 
         private void OnRemove(object sender, RoutedEventArgs e) => Remove(SelectedIds);

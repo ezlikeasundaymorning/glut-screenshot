@@ -36,7 +36,10 @@ namespace Glut.Views
 
         private Point? _dragStart;
         private FrameworkElement _preview;
+        private PolyLineSegment _penLine;   // Freihand: wächst beim Ziehen
         private TextBox _editingText;
+        private TextBlock _editingLabel;    // vorhandener Text, der gerade geändert wird (solange unsichtbar)
+        private FrameworkElement _nudged;   // mit den Pfeiltasten bewegt: mehrere Schritte = einmal rückgängig
 
         private readonly List<(SensitiveHit Hit, Rectangle Rect)> _suggestions = new();
         private int? _reviewTemplate;   // gesetzt = das Bild wartet auf die Prüfung vor dem Senden
@@ -49,7 +52,7 @@ namespace Glut.Views
 
         private static Dictionary<string, string> ToolNames => new()
         {
-            ["arrow"] = Lang.T("pfeil", "arrow"), ["rect"] = Lang.T("rechteck", "rectangle"), ["text"] = "text", ["marker"] = Lang.T("marker", "highlight"),
+            ["arrow"] = Lang.T("pfeil", "arrow"), ["rect"] = Lang.T("rechteck", "rectangle"), ["ellipse"] = Lang.T("kreis", "ellipse"), ["line"] = Lang.T("linie", "line"), ["pen"] = Lang.T("freihand", "pen"), ["text"] = "text", ["marker"] = Lang.T("marker", "highlight"),
             ["pixel"] = Lang.T("verpixeln", "pixelate"), ["black"] = Lang.T("schwärzen", "redact"), ["crop"] = Lang.T("zuschneiden", "crop"),
             ["step"] = Lang.T("schritt", "step"), ["move"] = Lang.T("verschieben", "move")
         };
@@ -94,8 +97,10 @@ namespace Glut.Views
             };
             Loaded += (_, _) =>
             {
-                FitZoom();
                 if (sensitive != null && sensitive.Count > 0) ShowSuggestions(sensitive);
+                FitZoom();
+                // Die Größe aus SizeToImage kommt erst nach „Loaded“ an, deshalb danach noch einmal genau anpassen
+                Dispatcher.BeginInvoke(() => { GrowToImage(); FitZoom(); }, System.Windows.Threading.DispatcherPriority.Loaded);
                 Activate();
             };
             DpiChanged += (_, e) => { _dpi = e.NewDpi.DpiScaleX; ApplyZoom(); };
@@ -124,8 +129,20 @@ namespace Glut.Views
             Top = wa.Top + (wa.Height - Height) / 2;
         }
 
+        /// <summary>Werkzeugleiste und Hinweis brauchen je nach Breite mehrere Zeilen: um das fehlende Stück höher werden.</summary>
+        private void GrowToImage()
+        {
+            UpdateLayout();
+            double missing = _base.PixelHeight / _dpi + 56 - Scroller.ActualHeight;
+            if (missing <= 0) return;
+            var wa = SystemParameters.WorkArea;
+            Height = Math.Max(Height, Math.Min(Height + missing, wa.Height * 0.9));
+            Top = wa.Top + (wa.Height - Height) / 2;
+        }
+
         private void FitZoom()
         {
+            UpdateLayout();
             double availW = Math.Max(100, Scroller.ActualWidth - 56), availH = Math.Max(100, Scroller.ActualHeight - 56);
             double fit = Math.Min(availW * _dpi / _base.PixelWidth, availH * _dpi / _base.PixelHeight);
             _zoom = Math.Min(1, fit);
@@ -135,6 +152,7 @@ namespace Glut.Views
         private void ApplyZoom()
         {
             Zoom.ScaleX = Zoom.ScaleY = _zoom / _dpi;
+            Zoomer.InvalidateMeasure(); // sonst rechnet das Layout mit der alten Größe weiter
             UpdateStatus();
         }
 
@@ -201,6 +219,7 @@ namespace Glut.Views
         {
             _undo.Push(Current());
             _redo.Clear();
+            _nudged = null;
         }
 
         private void Restore(State s)
@@ -272,7 +291,7 @@ namespace Glut.Views
             if (_tool == "text")
             {
                 if (_editingText != null) { CommitText(); return; }
-                StartText(p);
+                StartText(p, LabelAt(p));
                 e.Handled = true;
                 return;
             }
@@ -283,24 +302,64 @@ namespace Glut.Views
             {
                 if (SelectAt(p))
                 {
+                    if (e.ClickCount == 2 && _selected is TextBlock label)
+                    {
+                        StartText(p, label);
+                        e.Handled = true;
+                        return;
+                    }
                     _dragStart = p;
                     _moveFrom = new Point(Canvas.GetLeft(_selected), Canvas.GetTop(_selected));
                     Board.CaptureMouse();
                 }
                 return;
             }
+            StartShape(p);
+            Board.CaptureMouse();
+        }
+
+        private void StartShape(Point p)
+        {
             _dragStart = p;
+            _penLine = _tool == "pen" ? new PolyLineSegment(new[] { p }, true) { IsSmoothJoin = true } : null;
             _preview = _tool switch
             {
+                "line" or "pen" => new Path { Stroke = _color, StrokeThickness = StrokeWidth, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round },
+                "ellipse" => new Ellipse { Stroke = _color, StrokeThickness = StrokeWidth },
                 "arrow" => new Path { Stroke = _color, Fill = _color, StrokeThickness = StrokeWidth, StrokeStartLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round },
                 "rect" => new Rectangle { Stroke = _color, StrokeThickness = StrokeWidth },
                 "marker" => new Rectangle { Fill = WithAlpha(_color, 0x55) },
                 "black" => new Rectangle { Fill = Brushes.Black },
                 _ => new Rectangle { Stroke = (Brush)FindResource("Accent"), StrokeThickness = 1.5, StrokeDashArray = new DoubleCollection { 5, 3 }, Fill = new SolidColorBrush(Color.FromArgb(0x22, 0xF2, 0x8C, 0x28)) }
             };
+            if (_penLine != null)
+                ((Path)_preview).Data = new PathGeometry(new[] { new PathFigure(p, new PathSegment[] { _penLine }, false) { IsFilled = false } });
             Board.Children.Add(_preview);
             UpdatePreview(p);
-            Board.CaptureMouse();
+        }
+
+        private static bool ShiftHeld => Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+
+        /// <summary>Mit Umschalt: Linien in 45°-Schritten, Rechteck und Ellipse gleichmäßig. Bleibt innerhalb des Bildes.</summary>
+        private Point Snap(Point p, bool shift)
+        {
+            if (!shift || _dragStart is not Point a) return p;
+            var v = p - a;
+            double sx = v.X < 0 ? -1 : 1, sy = v.Y < 0 ? -1 : 1;
+            double roomX = sx < 0 ? a.X : Board.Width - a.X, roomY = sy < 0 ? a.Y : Board.Height - a.Y;
+            double side = Math.Min(Math.Max(Math.Abs(v.X), Math.Abs(v.Y)), Math.Min(roomX, roomY));
+            switch (_tool)
+            {
+                case "rect" or "ellipse":
+                    return new Point(a.X + sx * side, a.Y + sy * side);
+                case "arrow" or "line":
+                    double angle = Math.Atan2(Math.Abs(v.Y), Math.Abs(v.X)) * 180 / Math.PI;
+                    if (angle < 22.5) return new Point(p.X, a.Y);
+                    if (angle > 67.5) return new Point(a.X, p.Y);
+                    return new Point(a.X + sx * side, a.Y + sy * side);
+                default:
+                    return p;
+            }
         }
 
         private void OnBoardMove(object sender, MouseEventArgs e)
@@ -308,14 +367,19 @@ namespace Glut.Views
             if (_dragStart == null) return;
             var p = Clamp(e.GetPosition(Board));
             if (_tool == "move") MoveTo(p - _dragStart.Value);
-            else UpdatePreview(p);
+            else UpdatePreview(Snap(p, ShiftHeld));
         }
 
         private void UpdatePreview(Point p)
         {
-            if (_preview is Path path)
+            if (_penLine != null)
             {
-                path.Data = ArrowGeometry(_dragStart.Value, p, StrokeWidth);
+                if ((p - _penLine.Points[^1]).Length >= 1.5) _penLine.Points.Add(p);
+                Canvas.SetLeft(_preview, 0); Canvas.SetTop(_preview, 0);
+            }
+            else if (_preview is Path path)
+            {
+                path.Data = _tool == "line" ? new LineGeometry(_dragStart.Value, p) : ArrowGeometry(_dragStart.Value, p, StrokeWidth);
                 Canvas.SetLeft(path, 0); Canvas.SetTop(path, 0);
             }
             else Place(_preview, RectOf(_dragStart.Value, p));
@@ -324,8 +388,13 @@ namespace Glut.Views
         private void OnBoardUp(object sender, MouseButtonEventArgs e)
         {
             if (_dragStart == null) return;
+            FinishDrag(Snap(Clamp(e.GetPosition(Board)), ShiftHeld));
+        }
+
+        private void FinishDrag(Point end)
+        {
+            if (_tool != "move") UpdatePreview(end);
             var start = _dragStart.Value;
-            var end = Clamp(e.GetPosition(Board));
             var preview = _preview;
             _dragStart = null; // vor dem Loslassen, sonst bräche CancelDrag das Ziehen ab
             _preview = null;
@@ -334,7 +403,12 @@ namespace Glut.Views
             Board.Children.Remove(preview);
 
             var r = RectOf(start, end);
-            bool tooSmall = _tool == "arrow" ? (end - start).Length < 6 : r.Width < 4 || r.Height < 4;
+            bool tooSmall = _tool switch
+            {
+                "arrow" or "line" => (end - start).Length < 6,
+                "pen" => _penLine.Points.Count < 3,
+                _ => r.Width < 4 || r.Height < 4
+            };
             if (tooSmall) return;
 
             var ir = new Int32Rect((int)r.X, (int)r.Y, (int)Math.Ceiling(r.Width), (int)Math.Ceiling(r.Height));
@@ -354,6 +428,21 @@ namespace Glut.Views
                     break;
             }
             MarkDirty();
+        }
+
+        /// <summary>Für den Selbsttest: Ist das ganze Bild ohne Scrollen zu sehen?</summary>
+        internal bool FitsView => Scroller.ScrollableWidth < 1 && Scroller.ScrollableHeight < 1;
+        internal double ShownWidth => Zoomer.DesiredSize.Width - 48;
+        internal void SetZoom(double zoom) { _zoom = zoom; ApplyZoom(); }
+        internal string ViewInfo => FormattableString.Invariant($"dpi {_dpi} / {VisualTreeHelper.GetDpi(this).DpiScaleX}, Zoom {_zoom:0.##}, Fenster {ActualWidth:0}×{ActualHeight:0}, Ansicht {Scroller.ActualWidth:0}×{Scroller.ActualHeight:0}, Bild {_base.PixelWidth}×{_base.PixelHeight}");
+
+        /// <summary>Für den Selbsttest: zeichnet wie mit der Maus, vom ersten bis zum letzten Punkt.</summary>
+        internal void Draw(string tool, bool shift, params Point[] points)
+        {
+            SelectTool(tool);
+            StartShape(points[0]);
+            foreach (var p in points.Skip(1)) UpdatePreview(Snap(p, shift));
+            FinishDrag(Snap(points[^1], shift));
         }
 
         /// <summary>Bricht ein angefangenes Ziehen ab. Eine schon verschobene Markierung bleibt, wo sie ist.</summary>
@@ -491,6 +580,12 @@ namespace Glut.Views
                 var local = new Point(p.X - Canvas.GetLeft(el), p.Y - Canvas.GetTop(el));
                 return path.Data.FillContains(local) || path.Data.StrokeContains(new Pen(Brushes.Black, path.StrokeThickness + 2 * slack), local);
             }
+            if (el is Ellipse ring)
+            {
+                double t = ring.StrokeThickness;
+                var line = new EllipseGeometry(new Point(b.X + b.Width / 2, b.Y + b.Height / 2), Math.Max(0, (b.Width - t) / 2), Math.Max(0, (b.Height - t) / 2));
+                return line.StrokeContains(new Pen(Brushes.Black, t + 2 * slack), p);
+            }
             if (el is Rectangle { Fill: null } frame)
             {
                 var outer = Rect.Inflate(b, slack, slack);
@@ -523,7 +618,9 @@ namespace Glut.Views
             };
             Board.Children.Add(_selFrame);
             PlaceFrame();
-            StatusText.Text = Lang.T("ausgewählt · Entf = löschen", "selected · Del = delete");
+            StatusText.Text = hit is TextBlock
+                ? Lang.T("ausgewählt · Doppelklick = ändern · Entf = löschen", "selected · double-click = edit · Del = delete")
+                : Lang.T("ausgewählt · Pfeiltasten = verschieben · Entf = löschen", "selected · arrow keys = move · Del = delete");
             return true;
         }
 
@@ -533,7 +630,7 @@ namespace Glut.Views
         {
             if (_selected == null) return;
             Board.Children.Remove(_selFrame);
-            _selected = null; _selFrame = null;
+            _selected = null; _selFrame = null; _nudged = null;
             UpdateStatus();
         }
 
@@ -566,6 +663,18 @@ namespace Glut.Views
             EndMove();
         }
 
+        /// <summary>Verschiebt die Auswahl mit den Pfeiltasten. Mehrere Schritte hintereinander zählen als eine Änderung.</summary>
+        internal void Nudge(double dx, double dy)
+        {
+            if (_selected == null || _moving) return;
+            if (_nudged != _selected) { PushUndo(); _nudged = _selected; }
+            Canvas.SetLeft(_selected, Canvas.GetLeft(_selected) + dx);
+            Canvas.SetTop(_selected, Canvas.GetTop(_selected) + dy);
+            PlaceFrame();
+            _checked = false;
+            MarkDirty();
+        }
+
         internal void DeleteSelected()
         {
             if (_selected == null || _moving) return;
@@ -581,24 +690,56 @@ namespace Glut.Views
 
         private double FontSizeForImage => Math.Clamp(Math.Min(_base.PixelWidth, _base.PixelHeight) / 28.0, 16, 48) * new[] { 0.7, 1, 1.5 }[_size];
 
-        private void StartText(Point p)
+        private TextBlock LabelAt(Point p)
         {
+            Board.UpdateLayout();
+            return Annotations().OfType<TextBlock>().LastOrDefault(l => BoundsOf(l).Contains(p));
+        }
+
+        /// <summary>Für den Selbsttest: schreibt Text oder ändert den vorhandenen an dieser Stelle.</summary>
+        internal void TypeText(Point p, string text)
+        {
+            CommitText();
+            StartText(p, LabelAt(p));
+            _editingText.Text = text;
+            CommitText();
+        }
+
+        /// <summary>Öffnet das Eingabefeld, für neuen Text oder um <paramref name="existing"/> zu ändern.</summary>
+        private void StartText(Point p, TextBlock existing = null)
+        {
+            Deselect();
+            _editingLabel = existing;
+            if (existing != null) existing.Visibility = Visibility.Hidden;
+            var ink = existing?.Foreground ?? _color;
+            double size = existing?.FontSize ?? FontSizeForImage;
             var tb = new TextBox
             {
                 Background = new SolidColorBrush(Color.FromArgb(0x99, 0x1E, 0x1F, 0x1C)),
-                Foreground = _color,
-                CaretBrush = _color,
+                Text = existing?.Text ?? "",
+                Foreground = ink,
+                CaretBrush = ink,
                 BorderBrush = (Brush)FindResource("Accent"),
                 FontFamily = (FontFamily)FindResource("Mono"),
-                FontSize = FontSizeForImage,
+                FontSize = size,
                 MinWidth = 60,
                 AcceptsReturn = true,
                 Padding = new Thickness(4, 2, 4, 2)
             };
-            Canvas.SetLeft(tb, p.X); Canvas.SetTop(tb, p.Y - FontSizeForImage * 0.7);
+            // Beim Übernehmen rückt der Text um (5, 3) ein; beim Ändern umgekehrt, damit er nicht wandert
+            Canvas.SetLeft(tb, existing == null ? p.X : Canvas.GetLeft(existing) - 5);
+            Canvas.SetTop(tb, existing == null ? p.Y - size * 0.7 : Canvas.GetTop(existing) - 3);
+            tb.CaretIndex = tb.Text.Length;
             tb.PreviewKeyDown += (_, e) =>
             {
-                if (e.Key == Key.Escape) { _editingText = null; Board.Children.Remove(tb); e.Handled = true; }
+                if (e.Key == Key.Escape)
+                {
+                    _editingText = null;
+                    if (_editingLabel != null) _editingLabel.Visibility = Visibility.Visible;
+                    _editingLabel = null;
+                    Board.Children.Remove(tb);
+                    e.Handled = true;
+                }
                 else if (e.Key == Key.Enter && Keyboard.Modifiers != ModifierKeys.Shift) { CommitText(); e.Handled = true; }
             };
             tb.LostKeyboardFocus += (_, _) => { if (_editingText == tb) CommitText(); };
@@ -613,9 +754,21 @@ namespace Glut.Views
             if (tb == null) return;
             _editingText = null;
             Board.Children.Remove(tb);
-            if (string.IsNullOrWhiteSpace(tb.Text)) return;
+            var old = _editingLabel;
+            _editingLabel = null;
+            if (old != null) old.Visibility = Visibility.Visible;
+            bool empty = string.IsNullOrWhiteSpace(tb.Text);
+            if (old == null ? empty : tb.Text == old.Text) return;
 
             PushUndo();
+            int layer = Board.Children.Count;
+            if (old != null)
+            {
+                layer = Board.Children.IndexOf(old);
+                Board.Children.Remove(old);
+                _checked = false; // unter dem alten Text kann etwas zum Vorschein kommen → vor dem Senden neu prüfen
+                if (empty) { MarkDirty(); return; }
+            }
             var label = new TextBlock
             {
                 Text = tb.Text,
@@ -626,7 +779,7 @@ namespace Glut.Views
             };
             Canvas.SetLeft(label, Canvas.GetLeft(tb) + 5);
             Canvas.SetTop(label, Canvas.GetTop(tb) + 3);
-            Board.Children.Add(label);
+            Board.Children.Insert(layer, label);
             MarkDirty();
         }
 
@@ -961,6 +1114,13 @@ namespace Glut.Views
                 case Key.S when ctrl: Save(null); break;
                 case Key.Enter when ctrl: OnSendClaude(this, null); break;
                 case Key.D0 when ctrl: _zoom = 1; ApplyZoom(); break;
+                case Key.Left or Key.Right or Key.Up or Key.Down when _selected != null && !ctrl && !Keyboard.Modifiers.HasFlag(ModifierKeys.Alt):
+                    int step = ShiftHeld ? 10 : 1;
+                    Nudge(e.Key == Key.Left ? -step : e.Key == Key.Right ? step : 0, e.Key == Key.Up ? -step : e.Key == Key.Down ? step : 0);
+                    break;
+                case Key.E when Keyboard.Modifiers == ModifierKeys.None: SelectTool("ellipse"); break;
+                case Key.L when Keyboard.Modifiers == ModifierKeys.None: SelectTool("line"); break;
+                case Key.F when Keyboard.Modifiers == ModifierKeys.None: SelectTool("pen"); break;
                 case Key.Escape: Close(); break;
                 case Key.D1: SelectTool("arrow"); break;
                 case Key.D2: SelectTool("rect"); break;
