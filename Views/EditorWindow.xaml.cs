@@ -1225,7 +1225,8 @@ namespace Glut.Views
             if (dlg.ShowDialog(this) == true) Save(dlg.FileName);
         }
 
-        private string DefaultFileName(string format) => $"Glut_{_created:yyyy-MM-dd_HH-mm-ss}.{format}";
+        private string DefaultFileName(string format) => FileName(_created, format);
+        internal static string FileName(DateTime at, string format) => $"Glut_{at:yyyy-MM-dd_HH-mm-ss}.{format}";
 
         private string _savedPath; // automatisch vergebener Name; nochmal speichern aktualisiert dieselbe Datei
 

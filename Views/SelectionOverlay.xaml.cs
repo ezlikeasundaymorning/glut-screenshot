@@ -38,7 +38,8 @@ namespace Glut.Views
             _shot = shot;
             Shot.Source = shot.Image;
             HintText.Text = hint == "" ? "" : hint + "\n" + Lang.T("Umschalt beim Loslassen halten = nachjustieren", "Hold Shift while releasing = fine-tune")
-                + (!requestedByAi && LastInImage(shot) != null ? Lang.T("  ·  L = letzter Bereich", "  ·  L = last region") : "");
+                + (!requestedByAi && LastInImage(shot) != null ? Lang.T("  ·  L = letzter Bereich", "  ·  L = last region") : "")
+                + (!requestedByAi ? Lang.T("  ·  C = Farbe kopieren", "  ·  C = copy color") : "");
             _loupe = new ImageBrush(shot.Image) { ViewboxUnits = BrushMappingMode.Absolute, Stretch = Stretch.Fill };
             RenderOptions.SetBitmapScalingMode(_loupe, BitmapScalingMode.NearestNeighbor);
             RenderOptions.SetBitmapScalingMode(Loupe, BitmapScalingMode.NearestNeighbor);
@@ -301,6 +302,14 @@ namespace Glut.Views
             // Bildpixel unter dem Mauszeiger in der Mitte der Lupe; außerhalb des Bildes bleibt sie schwarz
             _loupe.Viewbox = new Rect(px.X - LoupePixels / 2, px.Y - LoupePixels / 2, LoupePixels, LoupePixels);
 
+            _color = _start == null && _adjust == null ? ColorAt(_shot.Image, px) : null;
+            ColorRow.Visibility = _color == null ? Visibility.Collapsed : Visibility.Visible;
+            if (_color is { } c)
+            {
+                ColorSwatch.Background = new SolidColorBrush(c);
+                ColorText.Text = $"{Hex(c)}  ·  {c.R}, {c.G}, {c.B}";
+            }
+
             InfoText.Text = text;
             Info.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             double ix = dip.X + 16, iy = dip.Y + 20;
@@ -313,6 +322,33 @@ namespace Glut.Views
             Canvas.SetLeft(Info, ix); Canvas.SetTop(Info, iy);
         }
 
+        private Color? _color; // Farbe unter dem Mauszeiger, null beim Aufziehen und außerhalb des Bildes
+
+        internal static string Hex(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
+
+        internal static Color? ColorAt(BitmapSource img, Point px)
+        {
+            int x = (int)Math.Floor(px.X), y = (int)Math.Floor(px.Y);
+            if (x < 0 || y < 0 || x >= img.PixelWidth || y >= img.PixelHeight) return null;
+            var p = Img.Pixels(Img.Crop(img, new Int32Rect(x, y, 1, 1)));
+            return Color.FromRgb(p[2], p[1], p[0]);
+        }
+
+        /// <summary>Bei Anfragen von außen gesperrt: dort könnte das C beim Tippen in einem anderen Programm fallen.</summary>
+        internal static bool CopiesColor(Key key, ModifierKeys modifiers, bool requestedByAi) =>
+            !requestedByAi && key == Key.C && (modifiers is ModifierKeys.None or ModifierKeys.Control);
+
+        private void CopyColor(Color c)
+        {
+            Finish(null);
+            try
+            {
+                PrivateClipboard.SetText(Hex(c), false);
+                Toast.Show(Lang.T("Farbe kopiert", "Color copied"), Hex(c), ToastKind.Success, 2.5);
+            }
+            catch (Exception ex) { Toast.Show(Lang.T("Fehler", "Error"), ex.Message, ToastKind.Error, 6); }
+        }
+
         private void OnKey(object sender, KeyEventArgs e)
         {
             if (e.Key == Key.Escape) Finish(null);
@@ -322,6 +358,7 @@ namespace Glut.Views
                 if (e.Key == Key.Enter) Finish(area);
                 else e.Handled = Nudge(e.Key);
             }
+            else if (_start == null && _color is { } color && CopiesColor(e.Key, Keyboard.Modifiers, _requestedByAi)) CopyColor(color);
             // Bei Anfragen einer KI gesperrt: dort könnte das L beim Tippen in einem anderen Programm fallen
             else if (e.Key == Key.L && _start == null && !_requestedByAi && LastInImage(_shot) is { } last) TakeOrAdjust(last);
             // Eingabe ohne Auswahl = ganzer Monitor unter dem Mauszeiger

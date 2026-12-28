@@ -1,6 +1,16 @@
 # Changelog / Änderungen
 
-## 1.7.0
+## 1.8.0
+
+### New / Neu
+- **EN:** Search the history: type a word and Glut shows only the screenshots that contain it. Glut reads the text when you search and keeps it in memory only. Text you redact later is no longer found.
+- **EN:** Save from the history: store one or several screenshots as files without opening the editor (Ctrl+S).
+- **EN:** Pick a color: while selecting, the magnifier shows the color under the pointer, and `C` copies it as a hex value such as `#F28C28`.
+- **DE:** Suche im Verlauf: Gib ein Wort ein, und Glut zeigt nur die Screenshots, auf denen es steht. Gelesen wird der Text erst beim Suchen, und er bleibt im Arbeitsspeicher. Was du später schwärzt, wird nicht mehr gefunden.
+- **DE:** Speichern aus dem Verlauf: einen oder mehrere Screenshots als Datei ablegen, ohne den Editor zu öffnen (Strg+S).
+- **DE:** Farbe ablesen: Bei der Auswahl zeigt die Lupe die Farbe unter dem Mauszeiger, und `C` kopiert sie als Hex-Wert wie `#F28C28`.
+
+## 1.7.0 (2026-12-28)
 
 ### New / Neu
 - **EN:** Correct tables in cells: "as table" now shows real rows and columns. Double-click changes a cell, and the matching part of the screenshot appears below, so misread characters are easy to spot. You can delete rows and columns; Ctrl+Z undoes everything.

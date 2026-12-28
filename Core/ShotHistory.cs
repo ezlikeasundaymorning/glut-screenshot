@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Media.Imaging;
 using Glut.Views;
 
@@ -18,8 +19,32 @@ namespace Glut.Core
         /// <summary>Bild mit allen Schwärzungen und Markierungen. Nur im UI-Thread abfragen.</summary>
         public BitmapSource Image
         {
-            get => Editor != null ? _image = Editor.Flatten(commitText: false) : _image;
-            internal set => _image = value;
+            get
+            {
+                if (Editor != null) Store(Editor.Flatten(commitText: false));
+                return _image;
+            }
+            internal set => Store(value);
+        }
+
+        /// <summary>Erkannter Text für die Suche, null = noch nicht gelesen. Gilt nur für genau dieses Bild.</summary>
+        private string _text;
+
+        /// <summary>Ein neuer Stand verwirft den gelesenen Text, damit die Suche nichts findet, was inzwischen geschwärzt ist.</summary>
+        private void Store(BitmapSource img)
+        {
+            if (!ReferenceEquals(_image, img)) _text = null;
+            _image = img;
+        }
+
+        /// <summary>Text im Bild. Wird erst beim Suchen gelesen und nur im Arbeitsspeicher gemerkt.</summary>
+        internal async Task<string> ReadText()
+        {
+            var img = Image;
+            if (_text != null) return _text;
+            var text = Ocr.ToText(await Ocr.RecognizeAsync(img));
+            if (IsStored(img)) _text = text;
+            return text;
         }
 
         internal bool IsStored(BitmapSource img) => ReferenceEquals(_image, img);

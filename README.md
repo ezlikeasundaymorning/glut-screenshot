@@ -46,6 +46,8 @@ A magnifier next to the pointer helps you hit the exact pixel.
 
 **Last region:** press `L` while selecting to capture exactly the same spot as last time, handy for before-and-after shots.
 
+**Pick a color:** the magnifier shows the color under the pointer. `C` copies it as a hex value such as `#F28C28` and closes the selection.
+
 Every hotkey can be set freely. Glut warns you if a combination is used twice or already taken by another app.
 
 **Clashes:** a hotkey works system-wide, so other apps no longer receive that key. The settings mark combinations that browsers or typing need
@@ -114,6 +116,8 @@ Glut keeps the last 10 screenshots in memory (adjustable: latest only, 5, 10 or 
 None of it is written to disk, and it is all gone when you quit. Redactions made in the editor also apply in the history.
 
 In the history window: click = select (also several), double-click = open in the editor, Del = remove, Ctrl+Enter = send to your AI.
+**Search** (Ctrl+F) shows only screenshots that contain your words. Glut reads the text when you search, on your computer, and keeps it in memory only. Small or blurry text can be missed.
+**Save** (Ctrl+S) stores the selected screenshots in your save folder, without replacing existing files.
 **Compare** joins 2 to 4 selected screenshots in one image, oldest first, each with a number and its time. Glut places them side by side or on top of each other,
 whichever keeps the image compact, and opens the result in the editor. Redactions stay in place. Up to 40 megapixels.
 

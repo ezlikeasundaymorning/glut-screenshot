@@ -719,6 +719,9 @@ namespace Glut.Core
                 var mid = PixelAt(over, 210 + 17 + 61, 60 + 21 + 61);
                 var beside = PixelAt(over, 210 + 17 + 73, 60 + 21 + 73);
                 Check("Lupe: zeigt den Pixel unter dem Mauszeiger in der Mitte", mid.G < 90 && beside.G > 200, $"Mitte {mid}, daneben {beside}");
+                Check("Farbe: Wert unter dem Mauszeiger", SelectionOverlay.ColorAt(FromBgra(2, 1, new byte[] { 1, 2, 3, 255, 0x28, 0x8C, 0xF2, 255 }), new Point(1, 0)) is { } orange && SelectionOverlay.Hex(orange) == "#F28C28"
+                    && SelectionOverlay.Hex(SelectionOverlay.ColorAt(probe, new Point(210, 60)).Value) == "#000000" && SelectionOverlay.ColorAt(probe, new Point(-1, 5)) == null && SelectionOverlay.ColorAt(probe, new Point(probe.PixelWidth, 5)) == null);
+                Check("Farbe: C bei Anfragen von außen gesperrt", SelectionOverlay.CopiesColor(System.Windows.Input.Key.C, none, false) && !SelectionOverlay.CopiesColor(System.Windows.Input.Key.C, none, true) && !SelectionOverlay.CopiesColor(System.Windows.Input.Key.V, none, false));
                 Check("Auswahl: Fenster hell, Umgebung abgedunkelt", PixelAt(over, 480, 230).G > 200 && PixelAt(over, 700, 230).G < 140);
 
                 // Nachjustieren vor der Aufnahme
@@ -839,6 +842,34 @@ namespace Glut.Core
                     var cleaned = TextCheck.Replace(allText, TextCheck.Find(allText, knownHits));
                     Check("Verlauf: Uhrzeiten bleiben, sensible Daten verschwinden", !cleaned.Contains("example") && !cleaned.Contains("sk-ant") && !cleaned.Contains("1234567") && System.Text.RegularExpressions.Regex.Matches(cleaned, @"(?m)^--- \d\d:\d\d:\d\d ---").Count == 2, cleaned.Replace("\r\n", " | "));
                 }
+                Check("Suche: Wörter in beliebiger Reihenfolge, Lesefehler verziehen", ShotSearch.Matches("Land: Bayem\r\nMüller GmbH 1O5", "105 muller BAYERN") && ShotSearch.Matches("Straße", "strasse") && !ShotSearch.Matches("Land: Bayern", "Bayern Hessen"));
+                if (ocr)
+                {
+                    cfg.CheckSensitiveBeforeSend = false;
+                    hw.SearchBox.Text = "nurhierwort";
+                    hw.SearchBox.Text = "example"; // die neue Eingabe ersetzt die laufende Suche
+                    await hw.Searching;
+                    Check("Suche: zeigt nur passende Screenshots", hw.List.Items.Count == 1 && ((ShotView)hw.List.Items[0]).Id == oldId, $"{hw.List.Items.Count} Treffer");
+                    Check("Suche: Ausgeblendetes wird nicht mitgesendet", (await hw.PrepareSend(-1))?.Count == 1);
+                    SaveWindow(hw, Path.Combine(outDir, "verlauf_suche.png"));
+                    hw.SearchBox.Text = "nurhierwort";
+                    await hw.Searching;
+                    Check("Suche: ohne Treffer leer, Verlauf bleibt", hw.List.Items.Count == 0 && hw.EmptyText.IsVisible && history.Shots.Count == 2 && hw.BtnClear.IsEnabled);
+                    hw.SearchBox.Clear();
+                    await hw.Searching;
+                    Check("Suche: geleert zeigt wieder alle", hw.List.Items.Count == 2);
+                    hw.Select(new[] { newId, oldId });
+                    cfg.CheckSensitiveBeforeSend = true;
+                    Check("Suche: danach hält ein Fund das Senden wieder an", await hw.PrepareSend(-1) == null && hw.IsWaiting);
+                }
+                var (folder, format) = (cfg.SaveFolder, cfg.Format);
+                cfg.SaveFolder = Path.Combine(outDir, "speichern_" + Guid.NewGuid().ToString("N"));
+                cfg.Format = "png";
+                var files = hw.SaveSelected().Concat(hw.SaveSelected()).ToList();
+                Check("Verlauf: Speichern ohne Überschreiben, ältester zuerst", files.Distinct().Count() == 4 && files.All(File.Exists)
+                    && SamePixels(BitmapFrame.Create(new MemoryStream(File.ReadAllBytes(files[0]))), sample), string.Join(" ", files.Select(Path.GetFileName)));
+                Directory.Delete(cfg.SaveFolder, true);
+                (cfg.SaveFolder, cfg.Format) = (folder, format);
                 await Task.Delay(400);
                 SaveWindow(hw, Path.Combine(outDir, "verlauf.png"));
                 // Vergleich in einem Bild
@@ -872,6 +903,13 @@ namespace Glut.Core
                 Check("Verlauf: zeigt den Stand des offenen Editors", AllBlack(history.Find(oldId).Image));
                 reopened.Close();
                 Check("Verlauf: kein ungeschwärztes Original übrig", history.Shots.Count == 2 && AllBlack(history.Find(oldId).Image) && !history.Shots.Any(x => ReferenceEquals(x.Image, sample)));
+                if (ocr)
+                {
+                    hw.SearchBox.Text = "example";
+                    await hw.Searching;
+                    Check("Suche: nachträglich Geschwärztes wird nicht mehr gefunden", hw.List.Items.Count == 0, $"{hw.List.Items.Count} Treffer");
+                    hw.SearchBox.Clear();
+                }
                 cfg.HistorySize = 2;
                 App.Instance.SetLatest(Img.Crop(sample, new Int32Rect(0, 0, 50, 50)));
                 Check("Verlauf: Obergrenze wirft das älteste hinaus", history.Shots.Count == 2 && history.Find(newId) == null && history.Find(oldId) != null);

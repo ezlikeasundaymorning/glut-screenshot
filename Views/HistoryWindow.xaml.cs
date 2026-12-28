@@ -31,11 +31,10 @@ namespace Glut.Views
             InitializeComponent();
             Icon = AppIcon.WindowIcon;
             SourceInitialized += (_, _) => Native.UseDarkTitleBar(new WindowInteropHelper(this).Handle);
-            EmptyText.Text = Lang.T("Noch keine Screenshots seit dem Start von Glut.", "No screenshots since Glut was started.");
             PreviewKeyDown += OnKey;
             Activated += (_, _) => UpdateButtons(); // die gewählte KI kann sich inzwischen geändert haben
-            History.Changed += Refresh;
-            Closed += (_, _) => History.Changed -= Refresh;
+            History.Changed += OnHistoryChanged;
+            Closed += (_, _) => { History.Changed -= OnHistoryChanged; _searchRun++; };
             Refresh();
         }
 
@@ -45,7 +44,7 @@ namespace Glut.Views
         {
             var keep = SelectedIds;
             _refreshing = true;
-            var views = History.Shots.Select(s =>
+            var views = History.Shots.Where(s => _found == null || _found.Contains(s.Id)).Select(s =>
             {
                 var img = s.Image;
                 return new ShotView(s.Id, Img.FitWithin(img, 460), $"{s.At:HH:mm:ss} · {img.PixelWidth} × {img.PixelHeight}",
@@ -55,6 +54,7 @@ namespace Glut.Views
             foreach (var v in views.Where(v => keep.Contains(v.Id))) List.SelectedItems.Add(v);
             _refreshing = false;
             if (!SelectedIds.ToHashSet().SetEquals(keep)) SetPending(null);
+            EmptyText.Text = _found != null ? Lang.T("Kein Screenshot mit diesem Text.", "No screenshot contains this text.") : Lang.T("Noch keine Screenshots seit dem Start von Glut.", "No screenshots since Glut was started.");
             EmptyText.Visibility = views.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             UpdateButtons();
         }
@@ -71,10 +71,10 @@ namespace Glut.Views
             int n = List.SelectedItems.Count;
             var ai = App.Instance.Ai.Name;
             BtnSend.Content = n > 1 ? Lang.T($"{n} Bilder an {ai}", $"Send {n} images to {ai}") : Lang.T($"An {ai}", $"Send to {ai}");
-            BtnSend.IsEnabled = BtnSendMenu.IsEnabled = BtnRemove.IsEnabled = BtnPin.IsEnabled = BtnText.IsEnabled = n > 0;
+            BtnSend.IsEnabled = BtnSendMenu.IsEnabled = BtnRemove.IsEnabled = BtnPin.IsEnabled = BtnText.IsEnabled = BtnSave.IsEnabled = n > 0;
             BtnOpen.IsEnabled = n == 1;
             BtnCompare.IsEnabled = n >= 2 && n <= Collage.MaxImages;
-            BtnClear.IsEnabled = List.Items.Count > 0;
+            BtnClear.IsEnabled = History.Shots.Count > 0;
             Status.Text = n > 0 ? Lang.T($"{n} von {List.Items.Count} ausgewählt", $"{n} of {List.Items.Count} selected")
                 : List.Items.Count > 0 ? Lang.T("Anklicken = auswählen, auch mehrere", "Click to select, also several") : "";
         }
@@ -85,6 +85,58 @@ namespace Glut.Views
             var set = ids.ToHashSet();
             List.UnselectAll();
             foreach (var v in List.Items.Cast<ShotView>().Where(v => set.Contains(v.Id)).ToList()) List.SelectedItems.Add(v);
+        }
+
+        // ================= Suchen =================
+
+        private HashSet<int> _found; // Treffer der Suche, null = es wird nicht gesucht
+        private int _searchRun;      // eine neue Eingabe macht die laufende Suche ungültig
+        /// <summary>Läuft, bis die letzte Eingabe gesucht ist.</summary>
+        internal Task Searching { get; private set; } = Task.CompletedTask;
+
+        private void OnSearchChanged(object sender, TextChangedEventArgs e)
+        {
+            SearchHint.Visibility = SearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            Searching = Search();
+        }
+
+        private void OnHistoryChanged()
+        {
+            Refresh();
+            if (_found != null || SearchBox.Text.Trim().Length > 0) Searching = Search();
+        }
+
+        /// <summary>Liest die Screenshots erst jetzt und zeigt nur die mit allen Suchwörtern. Ausgeblendete sind nicht mehr ausgewählt.</summary>
+        private async Task Search()
+        {
+            int run = ++_searchRun;
+            var query = SearchBox.Text.Trim();
+            HashSet<int> found = null;
+            if (query.Length > 0)
+            {
+                await Task.Delay(250); // nicht bei jedem Buchstaben
+                if (run != _searchRun) return;
+                Status.Text = Lang.T("Lese Screenshots …", "Reading screenshots …");
+                try
+                {
+                    found = new HashSet<int>();
+                    foreach (var shot in History.Shots.ToList())
+                    {
+                        var text = await shot.ReadText();
+                        if (run != _searchRun) return;
+                        if (ShotSearch.Matches(text, query)) found.Add(shot.Id);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    if (run != _searchRun) return;
+                    found = null;
+                    Log.Error("Suche im Verlauf", ex);
+                    Toast.Show(Lang.T("Suche nicht möglich", "Search not possible"), ex.Message, ToastKind.Error, 6);
+                }
+            }
+            _found = found;
+            Refresh();
         }
 
         // ================= Öffnen & Entfernen =================
@@ -103,6 +155,37 @@ namespace Glut.Views
             if (shot.Editor == null) { new EditorWindow(shot.Image).Show(); return; }
             if (shot.Editor.WindowState == WindowState.Minimized) shot.Editor.WindowState = WindowState.Normal;
             shot.Editor.Activate();
+        }
+
+        /// <summary>Speichert die ausgewählten Screenshots im Speicherordner, ohne vorhandene Dateien zu überschreiben.</summary>
+        internal List<string> SaveSelected()
+        {
+            var s = App.Instance.Settings;
+            System.IO.Directory.CreateDirectory(s.SaveFolder);
+            var paths = new List<string>();
+            foreach (var shot in SelectedIds.Select(History.Find).Where(x => x != null).OrderBy(x => x.At).ThenBy(x => x.Id))
+            {
+                var path = EditorWindow.FreePath(System.IO.Path.Combine(s.SaveFolder, EditorWindow.FileName(shot.At, s.Format)), null);
+                System.IO.File.WriteAllBytes(path, Img.Encode(shot.Image, s.Format, s.JpegQuality));
+                paths.Add(path);
+            }
+            return paths;
+        }
+
+        private void OnSave(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var paths = SaveSelected();
+                if (paths.Count == 0) return;
+                Toast.Show(paths.Count == 1 ? Lang.T("Gespeichert", "Saved") : Lang.T($"{paths.Count} Bilder gespeichert", $"{paths.Count} images saved"),
+                    paths.Count == 1 ? paths[0] : App.Instance.Settings.SaveFolder, ToastKind.Success, 4);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Speichern aus dem Verlauf", ex);
+                Toast.Show(Lang.T("Fehler", "Error"), ex.Message, ToastKind.Error, 6);
+            }
         }
 
         private void OnPin(object sender, RoutedEventArgs e)
@@ -283,8 +366,12 @@ namespace Glut.Views
 
         private void OnKey(object sender, KeyEventArgs e)
         {
-            if (e.Key == Key.Escape) Close();
-            else if (e.Key == Key.Delete && List.SelectedItems.Count > 0) Remove(SelectedIds);
+            bool typing = SearchBox.IsKeyboardFocused;
+            if (e.Key == Key.Escape && SearchBox.Text.Length > 0) SearchBox.Clear();
+            else if (e.Key == Key.Escape) Close();
+            else if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control) { SearchBox.Focus(); SearchBox.SelectAll(); }
+            else if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control) OnSave(this, null);
+            else if (e.Key == Key.Delete && !typing && List.SelectedItems.Count > 0) Remove(SelectedIds);
             else if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control) OnSend(this, null);
             else return;
             e.Handled = true;

@@ -39,7 +39,13 @@
                 </Grid>
             </Border>
             <Border HorizontalAlignment="Left" Background="#E61E1F1C" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="8,3" CornerRadius="2">
-                <TextBlock x:Name="InfoText" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{StaticResource Text}"/>
+                <StackPanel>
+                    <TextBlock x:Name="InfoText" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{StaticResource Text}"/>
+                    <StackPanel x:Name="ColorRow" Orientation="Horizontal" Margin="0,2,0,0">
+                        <Border x:Name="ColorSwatch" Width="12" Height="12" BorderBrush="{StaticResource Muted}" BorderThickness="1" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <TextBlock x:Name="ColorText" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{StaticResource Text}"/>
+                    </StackPanel>
+                </StackPanel>
             </Border>
         </StackPanel>
         <!-- Hinweis oben -->

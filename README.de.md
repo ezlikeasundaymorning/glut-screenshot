@@ -47,6 +47,8 @@ Eine Lupe neben dem Mauszeiger hilft, den Pixel genau zu treffen.
 
 **Letzter Bereich:** `L` nimmt in der Auswahl noch einmal genau die Stelle vom letzten Mal, praktisch für Vorher-Nachher-Bilder.
 
+**Farbe ablesen:** Die Lupe zeigt die Farbe unter dem Mauszeiger. `C` kopiert sie als Hex-Wert wie `#F28C28` und schließt die Auswahl.
+
 **Kollisionen:** Ein Hotkey gilt systemweit, andere Programme bekommen die Taste dann nicht mehr. Die Einstellungen markieren Kombinationen, die Browser oder das Schreiben brauchen
 (z. B. Strg+Umschalt+T), und „Störende ersetzen“ tauscht nur diese aus. Die Standardtasten stören Chrome, Edge und Firefox nicht, aber Google Tabellen und Google Docs nutzen
 Strg+Umschalt+Ziffer zum Formatieren. Wenn du das brauchst, wähle „Hotkeys pausieren“ im Tray-Menü oder vergib andere Tasten.
@@ -113,6 +115,8 @@ Glut behält die letzten 10 Screenshots im Arbeitsspeicher (einstellbar: nur let
 Auf die Festplatte kommt davon nichts, und nach dem Beenden ist alles weg. Schwärzungen aus dem Editor gelten auch im Verlauf.
 
 Im Verlaufsfenster: Anklicken = auswählen (auch mehrere), Doppelklick = im Editor öffnen, Entf = entfernen, Strg+Eingabe = an die KI senden.
+**Suchen** (Strg+F) zeigt nur Screenshots, auf denen deine Wörter stehen. Glut liest den Text erst beim Suchen, auf deinem Rechner, und merkt ihn sich nur im Arbeitsspeicher. Kleine oder unscharfe Schrift kann fehlen.
+**Speichern** (Strg+S) legt die ausgewählten Screenshots im Speicherordner ab, ohne vorhandene Dateien zu ersetzen.
 **Vergleichen** setzt 2 bis 4 ausgewählte Screenshots zu einem Bild zusammen, ältester zuerst, mit Nummer und Uhrzeit. Glut wählt nebeneinander oder untereinander,
 damit das Bild kompakt bleibt, und öffnet es im Editor. Schwärzungen bleiben erhalten. Höchstens 40 Megapixel.
 
