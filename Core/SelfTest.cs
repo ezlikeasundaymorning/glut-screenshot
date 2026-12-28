@@ -58,6 +58,44 @@ namespace Glut.Core
                     Check("Hotkey: Anzeige", test.ToString() == "Strg+Umschalt+Alt+F12", test.ToString());
                 }
 
+                // 2b) Hotkeys: was sie in anderen Programmen stören
+                HotkeyBinding Hk(uint m, char k) => new(m, k);
+                const uint cs = Native.MOD_CONTROL | Native.MOD_SHIFT;
+                Check("Hotkey-Kollision: Browser- und Schreibtasten erkannt",
+                    new[] { Hk(Native.MOD_CONTROL, 'A'), Hk(cs, 'C'), Hk(cs, 'T'), Hk(cs, 'D'), Hk(Native.MOD_CONTROL, '1'), Hk(Native.MOD_SHIFT, 'A'), new(0, 0x74) }.All(h => HotkeyAdvice.Find(h)?.Strong == true),
+                    HotkeyAdvice.Find(Hk(cs, 'T'))?.Text);
+                Check("Hotkey-Kollision: Standardtasten stören keinen Browser", defs.All(h => HotkeyAdvice.Find(h) is { Strong: false }), HotkeyAdvice.Find(Hk(cs, '5'))?.Text);
+                Check("Hotkey-Kollision: Druck und Strg+Alt+Umschalt+F12 frei", HotkeyAdvice.Find(new(0, 0x2C)) == null && HotkeyAdvice.Find(new(cs | Native.MOD_ALT, 0x7B)) == null);
+                if ((Native.GetKeyboardLayout(0).ToInt64() & 0xFFFF) == 0x0407)
+                    Check("Hotkey-Kollision: AltGr-Zeichen erkannt", HotkeyAdvice.Find(Hk(Native.MOD_CONTROL | Native.MOD_ALT, 'Q'))?.Text.Contains('@') == true, HotkeyAdvice.Find(Hk(Native.MOD_CONTROL | Native.MOD_ALT, 'Q'))?.Text);
+
+                // Stand aus Version 0.1: die vier störenden werden ersetzt, der Rest bleibt
+                var oldKeys = Actions.Defaults();
+                oldKeys[Actions.Region] = Hk(Native.MOD_CONTROL, 'A');
+                oldKeys[Actions.Claude] = Hk(cs, 'C');
+                oldKeys[Actions.Ocr] = Hk(cs, 'T');
+                oldKeys[Actions.Delayed] = Hk(cs, 'D');
+                var swap = HotkeyAdvice.Replacements(oldKeys, _ => true);
+                Check("Hotkey ersetzen: alte Tasten werden zu Standardtasten", swap.Count == 4 && swap.All(kv => kv.Value.SameAs(Actions.Defaults()[kv.Key])), string.Join(", ", swap.Select(kv => $"{kv.Key}={kv.Value}")));
+                oldKeys[Actions.Window] = Hk(cs, '5');
+                oldKeys["tpl:0"] = Hk(cs, 'N');
+                swap = HotkeyAdvice.Replacements(oldKeys, h => !h.SameAs(Hk(cs, '1')));
+                var after = oldKeys.ToDictionary(kv => kv.Key, kv => swap.GetValueOrDefault(kv.Key, kv.Value)).Values.Where(h => !h.IsEmpty).ToList();
+                Check("Hotkey ersetzen: nichts doppelt, nichts Belegtes, nichts Störendes",
+                    swap.Count == 5 && !swap.ContainsKey(Actions.Window) && after.Select(h => h.ToString()).Distinct().Count() == after.Count
+                    && after.All(h => HotkeyAdvice.Find(h)?.Strong != true && !h.SameAs(Hk(cs, '1'))), string.Join(", ", swap.Select(kv => $"{kv.Key}={kv.Value}")));
+
+                // 2c) Der Tastendruck kommt bei der richtigen Aktion an (Nachricht von Windows nachgestellt, keine echten Tasten)
+                using (var hm = new HotkeyManager())
+                {
+                    string got = null;
+                    hm.Pressed += a => got = a;
+                    var key = new HotkeyBinding(cs | Native.MOD_ALT, 0x7A);
+                    bool registered = hm.Register(Actions.Ocr, key);
+                    hm.SimulatePress(Actions.Ocr);
+                    Check("Hotkey: Tastendruck startet die Texterkennung", registered && got == Actions.Ocr, got ?? "nichts");
+                }
+
                 // 3) Bildschirmaufnahme
                 var shot = ScreenCapture.CaptureVirtualScreen();
                 Check("Aufnahme: virtueller Bildschirm", shot.Image.PixelWidth > 0 && shot.Image.PixelHeight > 0,
@@ -234,6 +272,12 @@ namespace Glut.Core
                 Check("Tabelle: Überschrift über mehreren Spalten verschmilzt sie nicht",
                     Md(Line("Name", 10, 0), Line("Adresse und Wohnort heute", 150, 0), Line("Max", 10, 40), Line("Weg 1", 150, 40), Line("Bonn", 300, 40), Line("Eva", 10, 80), Line("Weg 2", 150, 80), Line("Köln", 300, 80), Line("Ute", 10, 120), Line("Weg 3", 150, 120), Line("Kiel", 300, 120))
                     ?.EndsWith("| Ute | Weg 3 | Kiel |") == true);
+                Check("Tabelle: umbrochene Zellen gehören zu ihrer Zeile", Md(Line("Land", 10, 0), Line("Haupt-", 200, -12), Line("stadt", 200, 12), Line("Seit", 330, 0),
+                    Line("Baden-", 10, 48), Line("Württemberg", 10, 72), Line("Stuttgart", 200, 60), Line("1952", 330, 60), Line("Bayern", 10, 120), Line("München", 200, 120), Line("1949", 330, 120),
+                    Line("Sachsen-", 10, 168), Line("Anhalt", 10, 192), Line("Magdeburg", 200, 180), Line("1990", 330, 180))
+                    == "| Land | Hauptstadt | Seit |\r\n| --- | --- | --- |\r\n| Baden-Württemberg | Stuttgart | 1952 |\r\n| Bayern | München | 1949 |\r\n| Sachsen-Anhalt | Magdeburg | 1990 |");
+                Check("Tabelle: Zeile mit nur einer Zelle bleibt eine eigene Zeile", Md(Line("A", 10, 0), Line("B", 100, 0), Line("C", 200, 0), Line("a1", 10, 40), Line("b1", 100, 40), Line("c1", 200, 40),
+                    Line("Summe", 10, 80), Line("a3", 10, 120), Line("b3", 100, 120), Line("c3", 200, 120), Line("a4", 10, 160), Line("b4", 100, 160), Line("c4", 200, 160))?.Contains("| Summe |  |  |") == true);
                 Check("Tabelle: Fließtext ist keine", Md(Line("Das ist ein Satz", 10, 0), Line("und noch einer", 10, 40), Line("Ende", 10, 80)) == null && Md() == null && Md(Line("Allein")) == null);
                 Check("Tabelle: Menü oben und Status unten machen aus Text keine", Md(Line("Datei", 10, 0), Line("Hilfe", 200, 0), Line("Erste Zeile", 10, 40), Line("Zweite Zeile", 10, 80), Line("Dritte Zeile", 10, 120), Line("Zeile 1", 10, 160), Line("UTF-8", 200, 160)) == null);
                 Check("Tabelle für Excel: nur die Tabelle, mit Tabulatoren", OcrTable.ToTabs(prices) == "Artikel\tMenge\tPreis\r\nRoter Apfel\t3\t1,20 €\r\nBirne\t12\t0,90 €" && OcrTable.ToTabs("a | b\r\nkeine Tabelle") == null, Flatly(OcrTable.ToTabs(prices)));
@@ -882,6 +926,29 @@ namespace Glut.Core
                 Check("Einstellungen: kaputte Datei wird aufgehoben", fallback.DelaySeconds == 3 && AppSettings.BrokenFile != null && File.ReadAllText(AppSettings.BrokenFile).Contains("kaputt"));
                 Check("Fehlerprotokoll: Eintrag geschrieben", File.Exists(Log.FilePath) && File.ReadAllText(Log.FilePath).Contains("Einstellungen lesen"));
                 Lang.Set(Lang.De);
+
+                // 5z) Einstellungen mit störenden Hotkeys, wie nach einem Update von 0.1
+                var beforeClash = App.Instance.Settings;
+                var clash = beforeClash.Clone();
+                clash.Hotkeys = Actions.Defaults();
+                clash.Hotkeys[Actions.Region] = Hk(Native.MOD_CONTROL, 'A');
+                clash.Hotkeys[Actions.Claude] = Hk(cs, 'C');
+                clash.Hotkeys[Actions.Ocr] = Hk(cs, 'T');
+                clash.Hotkeys[Actions.Delayed] = Hk(cs, 'D');
+                App.Instance.Settings = clash;
+                var clashWin = new SettingsWindow { ShowActivated = false };
+                clashWin.Show();
+                var replaceButton = (FrameworkElement)clashWin.FindName("BtnReplaceClashing");
+                bool offered = replaceButton.Visibility == Visibility.Visible;
+                replaceButton.BringIntoView();
+                await Task.Delay(400);
+                SaveWindow(clashWin, Path.Combine(outDir, "einstellungen_kollision.png"));
+                clashWin.ReplaceClashing(_ => true);
+                await Task.Delay(200);
+                SaveWindow(clashWin, Path.Combine(outDir, "einstellungen_ersetzt.png"));
+                Check("Einstellungen: störende Hotkeys mit einem Klick ersetzt", offered && replaceButton.Visibility != Visibility.Visible && Texts(clashWin).Any(t => t.StartsWith("4 Hotkeys ersetzt")));
+                clashWin.Close();
+                App.Instance.Settings = beforeClash;
 
                 // 6) Einstellungen
                 var settings = new SettingsWindow { ShowActivated = false };

@@ -101,7 +101,7 @@ namespace Glut.Views
         {
             var all = _actionRows.Select(r => (Name: r.Label, r.Box, r.State))
                 .Concat(_templateRows.Select(r => (Name: Lang.T($"Vorlage „{r.T.Name}“", $"Template “{r.T.Name}”"), r.Box, r.State))).ToList();
-            bool ok = true, usesPrint = false;
+            bool ok = true, usesPrint = false, clashing = false;
 
             foreach (var row in all)
             {
@@ -113,11 +113,41 @@ namespace Glut.Views
                 if (dup.Box != null) { SetState(row.State, Lang.T($"✕ doppelt: {dup.Name}", $"✕ duplicate: {dup.Name}"), "Error"); ok = false; }
                 else if (_externallyTaken.TryGetValue(row.Box, out var taken) && taken)
                     SetState(row.State, Lang.T("✕ von Windows oder anderer App belegt", "✕ used by Windows or another app"), "Error");
+                else if (HotkeyAdvice.Find(b) is { } conflict)
+                {
+                    if (conflict.Strong) { SetState(row.State, Lang.T("! stört: ", "! clashes: ") + conflict.Text, "Accent"); clashing = true; }
+                    else SetState(row.State, Lang.T("✓ frei, außer in ", "✓ available, except in ") + conflict.Text, "Success");
+                }
                 else SetState(row.State, Lang.T("✓ frei", "✓ available"), "Success");
             }
 
             PrintNotice.Visibility = usesPrint && HotkeyManager.PrintScreenUsedBySnippingTool() ? Visibility.Visible : Visibility.Collapsed;
+            BtnReplaceClashing.Visibility = clashing ? Visibility.Visible : Visibility.Collapsed;
             return ok;
+        }
+
+        private void OnReplaceClashing(object sender, RoutedEventArgs e)
+        {
+            // Eigene Hotkeys kurz abmelden, sonst gelten sie als belegt
+            App.Instance.Hotkeys.UnregisterAll();
+            try { ReplaceClashing(App.Instance.Hotkeys.IsFree); }
+            finally { App.Instance.RegisterHotkeys(); }
+        }
+
+        internal void ReplaceClashing(Func<HotkeyBinding, bool> isFree)
+        {
+            var boxes = _actionRows.ToDictionary(r => r.Id, r => r.Box);
+            for (int i = 0; i < _templateRows.Count; i++) boxes["tpl:" + i] = _templateRows[i].Box;
+            var replaced = HotkeyAdvice.Replacements(boxes.ToDictionary(b => b.Key, b => b.Value.Binding), isFree);
+            foreach (var (id, hotkey) in replaced)
+            {
+                boxes[id].Binding = hotkey;
+                _externallyTaken[boxes[id]] = false;
+            }
+            foreach (var row in _templateRows) row.T.Hotkey = row.Box.Binding.Clone();
+            Validate();
+            Status.Foreground = (Brush)FindResource("Muted");
+            Status.Text = Lang.T($"{replaced.Count} Hotkeys ersetzt – mit „Speichern“ übernehmen.", $"{replaced.Count} hotkeys replaced – apply them with “Save”.");
         }
 
         private static void SetState(TextBlock t, string text, string brushKey)

@@ -46,6 +46,13 @@ namespace Glut.Core
             return true;
         }
 
+        /// <summary>Für den Selbsttest: stellt die Nachricht nach, die Windows beim Drücken schickt.</summary>
+        internal void SimulatePress(string action)
+        {
+            bool handled = false;
+            WndProc(_source.Handle, Native.WM_HOTKEY, new IntPtr(_idToAction.First(kv => kv.Value == action).Key), IntPtr.Zero, ref handled);
+        }
+
         public void Unregister(string action)
         {
             foreach (var id in _idToAction.Where(kv => kv.Value == action).Select(kv => kv.Key).ToList())

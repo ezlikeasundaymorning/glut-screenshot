@@ -47,7 +47,12 @@ A magnifier next to the pointer helps you hit the exact pixel.
 **Last region:** press `L` while selecting to capture exactly the same spot as last time, handy for before-and-after shots.
 
 Every hotkey can be set freely. Glut warns you if a combination is used twice or already taken by another app.
-Up to version 0.2.1, "straight to the AI", "recognize text" and "delayed capture" were on Ctrl+Shift+C/T/D. Hotkeys you already saved stay as they are.
+
+**Clashes:** a hotkey works system-wide, so other apps no longer receive that key. The settings mark combinations that browsers or typing need
+(such as Ctrl+Shift+T), and "Replace clashing ones" swaps only those. The defaults don't clash with Chrome, Edge or Firefox, but Google Sheets and Google Docs use
+Ctrl+Shift+digit for formatting. If you need that, choose "Pause hotkeys" in the tray menu or set other keys.
+
+Up to version 0.2.1, "straight to the AI", "recognize text" and "delayed capture" were on Ctrl+Shift+C/T/D. Hotkeys you already saved stay as they are; the settings and the tray menu show which ones apply.
 
 ## Terminal commands
 
@@ -81,7 +86,7 @@ Click the message to open it in the **text window**. There you can correct it, j
 without the image (Ctrl+Enter), also with a template. "Text" in the history reads several selected screenshots at once.
 
 **Tables:** if Glut finds a table, the text window also offers "as table" (rows and columns as in the image, as Markdown for your AI) and "copy for Excel"
-(paste with Ctrl+V, one value per cell). It goes by the spacing between words, so very narrow columns or cells with several lines may need a quick correction.
+(paste with Ctrl+V, one value per cell). It goes by the spacing between words, so very narrow columns may need a quick correction. Always compare numbers with the image: Windows text recognition sometimes misreads small print (46.279 as 46979).
 
 "Replace sensitive data" turns emails, passwords and your own terms into placeholders such as `[email]`; Ctrl+Z undoes it.
 Before sending, Glut checks the text just like an image and asks you if it finds something. Copying is not checked.

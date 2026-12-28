@@ -99,7 +99,7 @@ namespace Glut.Views
                 var tabs = TableForExcel();
                 if (tabs == null) return;
                 PrivateClipboard.Retry(() => Clipboard.SetText(tabs));
-                Toast.Show(Lang.T("Tabelle kopiert", "Table copied"), Lang.T("In Excel eine Zelle anklicken und mit Strg+V einfügen.", "Click a cell in Excel and paste with Ctrl+V."), ToastKind.Success, 4);
+                Toast.Show(Lang.T("Tabelle kopiert", "Table copied"), Lang.T("In Excel eine Zelle anklicken und mit Strg+V einfügen. Zahlen bitte mit dem Bild vergleichen, kleine Schrift wird manchmal verlesen.", "Click a cell in Excel and paste with Ctrl+V. Please compare numbers with the image, small print is sometimes misread."), ToastKind.Success, 7);
             }
             catch (Exception ex) { Toast.Show(Lang.T("Fehler", "Error"), ex.Message, ToastKind.Error, 6); }
         }

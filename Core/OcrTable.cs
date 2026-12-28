@@ -31,7 +31,27 @@ namespace Glut.Core
 
         internal List<string[]> Cells => _rows.Select(r => r.Select(TextOf).ToArray()).ToList();
 
-        private static string TextOf(IEnumerable<OcrWord> words) => string.Join(" ", words.Select(w => w.Text));
+        /// <summary>Wörter einer Zelle als Text. Am Zeilenumbruch getrennte Wörter werden verbunden: „Haupt-“ + „stadt“, aber „Baden-Württemberg“.</summary>
+        private static string TextOf(IEnumerable<OcrWord> words)
+        {
+            var text = new System.Text.StringBuilder();
+            OcrWord last = null;
+            foreach (var w in words)
+            {
+                if (last != null)
+                {
+                    bool newLine = w.Box.Top + w.Box.Height / 2 > last.Box.Bottom;
+                    if (newLine && last.Text.Length > 1 && last.Text[^1] == '-' && char.IsLetter(last.Text[^2]) && char.IsLetter(w.Text[0]))
+                    {
+                        if (char.IsLower(w.Text[0])) text.Length--;
+                    }
+                    else text.Append(' ');
+                }
+                text.Append(w.Text);
+                last = w;
+            }
+            return text.ToString();
+        }
 
         private sealed record Segment(List<OcrWord> Words, double Left, double Right);
 
@@ -57,7 +77,7 @@ namespace Glut.Core
             if (first < 0 || last == first) return null;
             var body = parts.GetRange(first, last - first + 1);
             var full = body.Where(p => p.Count > 1).ToList();
-            if (full.Count * 2 < body.Count) return null; // z. B. Menüleiste oben, Statusleiste unten, dazwischen Fließtext
+
 
             // Spalten: übereinander liegende Stücke gehören zusammen. Überschriften über mehreren Spalten zählen dabei nicht mit.
             static bool Overlap(Segment a, Segment b) => a.Left < b.Right && b.Left < a.Right;
@@ -75,16 +95,42 @@ namespace Glut.Core
                 int hit = columns.FindIndex(c => s.Left < c.Right && c.Left < s.Right);
                 return hit >= 0 ? hit : Enumerable.Range(0, columns.Count).MinBy(i => Math.Min(Math.Abs(columns[i].Left - s.Right), Math.Abs(s.Left - columns[i].Right)));
             }
-            var cells = body.Select(p =>
+            List<OcrWord>[] CellsOf(List<Segment> p)
             {
                 var row = columns.Select(_ => new List<OcrWord>()).ToArray();
                 foreach (var s in p) row[ColumnOf(s)].AddRange(s.Words);
                 return row;
+            }
+
+            // Umbrochene Zellen: Zeilen mit wenigen Zellen gehören zur nächsten gut gefüllten, wenn sie näher dran sind als eine normale Tabellenzeile
+            double Middle(int i) => rows[i].First.Top + rows[i].First.Height / 2;
+            var anchors = Enumerable.Range(first, body.Count).Where(i => CellsOf(parts[i]).Count(c => c.Count > 0) * 2 >= columns.Count && parts[i].Count > 1).ToList();
+            var owner = Enumerable.Range(0, parts.Count).ToArray();
+            if (anchors.Count > 2) // bei zweien lässt sich der Zeilenabstand nicht beurteilen
+            {
+                double pitch = anchors.Zip(anchors.Skip(1), (a, b) => Middle(b) - Middle(a)).OrderBy(d => d).ElementAt((anchors.Count - 1) / 2);
+                double reach = Math.Min(0.75 * pitch, 4 * height);
+                bool InOneColumn(Segment s) => columns.Count(c => s.Left < c.Right && c.Left < s.Right) == 1; // Fließtext reicht über mehrere
+                for (int i = 0; i < parts.Count; i++)
+                {
+                    if (anchors.Contains(i) || !parts[i].All(InOneColumn)) continue;
+                    int near = anchors.MinBy(a => Math.Abs(Middle(a) - Middle(i)));
+                    if (Math.Abs(Middle(near) - Middle(i)) <= reach) owner[i] = near;
+                }
+            }
+            // Über die erste und letzte Zeile hinaus zählt nur, was zu einer Tabellenzeile gehört
+            var cells = Enumerable.Range(0, parts.Count).GroupBy(i => owner[i]).OrderBy(g => g.Key).Where(g => g.Key >= first && g.Key <= last).Select(g =>
+            {
+                var row = columns.Select(_ => new List<OcrWord>()).ToArray();
+                foreach (var part in g.OrderBy(Middle).Select(i => CellsOf(parts[i])))
+                    for (int c = 0; c < row.Length; c++) row[c].AddRange(part[c]);
+                return row;
             }).ToList();
+            if (cells.Count < 2 || cells.Count(r => r.Count(c => c.Count > 0) > 1) * 2 < cells.Count) return null; // z. B. Menüleiste oben, Statusleiste unten, dazwischen Fließtext
             if (cells.Sum(r => r.Count(c => c.Count > 0)) * 2 < cells.Count * columns.Count) return null; // fast leer: eher verstreuter Text
 
-            List<string> Lines(IEnumerable<List<Segment>> rest) => rest.Select(p => TextOf(p.SelectMany(s => s.Words))).ToList();
-            return new OcrTable(Lines(parts.Take(first)), cells, Lines(parts.Skip(last + 1)));
+            List<string> Lines(Func<int, bool> where) => Enumerable.Range(0, parts.Count).Where(i => owner[i] == i && where(i)).Select(i => TextOf(parts[i].SelectMany(s => s.Words))).ToList();
+            return new OcrTable(Lines(i => i < first), cells, Lines(i => i > last));
         }
 
         private static List<Segment> Split(List<OcrWord> words, double gap)

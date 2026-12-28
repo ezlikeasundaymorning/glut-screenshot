@@ -93,6 +93,13 @@ namespace Glut
                 new WelcomeWindow(failed).Show();
             else if (failed.Count > 0)
                 Toast.Show(Lang.T("Hotkey belegt", "Hotkey already in use"), string.Join(", ", failed) + Lang.T(" – bitte in den Einstellungen eine andere Kombination wählen.", " – please choose another combination in the settings."), ToastKind.Error, 8);
+            else if (!Settings.HotkeyHintShown && ClashingHotkeys() is { Count: > 0 } clashing)
+            {
+                Settings.HotkeyHintShown = true;
+                Settings.Save();
+                Toast.Show("", "", ToastKind.Info, 15).Update(Lang.T("Hotkeys stören andere Programme", "Hotkeys get in the way of other apps"),
+                    string.Join(", ", clashing) + Lang.T(". Klick hier, um sie in den Einstellungen zu ersetzen.", ". Click here to replace them in the settings."), ToastKind.Info, OpenSettings);
+            }
             else
                 Toast.Show(Lang.T("Glut läuft", "Glut is running"), Lang.T($"Bereich aufnehmen mit {Settings.Hotkeys[Actions.Region]}, an {Ai.Name} senden mit {Settings.Hotkeys[Actions.Claude]}.",
                     $"Capture a region with {Settings.Hotkeys[Actions.Region]}, send to {Ai.Name} with {Settings.Hotkeys[Actions.Claude]}."), ToastKind.Info, 5);
@@ -201,6 +208,7 @@ namespace Glut
             Hotkeys.UnregisterAll();
             FailedHotkeys.Clear();
             var failed = new List<string>();
+            if (_hotkeysPaused) { RebuildTrayMenu(); return failed; }
             foreach (var (id, label) in Actions.All)
                 if (Settings.Hotkeys.TryGetValue(id, out var hk) && !Hotkeys.Register(id, hk))
                 {
@@ -218,6 +226,27 @@ namespace Glut
             }
             RebuildTrayMenu();
             return failed;
+        }
+
+        /// <summary>Hotkeys, die in Browsern oder beim Schreiben stören, z. B. „Strg+A (Alles markieren)“.</summary>
+        private List<string> ClashingHotkeys() => Settings.Hotkeys.Values.Concat(Settings.Templates.Select(t => t.Hotkey))
+            .Select(h => (Hotkey: h, Conflict: HotkeyAdvice.Find(h))).Where(x => x.Conflict?.Strong == true)
+            .Select(x => $"{x.Hotkey} ({x.Conflict.Text})").ToList();
+
+        /// <summary>Alle Hotkeys vorübergehend frei für andere Programme. Gilt bis zum Fortsetzen oder bis zum Neustart.</summary>
+        private bool _hotkeysPaused;
+
+        private void ToggleHotkeyPause()
+        {
+            _hotkeysPaused = !_hotkeysPaused;
+            var failed = RegisterHotkeys();
+            _tray.Text = _hotkeysPaused ? Lang.T("Glut – Hotkeys pausiert", "Glut – hotkeys paused") : "Glut – Screenshots";
+            if (_hotkeysPaused)
+                Toast.Show(Lang.T("Hotkeys pausiert", "Hotkeys paused"), Lang.T("Fortsetzen über das Tray-Menü. Aufnehmen geht dort weiterhin.", "Resume from the tray menu. You can still capture from there."), ToastKind.Info, 5);
+            else if (failed.Count > 0)
+                Toast.Show(Lang.T("Hotkey belegt", "Hotkey already in use"), string.Join(", ", failed), ToastKind.Error, 8);
+            else
+                Toast.Show(Lang.T("Hotkeys aktiv", "Hotkeys active"), Lang.T("Alle Hotkeys funktionieren wieder.", "All hotkeys work again."), ToastKind.Success);
         }
 
         public List<string> ApplySettings(AppSettings s)
@@ -285,6 +314,7 @@ namespace Glut
             menu.Items.Add(new WinForms.ToolStripSeparator());
             if (_newVersion != null) Add(Lang.T($"Glut {_newVersion} herunterladen …", $"Download Glut {_newVersion} …"), "", OpenDownloadPage);
             Add(Lang.T("Bilddatei öffnen …", "Open image file …"), "", OpenImageFile);
+            Add(_hotkeysPaused ? Lang.T("Hotkeys fortsetzen", "Resume hotkeys") : Lang.T("Hotkeys pausieren", "Pause hotkeys"), "", ToggleHotkeyPause);
             Add(Lang.T("Einstellungen …", "Settings …"), "", OpenSettings);
             Add(Lang.T("Speicherordner öffnen", "Open save folder"), "", OpenSaveFolder);
             menu.Items.Add(new WinForms.ToolStripSeparator());

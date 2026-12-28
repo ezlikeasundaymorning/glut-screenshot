@@ -122,6 +122,8 @@ namespace Glut.Core
         /// <summary>Sprache der Oberfläche: „auto“ (wie Windows), „de“ oder „en“.</summary>
         public string Language { get; set; } = Lang.Auto;
         public Dictionary<string, HotkeyBinding> Hotkeys { get; set; } = Actions.Defaults();
+        /// <summary>Der Hinweis auf störende Hotkeys kommt nur einmal, danach stehen sie nur noch in den Einstellungen.</summary>
+        public bool HotkeyHintShown { get; set; }
         public string SaveFolder { get; set; } =
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Glut");
         public string Format { get; set; } = "png";

@@ -1,6 +1,18 @@
 # Changelog / Änderungen
 
-## 1.5.0
+## 1.6.0
+
+### New / Neu
+- **EN:** The settings show which hotkeys get in the way of browsers or typing, for example Ctrl+A or Ctrl+Shift+T. "Replace clashing ones" swaps only those. If you still use such keys, Glut tells you once at startup.
+- **EN:** "Pause hotkeys" in the tray menu gives all keys back to other apps until you resume.
+- **DE:** Die Einstellungen zeigen, welche Hotkeys Browser oder das Schreiben stören, zum Beispiel Strg+A oder Strg+Umschalt+T. „Störende ersetzen“ tauscht nur diese aus. Wer noch solche Tasten benutzt, bekommt beim Start einmal einen Hinweis.
+- **DE:** „Hotkeys pausieren“ im Tray-Menü gibt alle Tasten für andere Programme frei, bis du fortsetzt.
+
+### Fixed / Behoben
+- **EN:** Tables with wrapped cells, as on many websites, are now recognized. Words split at the line break are joined again.
+- **DE:** Tabellen mit umbrochenen Zellen, wie auf vielen Webseiten, werden jetzt erkannt. Am Zeilenende getrennte Wörter werden wieder verbunden.
+
+## 1.5.0 (2026-12-28)
 
 ### New / Neu
 - **EN:** Tables: if the recognized text contains a table, click the message and choose "as table". Rows and columns are then arranged as in the image, ready to send to your AI (Markdown). "Copy for Excel" puts only the table in the clipboard, so it lands in separate cells.

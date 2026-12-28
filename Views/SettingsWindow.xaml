@@ -59,7 +59,11 @@
                             <Button Style="{StaticResource LinkButton}" Content="{c:Tr 'Windows-Einstellung öffnen →', 'Open Windows setting →'}" Click="OnOpenPrintSetting" Margin="0,6,0,0" HorizontalAlignment="Left"/>
                         </StackPanel>
                     </Border>
-                    <Button Content="{c:Tr 'Alle Hotkeys auf Standard', 'Reset all hotkeys'}" Click="OnResetHotkeys" HorizontalAlignment="Left" Margin="0,12,0,0"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <Button x:Name="BtnReplaceClashing" Content="{c:Tr 'Störende ersetzen', 'Replace clashing ones'}" Click="OnReplaceClashing" Style="{StaticResource AccentButton}" Margin="0,0,8,0" Visibility="Collapsed"
+                                ToolTip="{c:Tr 'Ersetzt nur die mit ! markierten Hotkeys, alle anderen bleiben.', 'Replaces only the hotkeys marked with !, all others stay.'}"/>
+                        <Button Content="{c:Tr 'Alle Hotkeys auf Standard', 'Reset all hotkeys'}" Click="OnResetHotkeys"/>
+                    </StackPanel>
 
                     <TextBlock Style="{StaticResource SectionHeader}" Text="{c:Tr '// An KI senden', '// Send to AI'}"/>
                     <TextBlock Style="{StaticResource MutedText}" Margin="0,0,0,6"

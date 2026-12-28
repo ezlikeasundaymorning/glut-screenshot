@@ -47,7 +47,11 @@ Eine Lupe neben dem Mauszeiger hilft, den Pixel genau zu treffen.
 
 **Letzter Bereich:** `L` nimmt in der Auswahl noch einmal genau die Stelle vom letzten Mal, praktisch für Vorher-Nachher-Bilder.
 
-Bis Version 0.2.1 lagen „direkt an die KI“, „Text erkennen“ und „Verzögerte Aufnahme“ auf Strg+Umschalt+C/T/D. Bereits gespeicherte Hotkeys bleiben, wie sie sind.
+**Kollisionen:** Ein Hotkey gilt systemweit, andere Programme bekommen die Taste dann nicht mehr. Die Einstellungen markieren Kombinationen, die Browser oder das Schreiben brauchen
+(z. B. Strg+Umschalt+T), und „Störende ersetzen“ tauscht nur diese aus. Die Standardtasten stören Chrome, Edge und Firefox nicht, aber Google Tabellen und Google Docs nutzen
+Strg+Umschalt+Ziffer zum Formatieren. Wenn du das brauchst, wähle „Hotkeys pausieren“ im Tray-Menü oder vergib andere Tasten.
+
+Bis Version 0.2.1 lagen „direkt an die KI“, „Text erkennen“ und „Verzögerte Aufnahme“ auf Strg+Umschalt+C/T/D. Bereits gespeicherte Hotkeys bleiben, wie sie sind; welche gelten, steht in den Einstellungen und im Tray-Menü.
 
 ## Befehle im Terminal
 
@@ -81,7 +85,7 @@ Ein Klick auf die Meldung öffnet ihn im **Textfenster**. Dort kannst du ihn ver
 ohne Bild an deine KI senden (Strg+Eingabe), auch mit Vorlage. „Text“ im Verlauf liest mehrere ausgewählte Screenshots auf einmal.
 
 **Tabellen:** Findet Glut eine Tabelle, bietet das Textfenster auch „als tabelle“ (Zeilen und Spalten wie im Bild, als Markdown für deine KI) und „für excel kopieren“
-(mit Strg+V einfügen, ein Wert pro Zelle). Glut richtet sich nach den Abständen zwischen den Wörtern. Sehr enge Spalten oder mehrzeilige Zellen musst du eventuell kurz nachbessern.
+(mit Strg+V einfügen, ein Wert pro Zelle). Glut richtet sich nach den Abständen zwischen den Wörtern. Sehr enge Spalten musst du eventuell kurz nachbessern. Vergleiche Zahlen immer mit dem Bild: Die Windows-Texterkennung verliest kleine Schrift manchmal (46.279 als 46979).
 
 „Sensible daten ersetzen“ macht aus E-Mails, Passwörtern und deinen eigenen Begriffen Platzhalter wie `[E-Mail]`; Strg+Z macht es rückgängig.
 Vor dem Senden prüft Glut den Text wie ein Bild und fragt bei Funden nach. Beim Kopieren wird nicht geprüft.
