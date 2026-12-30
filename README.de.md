@@ -37,6 +37,7 @@ Glut ruft dafür nur die Release-Seite auf GitHub auf (GitHub sieht dabei wie be
 | Verlauf öffnen | Strg+Umschalt+7 |
 | Bereich → anheften | Strg+Umschalt+8 |
 | Scrollaufnahme | Strg+Umschalt+9 |
+| Schritt-Rekorder (Anleitung) | keiner, selbst vergeben |
 | Bild aus Zwischenablage öffnen | keiner, selbst vergeben |
 
 Bei der Auswahl: Ziehen = Bereich, Klick = das hervorgehobene Fenster, Eingabe = ganzer Monitor, Esc/Rechtsklick = abbrechen.
@@ -116,6 +117,22 @@ Bereich aufziehen, dann selbst langsam nach unten scrollen. Glut nimmt laufend a
 Findet Glut keinen Anschluss, meldet es das: ein Stück zurückscrollen und langsamer weiter. Höchstens 16.000 px.
 
 An eine KI geht ein sehr langes Bild in bis zu acht Abschnitten, sonst wäre der Text nach dem Verkleinern nicht mehr lesbar.
+
+## Schritt-Rekorder
+
+Macht aus deinen Klicks eine bebilderte Anleitung. Im Tray-Menü starten, dann arbeitest du wie gewohnt: Jeder Links- oder Rechtsklick wird ein Schritt mit einem Bild
+des angeklickten Fensters, der orange eingekreisten Stelle und einem Textvorschlag. „Fertig“ (oder der Hotkey noch einmal) öffnet die Anleitung. Höchstens 100 Schritte.
+
+Im Anleitungsfenster änderst du Titel und Texte, verschiebst oder löschst Schritte und bearbeitest Bilder. Danach:
+- **Speichern** als PDF oder als eine einzelne HTML-Datei mit den Bildern darin.
+- **An die KI senden**, z. B. um daraus eine ausformulierte Anleitung zu machen. Bis zu 8 Schritte gehen als einzelne Bilder, bis zu 32 in Sammelbildern.
+
+**Datenschutz:** Glut zeichnet nur Mausklicks auf, keine Tasten. Die Bilder zeigen aber alles, was auf dem Bildschirm steht, auch getippten Text. Für die Beschreibungen
+liest Glut die Beschriftung von Knöpfen, Menüs und Feldern, nicht den Inhalt von Eingabefeldern. Für Privates gibt es **Pause**. Alles bleibt im Arbeitsspeicher, bis du speicherst oder sendest,
+und Claude kann die Schritte nicht von sich aus abrufen. Vor dem Senden prüft Glut Bilder und Texte auf sensible Daten (wenn in den Einstellungen eingeschaltet). Beim Speichern wird nicht
+von selbst geprüft: Klicke vorher auf „Sensible Daten“.
+
+Klicks in Programmen, die als Administrator laufen, sieht Glut nicht. Verrät ein Programm seine Beschriftungen nicht, nennt der Text nur das Programm.
 
 ## Anheften
 

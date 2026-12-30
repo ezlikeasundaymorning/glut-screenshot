@@ -84,6 +84,7 @@ namespace Glut.Core
         public const string Pin = "pin";
         public const string Scroll = "scroll";
         public const string Clipboard = "clipboard";
+        public const string Steps = "steps";
 
         public static (string Id, string Label)[] All => new[]
         {
@@ -96,6 +97,7 @@ namespace Glut.Core
             (History, Lang.T("Verlauf öffnen", "Open history")),
             (Pin, Lang.T("Bereich → anheften", "Region → pin on top")),
             (Scroll, Lang.T("Scrollaufnahme", "Scrolling capture")),
+            (Steps, Lang.T("Schritt-Rekorder (Anleitung)", "Step recorder (guide)")),
             (Clipboard, Lang.T("Bild aus Zwischenablage öffnen", "Open image from clipboard")),
         };
 
@@ -113,6 +115,7 @@ namespace Glut.Core
             [History] = new HotkeyBinding(Native.MOD_CONTROL | Native.MOD_SHIFT, 0x37),    // Strg+Umschalt+7
             [Pin] = new HotkeyBinding(Native.MOD_CONTROL | Native.MOD_SHIFT, 0x38),        // Strg+Umschalt+8
             [Scroll] = new HotkeyBinding(Native.MOD_CONTROL | Native.MOD_SHIFT, 0x39),     // Strg+Umschalt+9
+            [Steps] = new HotkeyBinding(),
             [Clipboard] = new HotkeyBinding(), // ab Werk frei: Strg+Umschalt+0 fängt Windows oft selbst ab
         };
     }

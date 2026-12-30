@@ -18,7 +18,7 @@ namespace Glut.Core
     /// </summary>
     public static class SelfTest
     {
-        /// <param name="part">„export“ = nur Herausschneiden, Dateien, Herausziehen und QR-Codes; null = alles.</param>
+        /// <param name="part">„export“ = nur Herausschneiden, Dateien, Herausziehen und QR-Codes, „steps“ = nur der Schritt-Rekorder; null = alles.</param>
         public static async Task<int> Run(string outDir, string part = null)
         {
             Directory.CreateDirectory(outDir);
@@ -35,9 +35,13 @@ namespace Glut.Core
                 File.WriteAllText(Path.Combine(outDir, "bericht.txt"), log.ToString(), Encoding.UTF8); // bei einem Abbruch sieht man, wie weit er kam
             }
 
-            if (part == "export")
+            if (part is "export" or "steps")
             {
-                try { await TestExport(outDir, RenderSample(), Ocr.IsAvailable, (name, ok, detail) => Check(name, ok, detail)); }
+                try
+                {
+                    if (part == "steps") await TestSteps(outDir, RenderSample(), Ocr.IsAvailable, (name, ok, detail) => Check(name, ok, detail), Skip);
+                    else await TestExport(outDir, RenderSample(), Ocr.IsAvailable, (name, ok, detail) => Check(name, ok, detail));
+                }
                 catch (Exception ex) { Check("Ausnahme", false, ex.ToString()); }
                 log.AppendLine($"== {fails} Fehler ==");
                 File.WriteAllText(Path.Combine(outDir, "bericht.txt"), log.ToString(), Encoding.UTF8);
@@ -52,7 +56,7 @@ namespace Glut.Core
                 Check("Einstellungen: Standard-Hotkeys", clone.Hotkeys[Actions.Region].ToString() == "Strg+Umschalt+1", clone.Hotkeys[Actions.Region].ToString());
                 Check("Einstellungen: Vorlagen", clone.Templates.Count == 4);
                 Check("Einstellungen: Verlauf ist für Claude zunächst gesperrt", !clone.AllowMcpHistory);
-                var defs = Actions.Defaults().Where(d => d.Key != Actions.Clipboard).Select(d => d.Value).ToList(); // „Zwischenablage“ hat ab Werk keinen Hotkey
+                var defs = Actions.Defaults().Where(d => d.Key is not (Actions.Clipboard or Actions.Steps)).Select(d => d.Value).ToList(); // diese beiden haben ab Werk keinen Hotkey
                 Check("Einstellungen: Standard-Hotkeys ohne Buchstaben und ohne Doppelte",
                     defs.All(h => h.Key >= 0x31 && h.Key <= 0x39) && defs.Select(h => h.ToString()).Distinct().Count() == defs.Count,
                     string.Join(", ", defs));
@@ -1129,6 +1133,7 @@ namespace Glut.Core
 
                 // 5p–5t) Herausschneiden, Dateien, Herausziehen, QR-Codes
                 await TestExport(outDir, sample, ocr, (name, ok, detail) => Check(name, ok, detail));
+                await TestSteps(outDir, sample, ocr, (name, ok, detail) => Check(name, ok, detail), Skip);
 
                 // 5z) Einstellungen mit störenden Hotkeys, wie nach einem Update von 0.1
                 var beforeClash = App.Instance.Settings;
@@ -1243,6 +1248,16 @@ namespace Glut.Core
                 await Task.Delay(300);
                 CheckEnglish("Verlauf", Texts(historyEn));
                 historyEn.Close();
+                var guideEn = new GuideWindow(new[] { new GuideStep { Png = Img.Encode(sample, "png"), Click = new Point(50, 50), Text = new ClickTarget("Paint", "Save").Sentence(false, false) } }) { ShowActivated = false };
+                guideEn.Show();
+                await guideEn.ThumbsReady;
+                await Task.Delay(300);
+                SaveWindow(guideEn, Path.Combine(outDir, "anleitung_en.png"));
+                CheckEnglish("Anleitung", Texts(guideEn).Append(guideEn.Steps[0].Text).Append(((TextBox)guideEn.FindName("TitleBox")).Text).Append(Guide.ToPrompt("x", new[] { guideEn.Steps[0].Step }, null)));
+                guideEn.Close();
+                var panelEn = new StepPanel(new StepRecorder());
+                CheckEnglish("Schritt-Rekorder", Texts(panelEn).Concat(Texts((DependencyObject)panelEn.Content)));
+                panelEn.Close();
                 var textEn = new TextWindow("Password: hunter2x", new List<SensitiveHit>(), "| a | b |\r\n| --- | --- |\r\n| c | d |") { ShowActivated = false };
                 textEn.Show();
                 textEn.CheckBeforeSend(-1);
@@ -1429,6 +1444,172 @@ namespace Glut.Core
                 Check("QR: Inhalt steht unter dem Text", readCodes.Codes == 2 && readCodes.Text.Contains("Normaler Text") && readCodes.Text.Contains("QR-Code: " + link) && readCodes.Text.IndexOf("Normaler Text") < readCodes.Text.IndexOf(link), Flat(readCodes.Text));
                 Check("QR: einzelner Code ohne Zusatz", (await RecognizedText.ReadAsync(RenderQr(link, 6))).Text == link);
             }
+        }
+
+        /// <summary>5u) Schritt-Rekorder. Klicks werden nachgestellt, es bewegt sich keine echte Maus.</summary>
+        private static async Task TestSteps(string outDir, BitmapSource sample, bool ocr, Action<string, bool, string> report, Action<string, string> skip)
+        {
+            void Check(string name, bool ok, string detail = "") => report(name, ok, detail);
+
+            Check("Schritte: Beschreibung nach Art des Klicks",
+                new ClickTarget("Paint", "Datei").Sentence(false, false) == "Klick auf „Datei“ (Paint)" && new ClickTarget("Paint", "Bild").Sentence(true, false) == "Rechtsklick auf „Bild“ (Paint)"
+                && new ClickTarget("Paint").Sentence(false, true) == "Doppelklick in Paint" && new ClickTarget("Paint", "Name", true).Sentence(false, false) == "Klick in das Feld „Name“ (Paint)"
+                && new ClickTarget("").Sentence(false, false) == "Klick auf die markierte Stelle");
+            Check("Schritte: lange und mehrzeilige Namen werden gekürzt", ClickTarget.Clean("a\r\n  b\u200E") == "a b" && ClickTarget.Clean(new string('x', 500)).Length == 60 && ClickTarget.Clean(null) == "");
+            var monitor = new Int32Rect(-1920, 0, 1920, 1080);
+            Check("Schritte: Ausschnitt bleibt auf dem Monitor", StepRecorder.Within(new Int32Rect(-2000, -10, 900, 500), monitor, -1500, 20).Equals(new Int32Rect(-1920, 0, 820, 490))
+                && StepRecorder.Within(new Int32Rect(-900, 0, 100, 100), monitor, -1500, 20).Equals(monitor));
+            Check("Schritte: Terminal darf den Rekorder nicht starten", !AppCommands.IsAllowed(Actions.Steps));
+            using (var watcher = new ClickWatcher(_ => { }))
+                Check("Schritte: Windows meldet Klicks an Glut", watcher.IsActive);
+
+            // Aufnahme an einem eigenen Testfenster
+            var name = new TextBox { Text = "geheimer Inhalt", Height = 40, Margin = new Thickness(0, 0, 0, 20) };
+            System.Windows.Automation.AutomationProperties.SetName(name, "Kundenname");
+            var save = new Button { Content = "Testknopf", Height = 60 };
+            var body = new StackPanel { Margin = new Thickness(40) };
+            body.Children.Add(name);
+            body.Children.Add(save);
+            var target = new Window { Title = "Testfenster", Width = 620, Height = 420, Left = 60, Top = 60, Topmost = true, ShowActivated = false, ShowInTaskbar = false, Background = Brushes.White, Content = body };
+            target.Show();
+            await Task.Delay(500);
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(target).Handle;
+            ClickInfo At(FrameworkElement el, uint time, bool right = false)
+            {
+                var p = el.PointToScreen(new Point(el.ActualWidth / 2, el.ActualHeight / 2));
+                return new ClickInfo((int)p.X, (int)p.Y, right, time);
+            }
+            bool Visible(ClickInfo c) => Native.GetAncestor(Native.WindowFromPoint(new Native.POINT { X = c.X, Y = c.Y }), Native.GA_ROOT) == hwnd;
+            if (!Visible(At(save, 0)) || !Visible(At(name, 0))) skip("Schritte: Aufnahme", "das Testfenster ist verdeckt");
+            else
+            {
+                using var own = new StepRecorder();
+                var first = At(save, 1000);
+                await Task.Run(() => own.OnClick(first));
+                Check("Schritte: Klicks auf Glut selbst zählen nicht", (await own.StopAsync()).Count == 0);
+
+                using var rec = new StepRecorder(includeOwn: true);
+                int changes = 0;
+                rec.Changed += () => changes++;
+                var clicks = new[] { At(save, 10_000), At(name, 20_000), At(save, 30_000, right: true), At(name, 40_000), At(name, 40_100) };
+                long slowest = 0;
+                foreach (var c in clicks)
+                {
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    await Task.Run(() => { clock.Restart(); rec.OnClick(c); clock.Stop(); });
+                    slowest = Math.Max(slowest, clock.ElapsedMilliseconds);
+                    await Task.Delay(100);
+                }
+                rec.Paused = true;
+                var paused = At(save, 50_000);
+                await Task.Run(() => rec.OnClick(paused));
+                var steps = await rec.StopAsync();
+                Check("Schritte: vier Schritte, Doppelklick zählt einmal, Pause gar nicht", steps.Count == 4 && changes >= 5, $"{steps.Count} Schritte");
+                Check("Schritte: Name des Knopfs und des Felds, nie der Inhalt",
+                    steps.Count == 4 && steps[0].Text.StartsWith("Klick auf „Testknopf“") && steps[1].Text.StartsWith("Klick in das Feld „Kundenname“") && steps[2].Text.StartsWith("Rechtsklick auf „Testknopf“") && steps[3].Text.StartsWith("Doppelklick in das Feld")
+                    && steps.All(s => !s.Text.Contains("geheim")), string.Join(" | ", steps.Select(s => s.Text)));
+                Check("Schritte: ein Klick wartet nur kurz", slowest < 400, $"höchstens {slowest} ms");
+                var bounds = ScreenCapture.WindowBounds(hwnd).Value;
+                var image = steps[0].Load();
+                Check("Schritte: Bild zeigt genau das Fenster, Klickstelle passt", image.PixelWidth == bounds.Width && image.PixelHeight == bounds.Height
+                    && steps[0].Click == new Point(clicks[0].X - bounds.X, clicks[0].Y - bounds.Y), $"{image.PixelWidth}×{image.PixelHeight}, Fenster {bounds.Width}×{bounds.Height}");
+                rec.RemoveLast();
+                Check("Schritte: letzten löschen", rec.Steps.Count == 3);
+                File.WriteAllBytes(Path.Combine(outDir, "schritt.png"), steps[0].MarkedPng());
+            }
+            target.Close();
+
+            // Bedienfeld
+            var recorder = new StepRecorder();
+            var panel = new StepPanel(recorder);
+            var running = panel.RunAsync();
+            await Task.Delay(300);
+            var panelTexts = string.Join(" ", Texts(panel));
+            panel.TogglePause();
+            Check("Schritte: Bedienfeld zeigt Aufnahme und Pause", panelTexts.Contains("Nimmt auf: 0 Schritte") && recorder.Paused && string.Join(" ", Texts(panel)).Contains("Pause: 0 Schritte"), panelTexts);
+            SaveWindow(panel, Path.Combine(outDir, "schritt_rekorder.png"));
+            panel.Finish();
+            Check("Schritte: „Fertig“ beendet die Aufnahme", (await running)?.Count == 0 && !panel.IsVisible);
+
+            // Anleitung bearbeiten
+            var png = Img.Encode(sample, "png");
+            var plain = Img.Encode(Img.Crop(sample, new Int32Rect(0, 200, 760, 80)), "png"); // ohne sensible Daten
+            GuideStep Step(int i, byte[] img) => new() { Png = img, Click = new Point(400, 40), Text = $"Klick auf „Knopf {i}“ <b>" };
+            var marked = GuideStep.Decode(Step(1, plain).MarkedPng());
+            Check("Anleitung: Klickstelle eingekreist, Rest unverändert", PixelAt(marked, 400, 40) != Colors.White && marked.PixelWidth == 760
+                && SamePixels(Img.Crop(marked, new Int32Rect(0, 0, 330, 80)), Img.Crop(GuideStep.Decode(plain), new Int32Rect(0, 0, 330, 80))));
+            var guide = new GuideWindow(Enumerable.Range(1, 3).Select(i => Step(i, plain))) { ShowActivated = false };
+            guide.Show();
+            await guide.ThumbsReady;
+            await Task.Delay(200);
+            SaveWindow(guide, Path.Combine(outDir, "anleitung.png"));
+            guide.Move(guide.Steps[2], -1);
+            guide.Move(guide.Steps[0], -1); // schon oben
+            var order = string.Concat(guide.Steps.Select(s => s.Text[17]));
+            guide.Delete(guide.Steps[0]);
+            bool renumbered = guide.Steps.Count == 2 && guide.Steps[0].Number == 1 && !guide.Steps[0].CanUp && !guide.Steps[1].CanDown;
+            guide.Restore();
+            Check("Anleitung: verschieben, löschen, zurückholen", order == "132" && renumbered && string.Concat(guide.Steps.Select(s => s.Text[17])) == "132", order);
+
+            int historyBefore = App.Instance.History.Shots.Count;
+            var editor = guide.Edit(guide.Steps[0]);
+            await Task.Delay(300);
+            editor.AddRedaction(new Rect(0, 0, 100, 40));
+            editor.Apply();
+            await guide.ThumbsReady;
+            Check("Anleitung: Bild im Editor geändert und übernommen", !editor.IsVisible && PixelAt(guide.Steps[0].Step.Load(), 50, 20) == Colors.Black && guide.Steps[0].Step.Click == null);
+            Check("Anleitung: Bilder kommen nicht in den Verlauf", App.Instance.History.Shots.Count == historyBefore);
+
+            // Dateien
+            var htmlPath = Path.Combine(outDir, "anleitung.html");
+            guide.Save(htmlPath);
+            var html = File.ReadAllText(htmlPath);
+            Check("Anleitung: HTML mit Bildern, Text sicher eingesetzt", html.Split("data:image/png;base64,").Length == 4 && html.Contains("&lt;b&gt;") && !html.Contains("<b>") && !html.Contains("<script") && !guide.HasUnsavedChanges, $"{html.Length} Zeichen");
+            var many = Enumerable.Range(1, 9).Select(i => Step(i, i % 2 == 0 ? png : plain)).ToList();
+            many[2].Text = string.Join(" ", Enumerable.Repeat("Ein ziemlich langer Text mit Umlauten äöü und Привет 你好.", 12));
+            many[4].Text = "https://example.com/" + new string('a', 300);
+            many[5].Text = string.Join("\n", Enumerable.Repeat("Zeile", 70)); // länger als eine Seite
+            var pdf = Guide.ToPdf("Testanleitung", many);
+            File.WriteAllBytes(Path.Combine(outDir, "anleitung.pdf"), pdf);
+            var raw = Encoding.Latin1.GetString(pdf);
+            int pages = System.Text.RegularExpressions.Regex.Matches(raw, @"/Type\s*/Page\b").Count;
+            Check("Anleitung: PDF mit mehreren Seiten", raw.StartsWith("%PDF-") && raw.TrimEnd().EndsWith("%%EOF") && pages is >= 4 and <= 8, $"{pages} Seiten, {pdf.Length} Bytes");
+            using (var face = SkiaSharp.SKTypeface.FromFamilyName("Segoe UI"))
+            {
+                var wrapped = Guide.Wrap("Wort " + new string('m', 200) + " Ende\n\nneu", face, 11.5f, 300);
+                Check("Anleitung: Umbruch verliert keinen Text", string.Concat(wrapped).Replace(" ", "") == "Wort" + new string('m', 200) + "Endeneu" && wrapped.Contains(""), $"{wrapped.Count} Zeilen");
+            }
+
+            // Für die KI
+            Check("Anleitung: bis acht Schritte einzeln", Guide.ToImages(many.Take(8).ToList()).Count == 8);
+            var grouped = Guide.ToImages(many);
+            Check("Anleitung: mehr Schritte in Sammelbildern", grouped.Count == 5 && grouped.All(g => g != null), $"{grouped.Count} Bilder");
+            var most = Guide.ToImages(Enumerable.Repeat(many[0], Guide.MaxStepsToSend).ToList());
+            Check("Anleitung: 32 Schritte in acht Bildern", most.Count == 8 && most.All(g => g != null));
+            var prompt = Guide.ToPrompt("Titel", many.Take(2).ToList(), null);
+            Check("Anleitung: Begleittext mit allen Schritten", prompt.Contains("1. Klick auf „Knopf 1“") && prompt.Contains("2. Klick auf „Knopf 2“") && Guide.ToPrompt("T", many, "Mein Auftrag").StartsWith("Mein Auftrag"));
+
+            // Sensible Daten in Bild und Text
+            if (ocr)
+            {
+                Check("Anleitung: ohne Funde geht es direkt weiter", await guide.Check(true, -1) && !guide.IsWaiting);
+                guide.Close();
+                guide = new GuideWindow(new[] { Step(1, plain), Step(2, png) }) { ShowActivated = false };
+                guide.Show();
+                guide.Steps[0].Text = "Schreibe an erika.muster@example.com eine Nachricht";
+                bool blocked = !await guide.Check(true, -1) && guide.IsWaiting;
+                await Task.Delay(100);
+                SaveWindow(guide, Path.Combine(outDir, "anleitung_funde.png"));
+                guide.Steps[1].Text += "!";
+                bool stale = !guide.IsWaiting; // nach einer Änderung neu prüfen
+                await guide.Check(true, -1);
+                guide.RedactPending();
+                await guide.ThumbsReady;
+                Check("Anleitung: Funde halten das Senden auf", blocked && stale);
+                Check("Anleitung: Schwärzen gilt für Bild und Text", guide.Steps[0].Text == "Schreibe an [E-Mail] eine Nachricht" && PixelAt(guide.Steps[1].Step.Load(), 200, 45) == Colors.Black && await guide.Check(true, -1), guide.Steps[0].Text);
+            }
+            else skip("Anleitung: sensible Daten", "keine Windows-Texterkennung");
+            guide.Close();
         }
 
         /// <summary>Alle Texte und Tooltips eines Fensters.</summary>

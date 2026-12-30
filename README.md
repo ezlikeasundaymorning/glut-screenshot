@@ -36,6 +36,7 @@ Glut only requests the release page on GitHub (which sees your IP address, as wi
 | Open history | Ctrl+Shift+7 |
 | Region → pin on top | Ctrl+Shift+8 |
 | Scrolling capture | Ctrl+Shift+9 |
+| Step recorder (guide) | none, set your own |
 | Open image from clipboard | none, set your own |
 
 While selecting: drag = region, click = the highlighted window, Enter = whole monitor, Esc/right-click = cancel.
@@ -117,6 +118,22 @@ Drag a region, then scroll down slowly yourself. Glut keeps capturing and joins 
 If Glut loses track, it tells you: scroll back a little and continue more slowly. 16,000 px at most.
 
 A very long image goes to an AI in up to eight sections; otherwise the text would be unreadable after downscaling.
+
+## Step recorder
+
+Turns your clicks into an illustrated guide. Start it from the tray menu, then work as usual: every left or right click becomes one step with an image
+of the clicked window, the spot circled in orange, and a suggested description. "Done" (or the hotkey again) opens the guide. 100 steps at most.
+
+In the guide window you change the title and texts, move or delete steps and edit images. Then:
+- **Save** as a PDF or as a single HTML file with the images inside.
+- **Send to your AI**, e.g. to have it write a polished guide. Up to 8 steps go as single images, up to 32 grouped.
+
+**Privacy:** Glut records mouse clicks only, no keys. But the images show whatever is on screen, including text you typed. For the descriptions
+Glut reads the labels of buttons, menus and fields, not the content of input fields. Use **Pause** for private things. Everything stays in memory until you save or send,
+and Claude cannot fetch the steps on its own. Before sending, Glut checks images and texts for sensitive data (if switched on in the settings). Saving does not check by itself:
+click "Sensitive data" first.
+
+Glut cannot see clicks in apps that run as administrator. If an app does not reveal its labels, the description only names the app.
 
 ## Pinning
 

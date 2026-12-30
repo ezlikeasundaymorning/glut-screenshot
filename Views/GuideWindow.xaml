@@ -1,0 +1,88 @@
+<Window x:Class="Glut.Views.GuideWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:Glut.Core"
+        Title="{c:Tr 'Glut – Anleitung', 'Glut – Guide'}" Width="980" Height="720" MinWidth="820" MinHeight="420"
+        WindowStartupLocation="CenterScreen" Style="{StaticResource GlutWindow}">
+    <DockPanel>
+        <!-- Kopfzeile im Tab-Stil -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
+            <DockPanel>
+                <Border Background="{StaticResource Bg}" BorderBrush="{StaticResource Accent}" BorderThickness="0,2,0,0" Padding="16,8">
+                    <TextBlock Text="{c:Tr 'anleitung', 'guide'}" FontFamily="{StaticResource Mono}" FontSize="12"/>
+                </Border>
+                <TextBlock Style="{StaticResource MutedText}" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,16,0"
+                           Text="{c:Tr 'Nur im Arbeitsspeicher, bis du speicherst.', 'In memory only until you save.'}"/>
+            </DockPanel>
+        </Border>
+
+        <!-- Hinweis: sensible Daten gefunden oder Prüfung ausgefallen -->
+        <Border x:Name="Banner" DockPanel.Dock="Top" Visibility="Collapsed" Background="{StaticResource Surface}" BorderBrush="{StaticResource Error}" BorderThickness="3,0,0,1" Padding="14,8">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="BtnRedact" Style="{StaticResource AccentButton}" Click="OnRedact" Margin="0,0,6,0"/>
+                    <Button x:Name="BtnAnyway" Content="{c:Tr 'Ungeschwärzt senden', 'Send unredacted'}" Click="OnSendAnyway" Margin="0,0,6,0"/>
+                    <Button Content="{c:Tr 'Abbrechen', 'Cancel'}" Click="OnCancelPending"/>
+                </StackPanel>
+                <TextBlock x:Name="BannerText" VerticalAlignment="Center" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{StaticResource Error}" TextWrapping="Wrap" Margin="0,0,12,0"/>
+            </DockPanel>
+        </Border>
+
+        <!-- Fußzeile -->
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="12,8">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="BtnRestore" Content="{c:Tr 'Löschen rückgängig', 'Undo delete'}" Click="OnRestore" Margin="0,0,6,0"/>
+                    <Button x:Name="BtnCheck" Content="{c:Tr 'Sensible Daten', 'Sensitive data'}" Click="OnCheck" ToolTip="{c:Tr 'Bilder und Texte auf E-Mails, Passwörter und eigene Begriffe prüfen', 'Check images and texts for emails, passwords and your own terms'}" Margin="0,0,6,0"/>
+                    <Button x:Name="BtnSave" Content="{c:Tr 'Speichern …', 'Save …'}" Click="OnSave" ToolTip="{c:Tr 'Als PDF oder HTML-Datei (Strg+S)', 'As a PDF or HTML file (Ctrl+S)'}" Margin="0,0,12,0"/>
+                    <Button x:Name="BtnSend" Style="{StaticResource AccentButton}" Click="OnSend" ToolTip="{c:Tr 'Strg+Eingabe', 'Ctrl+Enter'}"/>
+                    <Button x:Name="BtnSendMenu" Content="▾" Style="{StaticResource AccentButton}" Padding="8,5" Margin="1,0,0,0" Click="OnSendMenu" ToolTip="{c:Tr 'Mit Vorlage senden', 'Send with a template'}"/>
+                </StackPanel>
+                <TextBlock x:Name="Status" VerticalAlignment="Center" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
+            </DockPanel>
+        </Border>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="4"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Rectangle Fill="{StaticResource Accent}" Opacity="0.85"/>
+            <DockPanel Grid.Column="1">
+                <StackPanel DockPanel.Dock="Top" Margin="20,16,28,8">
+                    <TextBlock Text="{c:Tr 'Titel', 'Title'}" Style="{StaticResource MutedText}" Margin="0,0,0,4"/>
+                    <TextBox x:Name="TitleBox" FontFamily="{StaticResource Ui}" FontSize="18" MaxLength="200" TextChanged="OnTitleChanged"/>
+                </StackPanel>
+                <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Padding="20,4,20,12">
+                    <ItemsControl x:Name="List">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="12" Margin="0,0,0,10">
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Left" Width="30" Height="30" CornerRadius="15" Background="{StaticResource Accent}" VerticalAlignment="Top" Margin="0,0,12,0">
+                                            <TextBlock Text="{Binding Number}" Foreground="{StaticResource Bg}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <Border DockPanel.Dock="Left" Width="300" MaxHeight="190" Background="{StaticResource Bg}" VerticalAlignment="Top" Margin="0,0,14,0" Cursor="Hand" MouseLeftButtonUp="OnImageClick"
+                                                ToolTip="{c:Tr 'Klicken, um das Bild zu bearbeiten', 'Click to edit the image'}">
+                                            <Image Source="{Binding Thumb}" Stretch="Uniform" StretchDirection="DownOnly" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                        </Border>
+                                        <DockPanel>
+                                            <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                                                <Button Content="↑" Click="OnUp" IsEnabled="{Binding CanUp}" ToolTip="{c:Tr 'Nach oben', 'Move up'}" Margin="0,0,6,0"/>
+                                                <Button Content="↓" Click="OnDown" IsEnabled="{Binding CanDown}" ToolTip="{c:Tr 'Nach unten', 'Move down'}" Margin="0,0,6,0"/>
+                                                <Button Content="{c:Tr 'Bild bearbeiten', 'Edit image'}" Click="OnEdit" ToolTip="{c:Tr 'Schwärzen, zuschneiden, beschriften', 'Redact, crop, annotate'}" Margin="0,0,6,0"/>
+                                                <Button Content="{c:Tr 'Löschen', 'Delete'}" Click="OnDelete"/>
+                                            </WrapPanel>
+                                            <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Ui}" FontSize="14" AcceptsReturn="True" TextWrapping="Wrap"
+                                                     VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" MinHeight="70" MaxHeight="150"/>
+                                        </DockPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</Window>

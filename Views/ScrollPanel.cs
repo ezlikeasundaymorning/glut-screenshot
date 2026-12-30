@@ -141,7 +141,7 @@ namespace Glut.Views
             return new Point(Math.Min(right, monRight) - w - 40, Math.Min(bottom, monBottom) - h - 40);
         }
 
-        private static void MakePassive(Window w, bool clickThrough)
+        internal static void MakePassive(Window w, bool clickThrough)
         {
             var hwnd = new WindowInteropHelper(w).Handle;
             int style = Native.GetWindowLong(hwnd, Native.GWL_EXSTYLE) | Native.WS_EX_NOACTIVATE | Native.WS_EX_TOOLWINDOW;

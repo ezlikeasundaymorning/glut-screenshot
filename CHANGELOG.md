@@ -1,5 +1,15 @@
 # Changelog / Änderungen
 
+## 2.0.0
+
+### New / Neu
+- **EN:** Step recorder: work as usual, and every click becomes an image with the spot circled and a suggested description such as "Click “Save” (Paint)". Start it from the tray menu or set your own hotkey. Glut records mouse clicks only, never keys.
+- **EN:** Guide window: change the title and texts, reorder, delete or edit steps, and check everything for sensitive data.
+- **EN:** Save the guide as a PDF or as a single HTML file, or send it to your AI, up to 32 steps.
+- **DE:** Schritt-Rekorder: Arbeite wie gewohnt, und jeder Klick wird ein Bild mit eingekreister Stelle und einem Textvorschlag wie „Klick auf „Speichern“ (Paint)“. Starten kannst du ihn im Tray-Menü oder mit einem eigenen Hotkey. Glut zeichnet nur Mausklicks auf, nie Tasten.
+- **DE:** Anleitungsfenster: Titel und Texte ändern, Schritte verschieben, löschen oder bearbeiten und alles auf sensible Daten prüfen.
+- **DE:** Die Anleitung als PDF oder als eine einzelne HTML-Datei speichern oder an die KI senden, bis zu 32 Schritte.
+
 ## 1.10.1 (2026-12-30)
 
 ### Improved / Verbessert

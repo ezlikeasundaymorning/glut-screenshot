@@ -137,6 +137,7 @@
                     <Button Content="{c:Tr 'Kopieren', 'Copy'}" Click="OnCopy" ToolTip="{c:Tr 'Strg+C', 'Ctrl+C'}" Margin="0,0,6,0"/>
                     <Button Content="{c:Tr 'Speichern', 'Save'}" Click="OnSave" ToolTip="{c:Tr 'Strg+S', 'Ctrl+S'}" Margin="0,0,6,0"/>
                     <Button Content="{c:Tr 'Speichern unter …', 'Save as …'}" Click="OnSaveAs" Margin="0,0,12,0"/>
+                    <Button x:Name="BtnApply" Style="{StaticResource AccentButton}" Visibility="Collapsed" Content="{c:Tr 'Übernehmen', 'Apply'}" Click="OnApply" ToolTip="{c:Tr 'In die Anleitung übernehmen (Strg+Eingabe)', 'Apply to the guide (Ctrl+Enter)'}"/>
                     <Button x:Name="BtnClaude" Style="{StaticResource AccentButton}" Click="OnSendClaude" ToolTip="{c:Tr 'Strg+Eingabe', 'Ctrl+Enter'}"/>
                     <Button x:Name="BtnClaudeMenu" Content="▾" Style="{StaticResource AccentButton}" Padding="8,5" Margin="1,0,0,0" Click="OnClaudeMenu" ToolTip="{c:Tr 'Mit Vorlage senden', 'Send with a template'}"/>
                 </StackPanel>

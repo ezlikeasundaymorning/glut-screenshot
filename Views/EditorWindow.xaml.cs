@@ -63,8 +63,9 @@ namespace Glut.Views
             ["step"] = Lang.T("schritt", "step"), ["move"] = Lang.T("verschieben", "move"), ["drag"] = Lang.T("bereit zum ziehen", "ready to drag")
         };
 
-        public EditorWindow(BitmapSource image, List<SensitiveHit> sensitive = null, int? reviewTemplateIndex = null)
+        public EditorWindow(BitmapSource image, List<SensitiveHit> sensitive = null, int? reviewTemplateIndex = null, Action<BitmapSource> apply = null)
         {
+            _apply = apply;
             InitializeComponent();
             Icon = AppIcon.WindowIcon;
             var ai = App.Instance.Ai;
@@ -77,7 +78,14 @@ namespace Glut.Views
             TabTitle.Text = $"screenshot_{_created:HH-mm-ss}.png";
             Title = $"Glut – {TabTitle.Text}";
             SetBase(image);
-            App.Instance?.SetLatest(image, this);
+            Remember(image);
+            if (_apply != null)
+            {
+                BtnApply.Visibility = Visibility.Visible;
+                BtnClaude.Visibility = BtnClaudeMenu.Visibility = Visibility.Collapsed;
+                TabTitle.Text = Lang.T("schritt der anleitung", "guide step");
+                Title = Lang.T("Glut – Schritt bearbeiten", "Glut – edit step");
+            }
 
             foreach (var tb in ToolPanel.Children.OfType<ToggleButton>())
                 tb.Click += (s, _) => SelectTool((string)((ToggleButton)s).Tag);
@@ -193,9 +201,43 @@ namespace Glut.Views
 
         internal bool HasUnsavedChanges => _unsaved;
 
+        /// <summary>Gesetzt, wenn das Bild zu einer Anleitung gehört: „Übernehmen“ gibt es dorthin zurück.</summary>
+        private readonly Action<BitmapSource> _apply;
+
+        /// <summary>Bilder einer Anleitung kommen nicht in den Verlauf, sonst könnte Claude sie abrufen.</summary>
+        private void Remember(BitmapSource img)
+        {
+            if (_apply == null) App.Instance?.SetLatest(img, this);
+        }
+
+        private void OnApply(object sender, RoutedEventArgs e) => Apply();
+
+        internal void Apply()
+        {
+            if (HasOpenFindings)
+            {
+                Toast.Show(Lang.T("Noch nicht übernommen", "Not applied yet"), Lang.T("Entscheide zuerst in der Leiste, ob die markierten Stellen geschwärzt werden.", "First decide in the bar whether the marked items should be redacted."), ToastKind.Error, 6);
+                return;
+            }
+            _apply(Flatten());
+            _unsaved = false;
+            Close();
+        }
+
         protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
             CommitText();
+            if (_apply != null)
+            {
+                if (_unsaved && !App.Instance.SuppressPrompts)
+                {
+                    var take = MessageBox.Show(this, Lang.T("Änderungen in die Anleitung übernehmen?", "Apply your changes to the guide?"), "Glut", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Yes);
+                    if (take == MessageBoxResult.Cancel) e.Cancel = true;
+                    else if (take == MessageBoxResult.Yes) _apply(Flatten());
+                }
+                base.OnClosing(e);
+                return;
+            }
             if (_unsaved && !App.Instance.SuppressPrompts)
             {
                 var answer = MessageBox.Show(this, Lang.T("Deine Markierungen sind noch nicht gespeichert, kopiert oder gesendet.\n\nJetzt speichern?", "Your annotations have not been saved, copied or sent yet.\n\nSave them now?"),
@@ -1220,7 +1262,7 @@ namespace Glut.Views
         private void Copy()
         {
             var flat = Flatten();
-            App.Instance.SetLatest(flat, this);
+            Remember(flat);
             PrivateClipboard.SetImage(flat, false);
             _unsaved = false;
             Toast.Show(Lang.T("Kopiert", "Copied"), Lang.T("Screenshot liegt in der Zwischenablage.", "The screenshot is in the clipboard."), ToastKind.Success, 2.5);
@@ -1229,7 +1271,7 @@ namespace Glut.Views
         private void OnPin(object sender, RoutedEventArgs e)
         {
             var flat = Flatten();
-            App.Instance.SetLatest(flat, this);
+            Remember(flat);
             new PinWindow(flat).Show();
         }
 
@@ -1273,7 +1315,7 @@ namespace Glut.Views
             }
             var fmt = ImageFiles.FromPath(path);
             var flat = Flatten();
-            App.Instance.SetLatest(flat, this);
+            Remember(flat);
             File.WriteAllBytes(path, Img.Encode(flat, fmt, s.JpegQuality));
             _unsaved = false;
             DirtyMark.Visibility = Visibility.Collapsed;
@@ -1304,6 +1346,7 @@ namespace Glut.Views
 
         private async Task Send(int templateIndex)
         {
+            if (_apply != null) { Apply(); return; } // Strg+Eingabe
             if (HasOpenFindings)
             {
                 Toast.Show(Lang.T("Noch nicht gesendet", "Not sent yet"), Lang.T("Entscheide zuerst in der Leiste, ob die markierten Stellen geschwärzt werden.", "First decide in the bar whether the marked items should be redacted."), ToastKind.Error, 6);
@@ -1312,7 +1355,7 @@ namespace Glut.Views
             var templates = App.Instance.Settings.Templates;
             var prompt = templateIndex >= 0 && templateIndex < templates.Count ? templates[templateIndex].Text : null;
             var img = Flatten();
-            App.Instance.SetLatest(img, this);
+            Remember(img);
             IsEnabled = false;
             try
             {

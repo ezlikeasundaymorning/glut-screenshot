@@ -184,7 +184,8 @@ namespace Glut
         /// <summary>Beendet Glut. Offene Editoren und Textfenster mit ungesicherten Änderungen fragen vorher nach.</summary>
         private void Quit()
         {
-            foreach (var w in Windows.OfType<Window>().Where(w => w is EditorWindow or TextWindow).ToList())
+            if (_steps != null) { _steps.Finish(); return; } // nichts verlieren: erst die Anleitung zeigen
+            foreach (var w in Windows.OfType<Window>().Where(w => w is EditorWindow or TextWindow or GuideWindow).ToList())
             {
                 w.Close();
                 if (w.IsVisible) return; // „Abbrechen“ gewählt
@@ -355,6 +356,7 @@ namespace Glut
         public async Task RunAction(string action)
         {
             if (action == Actions.Scroll && _scroll != null) { _scroll.Finish(); return; } // zweites Mal drücken = fertig
+            if (action == Actions.Steps && _steps != null) { _steps.Finish(); return; }
             if (_busy) return; // läuft schon eine Aufnahme
             _busy = true;
             try
@@ -370,6 +372,7 @@ namespace Glut
                     case Actions.History: OpenHistory(); break;
                     case Actions.Pin: await CaptureRegionToPin(); break;
                     case Actions.Scroll: await CaptureScrolling(); break;
+                    case Actions.Steps: await RecordSteps(); break;
                     case Actions.Clipboard: OpenFromClipboard(); break;
                     default:
                         if (action.StartsWith("tpl:") && int.TryParse(action[4..], out var idx))
@@ -604,6 +607,27 @@ namespace Glut
                 Toast.Show(Lang.T("Nichts angefügt", "Nothing added"), Lang.T("Glut hat keinen gescrollten Inhalt erkannt und nur den sichtbaren Bereich aufgenommen.", "Glut did not detect any scrolled content and captured only the visible region."), ToastKind.Info, 7);
         }
 
+        private StepPanel _steps;
+
+        /// <summary>Jeder Klick wird ein Bild. Danach öffnet sich die Anleitung zum Bearbeiten.</summary>
+        private async Task RecordSteps()
+        {
+            Toast.HideCurrent();
+            _steps = new StepPanel(new StepRecorder());
+            List<GuideStep> steps;
+            try { steps = await _steps.RunAsync(); }
+            finally { _steps = null; }
+            if (steps == null) return;
+            if (steps.Count == 0)
+            {
+                Toast.Show(Lang.T("Keine Schritte", "No steps"), Lang.T("Es wurde kein Klick aufgenommen. Klicks in Programmen, die als Administrator laufen, sieht Glut nicht.", "No click was recorded. Glut cannot see clicks in apps that run as administrator."), ToastKind.Info, 7);
+                return;
+            }
+            var guide = new GuideWindow(steps);
+            guide.Show();
+            guide.Activate();
+        }
+
         private static void OpenFromClipboard()
         {
             var img = ImageImport.FromClipboard();
@@ -798,10 +822,10 @@ namespace Glut
                         : Lang.T("Die Bilder stehen im Eingabefeld. Mit Eingabe abschicken.", "The images are in the input field. Press Enter to submit."), ToastKind.Success);
                     break;
                 case SendResult.OpenedInBrowser when n > 1:
-                    Toast.Show(Lang.T($"{ai.Name} wird geöffnet", $"Opening {ai.Name}"), Lang.T("Sobald die Seite geladen ist, sende die Bilder im Verlauf noch einmal.", "Once the page has loaded, send the images from the history again."), ToastKind.Info, 9);
+                    Toast.Show(Lang.T($"{ai.Name} wird geöffnet", $"Opening {ai.Name}"), Lang.T("Sobald die Seite geladen ist, sende die Bilder noch einmal.", "Once the page has loaded, send the images again."), ToastKind.Info, 9);
                     break;
                 case SendResult.NotFound when n > 1:
-                    Toast.Show(Lang.T($"{ai.Name} nicht gefunden", $"{ai.Name} not found"), Lang.T($"Öffne {ai.Name} und sende die Bilder im Verlauf noch einmal.", $"Open {ai.Name}, then send the images from the history again."), ToastKind.Error, 8);
+                    Toast.Show(Lang.T($"{ai.Name} nicht gefunden", $"{ai.Name} not found"), Lang.T($"Öffne {ai.Name} und sende die Bilder dann noch einmal.", $"Open {ai.Name}, then send the images again."), ToastKind.Error, 8);
                     break;
                 case SendResult.CouldNotFocus when n > 1:
                     Toast.Show(Lang.T($"{ai.Name} nicht im Vordergrund", $"{ai.Name} is not in the foreground"), Lang.T("Windows hat den Fensterwechsel blockiert. Es wurde nichts gesendet, versuch es noch einmal.", "Windows blocked switching windows. Nothing was sent, please try again."), ToastKind.Error, 8);
