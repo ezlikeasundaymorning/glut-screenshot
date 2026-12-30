@@ -1,6 +1,6 @@
 # Changelog / Änderungen
 
-## 1.10.1
+## 1.10.1 (2026-12-30)
 
 ### Improved / Verbessert
 - **EN:** Dragging out is easier: click "Drag", and a symbol on the image shows that it is ready. Then grab the image itself and drag it into another app. A small preview follows the mouse. Holding the button down and dragging still works.
