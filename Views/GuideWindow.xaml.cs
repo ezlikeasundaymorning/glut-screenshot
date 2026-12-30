@@ -70,7 +70,6 @@ namespace Glut.Views
             SourceInitialized += (_, _) => Native.UseDarkTitleBar(new WindowInteropHelper(this).Handle);
             PreviewKeyDown += OnKey;
             Activated += (_, _) => UpdateButtons(); // die gewählte KI kann sich inzwischen geändert haben
-            TitleBox.Text = Lang.T($"Anleitung vom {DateTime.Now:dd.MM.yyyy}", $"Guide {DateTime.Now:yyyy-MM-dd}");
             foreach (var s in steps)
             {
                 s.ShowClick &= App.Instance.Settings.GuideShowClicks;
@@ -78,6 +77,7 @@ namespace Glut.Views
                 view.Edited = OnEdited;
                 _steps.Add(view);
             }
+            TitleBox.Text = FileNames.GuideTitle(_steps.Select(v => v.Step.App), DateTime.Now);
             List.ItemsSource = _steps;
             Renumber();
             ThumbsReady = LoadThumbs(_steps.ToList());
@@ -230,11 +230,12 @@ namespace Glut.Views
             try
             {
                 Directory.CreateDirectory(s.SaveFolder);
-                var bad = Path.GetInvalidFileNameChars();
                 var dlg = new Microsoft.Win32.SaveFileDialog
                 {
                     InitialDirectory = s.SaveFolder,
-                    FileName = new string(GuideTitle.Select(c => bad.Contains(c) ? '-' : c).Take(100).ToArray()).TrimEnd('.', ' '),
+                    // Immer ein freier Name, auch beim zweiten Speichern: überschrieben wird nur, was der Nutzer selbst auswählt
+                    // Mit Endung, sonst hält Windows den Rest nach einem Punkt im Titel für eine
+                    FileName = FileNames.ForGuide(s.SaveFolder, GuideTitle) + ".pdf",
                     DefaultExt = "pdf",
                     Filter = Lang.T("PDF-Dokument|*.pdf|Webseite (eine HTML-Datei)|*.html", "PDF document|*.pdf|Web page (a single HTML file)|*.html")
                 };

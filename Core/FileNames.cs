@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -45,6 +46,23 @@ namespace Glut.Core
 
         /// <summary>Dateiname nach den Einstellungen, mit der nächsten freien Nummer im Speicherordner.</summary>
         public static string For(AppSettings s, DateTime at) => Build(s.FileNamePattern, at, s.Format, name => File.Exists(Path.Combine(s.SaveFolder, name)));
+
+        /// <summary>Titelvorschlag für eine Anleitung: die häufigsten Programme und der Zeitpunkt, damit jede einen eigenen Namen hat.</summary>
+        public static string GuideTitle(IEnumerable<string> apps, DateTime at)
+        {
+            var names = string.Join(", ", apps.Where(a => !string.IsNullOrWhiteSpace(a)).GroupBy(a => a).OrderByDescending(g => g.Count()).Take(2).Select(g => g.Key.Length > 30 ? g.Key[..30].Trim() : g.Key));
+            if (names.Length > 0) names += " ";
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            return Lang.T($"Anleitung {names}vom {at.ToString("dd.MM.yyyy, HH:mm", inv)}", $"Guide {names}{at.ToString("yyyy-MM-dd, HH:mm", inv)}");
+        }
+
+        /// <summary>Dateiname ohne Endung für eine Anleitung, den es im Ordner weder als PDF noch als HTML gibt.</summary>
+        public static string ForGuide(string folder, string title)
+        {
+            string name = Safe(title), free = name;
+            for (int i = 2; new[] { ".pdf", ".html" }.Any(e => File.Exists(Path.Combine(folder, free + e))); i++) free = $"{name}_{i}";
+            return free;
+        }
 
         /// <summary>Ersetzt, was Windows in Dateinamen nicht erlaubt. Ordner lassen sich so auch nicht angeben.</summary>
         private static string Safe(string name)

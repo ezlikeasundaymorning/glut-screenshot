@@ -125,7 +125,7 @@ des angeklickten Fensters, der orange eingekreisten Stelle und einem Textvorschl
 
 Im Anleitungsfenster änderst du Titel und Texte, verschiebst oder löschst Schritte und bearbeitest Bilder. Verdecken die orangefarbenen Kreise etwas, blende sie aus:
 „Klicks ausblenden“ neben dem Titel für alle Schritte, „Klick ausblenden“ für einen einzelnen. Danach:
-- **Speichern** als PDF oder als eine einzelne HTML-Datei mit den Bildern darin.
+- **Speichern** als PDF oder als eine einzelne HTML-Datei mit den Bildern darin. Der vorgeschlagene Dateiname kommt vom Titel und ist immer neu, ältere Anleitungen bleiben also erhalten.
 - **An die KI senden**, z. B. um daraus eine ausformulierte Anleitung zu machen. Bis zu 8 Schritte gehen als einzelne Bilder, bis zu 32 in Sammelbildern.
 
 **Datenschutz:** Glut zeichnet nur Mausklicks auf, keine Tasten. Die Bilder zeigen aber alles, was auf dem Bildschirm steht, auch getippten Text. Für die Beschreibungen

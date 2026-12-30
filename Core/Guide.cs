@@ -21,6 +21,8 @@ namespace Glut.Core
         public bool ShowClick { get; set; } = true;
         public bool IsMarked => Click != null && ShowClick;
         public string Text { get; set; } = "";
+        /// <summary>Angeklicktes Programm, für den Titelvorschlag.</summary>
+        public string App { get; set; } = "";
 
         /// <summary>Das Bild ohne Klick-Markierung.</summary>
         public BitmapSource Load() => Decode(Png);

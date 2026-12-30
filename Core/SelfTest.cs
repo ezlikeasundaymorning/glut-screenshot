@@ -1508,6 +1508,7 @@ namespace Glut.Core
                 Check("Schritte: Name des Knopfs und des Felds, nie der Inhalt",
                     steps.Count == 4 && steps[0].Text.StartsWith("Klick auf „Testknopf“") && steps[1].Text.StartsWith("Klick in das Feld „Kundenname“") && steps[2].Text.StartsWith("Rechtsklick auf „Testknopf“") && steps[3].Text.StartsWith("Doppelklick in das Feld")
                     && steps.All(s => !s.Text.Contains("geheim")), string.Join(" | ", steps.Select(s => s.Text)));
+                Check("Schritte: Programm für den Titel gemerkt", steps.All(s => s.App.Length > 0), string.Join(" | ", steps.Select(s => s.App)));
                 Check("Schritte: ein Klick wartet nur kurz", slowest < 400, $"höchstens {slowest} ms");
                 var bounds = ScreenCapture.WindowBounds(hwnd).Value;
                 var image = steps[0].Load();
@@ -1538,7 +1539,14 @@ namespace Glut.Core
             var marked = GuideStep.Decode(Step(1, plain).MarkedPng());
             Check("Anleitung: Klickstelle eingekreist, Rest unverändert", PixelAt(marked, 384, 40) != Colors.White && PixelAt(marked, 400, 40) == PixelAt(GuideStep.Decode(plain), 400, 40) && marked.PixelWidth == 760
                 && SamePixels(Img.Crop(marked, new Int32Rect(0, 0, 330, 80)), Img.Crop(GuideStep.Decode(plain), new Int32Rect(0, 0, 330, 80))));
+            bool clicksWas = App.Instance.Settings.GuideShowClicks; // nicht von der Wahl des Nutzers abhängen
+            App.Instance.Settings.GuideShowClicks = false;
+            var hidden = new GuideWindow(new[] { Step(1, plain) }) { ShowActivated = false };
+            Check("Anleitung: gemerkte Wahl „Klicks ausblenden“ gilt für neue Aufnahmen", !hidden.Steps[0].Step.IsMarked && hidden.Steps[0].HasClick);
+            hidden.Close();
+            App.Instance.Settings.GuideShowClicks = true;
             var guide = new GuideWindow(Enumerable.Range(1, 3).Select(i => Step(i, plain))) { ShowActivated = false };
+            App.Instance.Settings.GuideShowClicks = clicksWas;
             guide.Show();
             await guide.ThumbsReady;
             await Task.Delay(200);
@@ -1588,6 +1596,18 @@ namespace Glut.Core
             await guide.ThumbsReady;
             Check("Anleitung: Bild im Editor geändert und übernommen", !editor.IsVisible && PixelAt(guide.Steps[0].Step.Load(), 50, 20) == Colors.Black && guide.Steps[0].Step.Click == new Point(400, 40));
             Check("Anleitung: Bilder kommen nicht in den Verlauf", App.Instance.History.Shots.Count == historyBefore);
+
+            // Dateinamen: jede Anleitung bekommt einen eigenen
+            var at = new DateTime(2026, 12, 30, 15, 51, 0);
+            var title = FileNames.GuideTitle(new[] { "Paint", "Brave", "", "Brave", "Editor" }, at);
+            Check("Anleitung: Titel nennt Programme und Uhrzeit", title == "Anleitung Brave, Paint vom 30.12.2026, 15:51" && FileNames.GuideTitle(new[] { "" }, at) == "Anleitung vom 30.12.2026, 15:51", title);
+            var names = Directory.CreateDirectory(Path.Combine(outDir, "namen")).FullName;
+            foreach (var old in Directory.GetFiles(names)) File.Delete(old);
+            var free = FileNames.ForGuide(names, title);
+            File.WriteAllText(Path.Combine(names, free + ".pdf"), "");
+            var second = FileNames.ForGuide(names, title);
+            File.WriteAllText(Path.Combine(names, second + ".html"), "");
+            Check("Anleitung: vorhandene PDF- und HTML-Dateien werden nicht vorgeschlagen", free == "Anleitung Brave, Paint vom 30.12.2026, 15-51" && second == free + "_2" && FileNames.ForGuide(names, title) == free + "_3", $"{free} | {second}");
 
             // Dateien
             var htmlPath = Path.Combine(outDir, "anleitung.html");

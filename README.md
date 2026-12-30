@@ -126,7 +126,7 @@ of the clicked window, the spot circled in orange, and a suggested description. 
 
 In the guide window you change the title and texts, move or delete steps and edit images. If the orange circles cover something, hide them:
 "Hide clicks" next to the title for all steps, "Hide click" for a single one. Then:
-- **Save** as a PDF or as a single HTML file with the images inside.
+- **Save** as a PDF or as a single HTML file with the images inside. The suggested file name comes from the title and is always a new one, so older guides are kept.
 - **Send to your AI**, e.g. to have it write a polished guide. Up to 8 steps go as single images, up to 32 grouped.
 
 **Privacy:** Glut records mouse clicks only, no keys. But the images show whatever is on screen, including text you typed. For the descriptions

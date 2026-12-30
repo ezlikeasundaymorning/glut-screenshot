@@ -173,7 +173,7 @@ namespace Glut.Core
             public GuideStep Step = new();
             public ClickTarget Target = new("");
             public bool Right, Twice;
-            public void Describe() => Step.Text = Target.Sentence(Right, Twice);
+            public void Describe() => (Step.Text, Step.App) = (Target.Sentence(Right, Twice), Target.App);
         }
 
         /// <summary>Nur im UI-Thread lesen und ändern.</summary>

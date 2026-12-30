@@ -1,5 +1,11 @@
 # Changelog / Änderungen
 
+## 2.0.2
+
+### Improved / Verbessert
+- **EN:** Every guide now gets its own title with the recorded apps and the time, e.g. "Guide Paint 2026-12-30, 15:51". When saving, Glut always suggests a file name that does not exist yet, so an older guide is not overwritten by accident.
+- **DE:** Jede Anleitung bekommt jetzt einen eigenen Titel mit den aufgenommenen Programmen und der Uhrzeit, z. B. „Anleitung Paint vom 30.12.2026, 15:51“. Beim Speichern schlägt Glut immer einen Dateinamen vor, den es noch nicht gibt. So überschreibst du keine ältere Anleitung aus Versehen.
+
 ## 2.0.1 (2026-12-30)
 
 ### Improved / Verbessert
