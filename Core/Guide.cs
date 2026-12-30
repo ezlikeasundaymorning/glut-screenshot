@@ -15,8 +15,11 @@ namespace Glut.Core
     public sealed class GuideStep
     {
         public byte[] Png { get; set; } = Array.Empty<byte>();
-        /// <summary>Klickstelle in Bildpixeln; null = keine Markierung (oder sie ist schon Teil des Bildes).</summary>
+        /// <summary>Klickstelle in Bildpixeln; null = nicht (mehr) im Bild.</summary>
         public Point? Click { get; set; }
+        /// <summary>Soll die Klickstelle eingekreist werden?</summary>
+        public bool ShowClick { get; set; } = true;
+        public bool IsMarked => Click != null && ShowClick;
         public string Text { get; set; } = "";
 
         /// <summary>Das Bild ohne Klick-Markierung.</summary>
@@ -37,15 +40,13 @@ namespace Glut.Core
         /// <summary>Das Bild mit eingekreister Klickstelle. Geht auch außerhalb des UI-Threads.</summary>
         public byte[] MarkedPng()
         {
-            if (Click is not { } at) return Png;
+            if (!ShowClick || Click is not { } at) return Png;
             using var bmp = SKBitmap.Decode(Png);
             using (var canvas = new SKCanvas(bmp))
             {
                 float r = Math.Clamp(Math.Min(bmp.Width, bmp.Height) / 32f, 16, 36), x = (float)at.X, y = (float)at.Y;
-                using var fill = new SKPaint { IsAntialias = true, Color = new SKColor(0xF2, 0x8C, 0x28, 0x38) };
                 using var edge = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = r / 3, Color = SKColors.White };
                 using var ring = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = r / 5.5f, Color = new SKColor(0xF2, 0x6A, 0x00) };
-                canvas.DrawCircle(x, y, r, fill);
                 canvas.DrawCircle(x, y, r, edge); // weißer Rand: auch auf orangefarbenem Grund zu sehen
                 canvas.DrawCircle(x, y, r, ring);
             }
@@ -240,8 +241,9 @@ namespace Glut.Core
             sb.AppendLine().AppendLine(title);
             for (int i = 0; i < steps.Count; i++) sb.AppendLine($"{i + 1}. {steps[i].Text.Trim()}");
             sb.AppendLine().Append(steps.Count <= MaxImages
-                ? Lang.T("Die Bilder zeigen die Schritte in dieser Reihenfolge, der Klick ist orange eingekreist.", "The images show the steps in this order, the click is circled in orange.")
-                : Lang.T("Über jedem Screenshot steht die Schrittnummer, der Klick ist orange eingekreist.", "The step number is above each screenshot, the click is circled in orange."));
+                ? Lang.T("Die Bilder zeigen die Schritte in dieser Reihenfolge.", "The images show the steps in this order.")
+                : Lang.T("Über jedem Screenshot steht die Schrittnummer.", "The step number is above each screenshot."));
+            if (steps.Any(s => s.IsMarked)) sb.Append(Lang.T(" Ein orangefarbener Kreis zeigt die Klickstelle.", " The orange circle marks the click."));
             return sb.ToString();
         }
     }

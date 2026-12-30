@@ -123,7 +123,8 @@ An eine KI geht ein sehr langes Bild in bis zu acht Abschnitten, sonst wäre der
 Macht aus deinen Klicks eine bebilderte Anleitung. Im Tray-Menü starten, dann arbeitest du wie gewohnt: Jeder Links- oder Rechtsklick wird ein Schritt mit einem Bild
 des angeklickten Fensters, der orange eingekreisten Stelle und einem Textvorschlag. „Fertig“ (oder der Hotkey noch einmal) öffnet die Anleitung. Höchstens 100 Schritte.
 
-Im Anleitungsfenster änderst du Titel und Texte, verschiebst oder löschst Schritte und bearbeitest Bilder. Danach:
+Im Anleitungsfenster änderst du Titel und Texte, verschiebst oder löschst Schritte und bearbeitest Bilder. Verdecken die orangefarbenen Kreise etwas, blende sie aus:
+„Klicks ausblenden“ neben dem Titel für alle Schritte, „Klick ausblenden“ für einen einzelnen. Danach:
 - **Speichern** als PDF oder als eine einzelne HTML-Datei mit den Bildern darin.
 - **An die KI senden**, z. B. um daraus eine ausformulierte Anleitung zu machen. Bis zu 8 Schritte gehen als einzelne Bilder, bis zu 32 in Sammelbildern.
 

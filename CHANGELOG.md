@@ -1,5 +1,13 @@
 # Changelog / Änderungen
 
+## 2.0.1
+
+### Improved / Verbessert
+- **EN:** Guides: hide the orange click circles, in all steps ("Hide clicks") or in a single one ("Hide click"), and bring them back at any time. Glut remembers your choice for all steps for the next recording.
+- **EN:** The circle is now just a ring, so the text inside stays readable. When you edit a step image, the circle no longer becomes part of the image.
+- **DE:** Anleitungen: Die orangefarbenen Klick-Kreise lassen sich ausblenden, in allen Schritten („Klicks ausblenden“) oder in einem einzelnen („Klick ausblenden“), und jederzeit wieder zeigen. Die Wahl für alle Schritte merkt sich Glut für die nächste Aufnahme.
+- **DE:** Der Kreis ist jetzt nur noch ein Ring, der Text darin bleibt lesbar. Beim Bearbeiten eines Schrittbilds wird der Kreis nicht mehr Teil des Bildes.
+
 ## 2.0.0 (2026-12-30)
 
 ### New / Neu

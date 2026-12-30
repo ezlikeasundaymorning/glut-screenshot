@@ -124,7 +124,8 @@ A very long image goes to an AI in up to eight sections; otherwise the text woul
 Turns your clicks into an illustrated guide. Start it from the tray menu, then work as usual: every left or right click becomes one step with an image
 of the clicked window, the spot circled in orange, and a suggested description. "Done" (or the hotkey again) opens the guide. 100 steps at most.
 
-In the guide window you change the title and texts, move or delete steps and edit images. Then:
+In the guide window you change the title and texts, move or delete steps and edit images. If the orange circles cover something, hide them:
+"Hide clicks" next to the title for all steps, "Hide click" for a single one. Then:
 - **Save** as a PDF or as a single HTML file with the images inside.
 - **Send to your AI**, e.g. to have it write a polished guide. Up to 8 steps go as single images, up to 32 grouped.
 

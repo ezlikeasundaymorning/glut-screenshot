@@ -1536,7 +1536,7 @@ namespace Glut.Core
             var plain = Img.Encode(Img.Crop(sample, new Int32Rect(0, 200, 760, 80)), "png"); // ohne sensible Daten
             GuideStep Step(int i, byte[] img) => new() { Png = img, Click = new Point(400, 40), Text = $"Klick auf „Knopf {i}“ <b>" };
             var marked = GuideStep.Decode(Step(1, plain).MarkedPng());
-            Check("Anleitung: Klickstelle eingekreist, Rest unverändert", PixelAt(marked, 400, 40) != Colors.White && marked.PixelWidth == 760
+            Check("Anleitung: Klickstelle eingekreist, Rest unverändert", PixelAt(marked, 384, 40) != Colors.White && PixelAt(marked, 400, 40) == PixelAt(GuideStep.Decode(plain), 400, 40) && marked.PixelWidth == 760
                 && SamePixels(Img.Crop(marked, new Int32Rect(0, 0, 330, 80)), Img.Crop(GuideStep.Decode(plain), new Int32Rect(0, 0, 330, 80))));
             var guide = new GuideWindow(Enumerable.Range(1, 3).Select(i => Step(i, plain))) { ShowActivated = false };
             guide.Show();
@@ -1551,13 +1551,42 @@ namespace Glut.Core
             guide.Restore();
             Check("Anleitung: verschieben, löschen, zurückholen", order == "132" && renumbered && string.Concat(guide.Steps.Select(s => s.Text[17])) == "132", order);
 
+            bool IsPlain(GuideStep s) => SamePixels(GuideStep.Decode(s.MarkedPng()), s.Load());
+            guide.ShowClicks(false, new[] { guide.Steps[1] });
+            bool one = IsPlain(guide.Steps[1].Step) && !IsPlain(guide.Steps[0].Step) && guide.Steps[1].ClickLabel == "Klick zeigen" && (string)((Button)guide.FindName("BtnClicks")).Content == "Klicks ausblenden";
+            guide.ShowClicks(false, guide.Steps);
+            await guide.ThumbsReady;
+            await Task.Delay(100);
+            SaveWindow(guide, Path.Combine(outDir, "anleitung_ohne_klicks.png"));
+            Check("Anleitung: Klicks ausblenden, einzeln und alle", one && guide.Steps.All(v => IsPlain(v.Step)) && (string)((Button)guide.FindName("BtnClicks")).Content == "Klicks zeigen"
+                && !Guide.ToPrompt("T", guide.Steps.Select(v => v.Step).ToList(), null).Contains("Kreis"));
+            guide.ShowClicks(true, guide.Steps);
+            Check("Anleitung: Klicks wieder zeigen", guide.Steps.All(v => !IsPlain(v.Step)) && Guide.ToPrompt("T", guide.Steps.Select(v => v.Step).ToList(), null).Contains("Kreis"));
+
+            // Die Klickstelle wandert beim Bearbeiten mit
+            Point? moved = null;
+            var tracker = new EditorWindow(GuideStep.Decode(png), click: new Point(400, 100), apply: (_, p) => moved = p) { ShowActivated = false };
+            tracker.Show();
+            tracker.CropTo(new Int32Rect(100, 20, 600, 240));
+            tracker.Draw("cut", true, new Point(300, 10), new Point(300, 50));
+            tracker.ScaleToWidth(300);
+            tracker.Apply();
+            Check("Anleitung: Klickstelle stimmt nach Zuschneiden, Herausschneiden, Verkleinern", moved is { } m && Math.Abs(m.X - 150) <= 1 && Math.Abs(m.Y - 20) <= 1, $"{moved}");
+            tracker = new EditorWindow(GuideStep.Decode(png), click: new Point(400, 100), apply: (_, p) => moved = p) { ShowActivated = false };
+            tracker.Show();
+            tracker.CropTo(new Int32Rect(0, 0, 200, 200));
+            tracker.Undo();
+            tracker.Redo();
+            tracker.Apply();
+            Check("Anleitung: weggeschnittene Klickstelle verschwindet", moved == null, $"{moved}");
+
             int historyBefore = App.Instance.History.Shots.Count;
             var editor = guide.Edit(guide.Steps[0]);
             await Task.Delay(300);
             editor.AddRedaction(new Rect(0, 0, 100, 40));
             editor.Apply();
             await guide.ThumbsReady;
-            Check("Anleitung: Bild im Editor geändert und übernommen", !editor.IsVisible && PixelAt(guide.Steps[0].Step.Load(), 50, 20) == Colors.Black && guide.Steps[0].Step.Click == null);
+            Check("Anleitung: Bild im Editor geändert und übernommen", !editor.IsVisible && PixelAt(guide.Steps[0].Step.Load(), 50, 20) == Colors.Black && guide.Steps[0].Step.Click == new Point(400, 40));
             Check("Anleitung: Bilder kommen nicht in den Verlauf", App.Instance.History.Shots.Count == historyBefore);
 
             // Dateien

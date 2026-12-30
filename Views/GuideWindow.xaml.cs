@@ -39,6 +39,11 @@ namespace Glut.Views
             set { if (Step.Text == value) return; Step.Text = value; Raise(nameof(Text)); Edited?.Invoke(); }
         }
 
+        public bool HasClick => Step.Click != null;
+        public string ClickLabel => Step.IsMarked ? Lang.T("Klick ausblenden", "Hide click") : Lang.T("Klick zeigen", "Show click");
+        internal int ThumbVersion;
+        internal void ClickChanged() { Raise(nameof(HasClick)); Raise(nameof(ClickLabel)); }
+
         internal void Place(int number, int count)
         {
             (_number, _count) = (number, count);
@@ -68,6 +73,7 @@ namespace Glut.Views
             TitleBox.Text = Lang.T($"Anleitung vom {DateTime.Now:dd.MM.yyyy}", $"Guide {DateTime.Now:yyyy-MM-dd}");
             foreach (var s in steps)
             {
+                s.ShowClick &= App.Instance.Settings.GuideShowClicks;
                 var view = new StepView(s);
                 view.Edited = OnEdited;
                 _steps.Add(view);
@@ -88,7 +94,12 @@ namespace Glut.Views
         {
             foreach (var v in views)
             {
-                try { v.Thumb = await Task.Run(() => GuideStep.Decode(v.Step.MarkedPng(), 600)); }
+                int version = ++v.ThumbVersion;
+                try
+                {
+                    var thumb = await Task.Run(() => GuideStep.Decode(v.Step.MarkedPng(), 600));
+                    if (version == v.ThumbVersion) v.Thumb = thumb; // sonst ist schon eine neuere unterwegs
+                }
                 catch (Exception ex) { Log.Error("Vorschau eines Schritts", ex); }
             }
         }
@@ -111,6 +122,8 @@ namespace Glut.Views
         {
             BtnSend.Content = Lang.T($"An {App.Instance.Ai.Name}", $"Send to {App.Instance.Ai.Name}");
             BtnSend.IsEnabled = BtnSendMenu.IsEnabled = BtnSave.IsEnabled = BtnCheck.IsEnabled = _steps.Count > 0;
+            BtnClicks.Content = AnyMarked ? Lang.T("Klicks ausblenden", "Hide clicks") : Lang.T("Klicks zeigen", "Show clicks");
+            BtnClicks.IsEnabled = _steps.Any(v => v.HasClick);
             BtnRestore.Visibility = _deleted.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             Status.Text = _steps.Count == 1 ? Lang.T("1 Schritt", "1 step") : Lang.T($"{_steps.Count} Schritte", $"{_steps.Count} steps");
         }
@@ -125,6 +138,31 @@ namespace Glut.Views
         private void OnRestore(object sender, RoutedEventArgs e) => Restore();
         private void OnEdit(object sender, RoutedEventArgs e) => Edit(Of(sender));
         private void OnImageClick(object sender, MouseButtonEventArgs e) => Edit(Of(sender));
+
+        private bool AnyMarked => _steps.Any(v => v.Step.IsMarked);
+
+        private void OnToggleClicks(object sender, RoutedEventArgs e)
+        {
+            bool show = !AnyMarked;
+            App.Instance.Settings.GuideShowClicks = show; // auch für die nächste Aufnahme
+            App.Instance.Settings.Save();
+            ShowClicks(show, _steps.Concat(_deleted.Select(d => d.View)).ToList());
+        }
+
+        private void OnToggleClick(object sender, RoutedEventArgs e)
+        {
+            var v = Of(sender);
+            ShowClicks(!v.Step.IsMarked, new[] { v });
+        }
+
+        /// <summary>Kreist die Klickstellen ein oder nicht. Die Bilder selbst bleiben unverändert, es geht also jederzeit zurück.</summary>
+        internal void ShowClicks(bool show, IReadOnlyList<StepView> views)
+        {
+            foreach (var v in views) { v.Step.ShowClick = show; v.ClickChanged(); }
+            UpdateButtons();
+            OnEdited();
+            ThumbsReady = LoadThumbs(views);
+        }
 
         internal void Move(StepView v, int by)
         {
@@ -157,7 +195,7 @@ namespace Glut.Views
             OnEdited();
         }
 
-        /// <summary>Öffnet das Bild im Editor. „Übernehmen“ bringt das Ergebnis samt Klick-Markierung zurück in den Schritt.</summary>
+        /// <summary>Öffnet das Bild im Editor. Der Kreis ist dort nicht zu sehen, seine Stelle wandert aber mit.</summary>
         internal EditorWindow Edit(StepView v)
         {
             if (_editors.TryGetValue(v, out var open))
@@ -166,10 +204,12 @@ namespace Glut.Views
                 open.Activate();
                 return open;
             }
-            var editor = new EditorWindow(GuideStep.Decode(v.Step.MarkedPng()), apply: img =>
+            var editor = new EditorWindow(v.Step.Load(), click: v.Step.Click, apply: (img, click) =>
             {
                 v.Step.Png = Img.Encode(img, "png");
-                v.Step.Click = null; // steckt jetzt im Bild
+                v.Step.Click = click;
+                v.ClickChanged();
+                UpdateButtons();
                 OnEdited();
                 ThumbsReady = LoadThumbs(new[] { v });
             });

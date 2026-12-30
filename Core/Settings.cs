@@ -144,6 +144,8 @@ namespace Glut.Core
         public DateTime? LastUpdateCheck { get; set; }
         /// <summary>Strichstärke im Editor: 0 = fein, 1 = mittel, 2 = kräftig.</summary>
         public int EditorSize { get; set; } = 1;
+        /// <summary>Kreist eine neue Anleitung die Klicks ein? Merkt sich die letzte Wahl für alle Schritte.</summary>
+        public bool GuideShowClicks { get; set; } = true;
         /// <summary>Zuletzt gewählte Farbe im Editor.</summary>
         public string EditorColor { get; set; } = "#F28C28";
         /// <summary>An welche KI „Senden“ geht (Id aus <see cref="AiTargets.Known"/> oder „custom“).</summary>

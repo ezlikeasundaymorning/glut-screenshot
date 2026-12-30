@@ -77,7 +77,8 @@ namespace Glut.Views
             Deselect();
             var flat = Flatten();
             int longest = Math.Max(flat.PixelWidth, flat.PixelHeight);
-            ReplaceBase(Img.FitWithin(flat, Math.Max(1, (int)Math.Round((double)longest * width / flat.PixelWidth))));
+            var small = Img.FitWithin(flat, Math.Max(1, (int)Math.Round((double)longest * width / flat.PixelWidth)));
+            ReplaceBase(small, p => new Point(p.X * small.PixelWidth / flat.PixelWidth, p.Y * small.PixelHeight / flat.PixelHeight));
         }
     }
 }

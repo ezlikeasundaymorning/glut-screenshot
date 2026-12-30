@@ -26,7 +26,8 @@ namespace Glut.Views
         private Brush _color;
         private int _size = 1;    // Strichstärke: 0 = fein, 1 = mittel, 2 = kräftig
         /// <summary>Stand des Editors: Bild plus Markierungen mit ihren Positionen (Verschieben ändert nur die Position).</summary>
-        private sealed record State(BitmapSource Base, List<(UIElement El, double X, double Y)> Elements);
+        private sealed record State(BitmapSource Base, List<(UIElement El, double X, double Y)> Elements, Point? Click);
+        private Point? _click; // Klickstelle eines Anleitungsschritts, im Editor nicht eingezeichnet
         private readonly Stack<State> _undo = new(), _redo = new();
 
         private FrameworkElement _selected; // im Werkzeug „verschieben“ angeklickte Markierung
@@ -63,9 +64,10 @@ namespace Glut.Views
             ["step"] = Lang.T("schritt", "step"), ["move"] = Lang.T("verschieben", "move"), ["drag"] = Lang.T("bereit zum ziehen", "ready to drag")
         };
 
-        public EditorWindow(BitmapSource image, List<SensitiveHit> sensitive = null, int? reviewTemplateIndex = null, Action<BitmapSource> apply = null)
+        public EditorWindow(BitmapSource image, List<SensitiveHit> sensitive = null, int? reviewTemplateIndex = null, Action<BitmapSource, Point?> apply = null, Point? click = null)
         {
             _apply = apply;
+            _click = click;
             InitializeComponent();
             Icon = AppIcon.WindowIcon;
             var ai = App.Instance.Ai;
@@ -202,7 +204,7 @@ namespace Glut.Views
         internal bool HasUnsavedChanges => _unsaved;
 
         /// <summary>Gesetzt, wenn das Bild zu einer Anleitung gehört: „Übernehmen“ gibt es dorthin zurück.</summary>
-        private readonly Action<BitmapSource> _apply;
+        private readonly Action<BitmapSource, Point?> _apply;
 
         /// <summary>Bilder einer Anleitung kommen nicht in den Verlauf, sonst könnte Claude sie abrufen.</summary>
         private void Remember(BitmapSource img)
@@ -219,7 +221,7 @@ namespace Glut.Views
                 Toast.Show(Lang.T("Noch nicht übernommen", "Not applied yet"), Lang.T("Entscheide zuerst in der Leiste, ob die markierten Stellen geschwärzt werden.", "First decide in the bar whether the marked items should be redacted."), ToastKind.Error, 6);
                 return;
             }
-            _apply(Flatten());
+            _apply(Flatten(), _click);
             _unsaved = false;
             Close();
         }
@@ -233,7 +235,7 @@ namespace Glut.Views
                 {
                     var take = MessageBox.Show(this, Lang.T("Änderungen in die Anleitung übernehmen?", "Apply your changes to the guide?"), "Glut", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Yes);
                     if (take == MessageBoxResult.Cancel) e.Cancel = true;
-                    else if (take == MessageBoxResult.Yes) _apply(Flatten());
+                    else if (take == MessageBoxResult.Yes) _apply(Flatten(), _click);
                 }
                 base.OnClosing(e);
                 return;
@@ -271,7 +273,7 @@ namespace Glut.Views
         private IEnumerable<UIElement> Annotations() =>
             Board.Children.OfType<UIElement>().Where(e => e != BaseImage && e != _dim && e != _preview && e != _selFrame && !_grips.Contains(e) && !(e is FrameworkElement fe && SuggestTag.Equals(fe.Tag)));
 
-        private State Current() => new(_base, Annotations().Select(e => (e, Canvas.GetLeft(e), Canvas.GetTop(e))).ToList());
+        private State Current() => new(_base, Annotations().Select(e => (e, Canvas.GetLeft(e), Canvas.GetTop(e))).ToList(), _click);
 
         private void PushUndo()
         {
@@ -285,6 +287,7 @@ namespace Glut.Views
             Deselect();
             foreach (var el in Annotations().ToList()) Board.Children.Remove(el);
             if (s.Base != _base) { SetBase(s.Base); ClearSuggestions(); }
+            _click = s.Click;
             foreach (var (el, x, y) in s.Elements)
             {
                 Canvas.SetLeft(el, x); Canvas.SetTop(el, y);
@@ -557,17 +560,20 @@ namespace Glut.Views
 
         internal void CropTo(Int32Rect ir)
         {
-            ReplaceBase(Img.Crop(Flatten(), ir));
+            ir = Img.Clamp(_base, ir);
+            ReplaceBase(Img.Crop(Flatten(), ir), p => new Point(p.X - ir.X, p.Y - ir.Y));
         }
 
         /// <summary>Neues Grundbild, in dem alle Markierungen schon enthalten sind.</summary>
-        private void ReplaceBase(BitmapSource img)
+        /// <param name="moved">Wohin eine Stelle des alten Bildes kommt; null = sie ist weg.</param>
+        private void ReplaceBase(BitmapSource img, Func<Point, Point?> moved)
         {
             PushUndo();
             foreach (var el in Annotations().ToList()) Board.Children.Remove(el);
             if (HasOpenFindings) _checked = false; // die Vorschläge verschwinden, die Daten im Bild nicht
             ClearSuggestions();
             SetBase(img);
+            _click = _click is { } c && moved(c) is { } to && new Rect(0, 0, img.PixelWidth, img.PixelHeight).Contains(to) ? to : null;
             FitZoom();
             MarkDirty();
         }

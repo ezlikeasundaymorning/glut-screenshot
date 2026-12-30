@@ -31,7 +31,14 @@ namespace Glut.Views
                 Toast.Show(Lang.T("Nicht herausgeschnitten", "Not cut out"), Lang.T("Vom Bild bliebe fast nichts übrig. Zieh über einen kleineren Streifen.", "Almost nothing would be left of the image. Drag across a smaller strip."), ToastKind.Error, 5);
                 return false;
             }
-            ReplaceBase(joined);
+            double from = rows ? Math.Max(0, (int)band.Top) : Math.Max(0, (int)band.Left), end = Math.Ceiling(rows ? band.Bottom : band.Right);
+            ReplaceBase(joined, p =>
+            {
+                double at = rows ? p.Y : p.X;
+                if (at >= from && at < end) return null; // die Klickstelle wurde mit herausgeschnitten
+                if (at < from) return p;
+                return rows ? new Point(p.X, p.Y - (end - from)) : new Point(p.X - (end - from), p.Y);
+            });
             return true;
         }
 
