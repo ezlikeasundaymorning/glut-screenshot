@@ -1,6 +1,6 @@
 # Changelog / Änderungen
 
-## 1.10.0
+## 1.10.0 (2026-12-30)
 
 ### New / Neu
 - **EN:** Drag out: hold the "Drag" button in the editor, or a screenshot in the history, and drop the image into an email, a chat or a folder. In the history all selected screenshots go along.
