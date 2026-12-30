@@ -1,6 +1,6 @@
 # Changelog / Änderungen
 
-## 2.0.1
+## 2.0.1 (2026-12-30)
 
 ### Improved / Verbessert
 - **EN:** Guides: hide the orange click circles, in all steps ("Hide clicks") or in a single one ("Hide click"), and bring them back at any time. Glut remembers your choice for all steps for the next recording.
