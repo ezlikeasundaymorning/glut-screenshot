@@ -59,7 +59,7 @@ namespace Glut.Views
         private static Dictionary<string, string> ToolNames => new()
         {
             ["arrow"] = Lang.T("pfeil", "arrow"), ["rect"] = Lang.T("rechteck", "rectangle"), ["ellipse"] = Lang.T("kreis", "ellipse"), ["line"] = Lang.T("linie", "line"), ["pen"] = Lang.T("freihand", "pen"), ["text"] = "text", ["marker"] = Lang.T("marker", "highlight"), ["spot"] = Lang.T("hervorheben", "spotlight"),
-            ["pixel"] = Lang.T("verpixeln", "pixelate"), ["black"] = Lang.T("schwärzen", "redact"), ["crop"] = Lang.T("zuschneiden", "crop"),
+            ["pixel"] = Lang.T("verpixeln", "pixelate"), ["black"] = Lang.T("schwärzen", "redact"), ["crop"] = Lang.T("zuschneiden", "crop"), ["cut"] = Lang.T("herausschneiden", "cut out"),
             ["step"] = Lang.T("schritt", "step"), ["move"] = Lang.T("verschieben", "move")
         };
 
@@ -384,7 +384,7 @@ namespace Glut.Views
 
         private Point Snap(Point a, Point p, string tool, bool shift)
         {
-            if (!shift) return p;
+            if (!shift || tool == "cut") return p;
             var v = p - a;
             double sx = v.X < 0 ? -1 : 1, sy = v.Y < 0 ? -1 : 1;
             double roomX = sx < 0 ? a.X : Board.Width - a.X, roomY = sy < 0 ? a.Y : Board.Height - a.Y;
@@ -428,12 +428,13 @@ namespace Glut.Views
                 SetLine(path, new LineMark(_tool == "arrow", _dragStart.Value, p));
                 Canvas.SetLeft(path, 0); Canvas.SetTop(path, 0);
             }
-            else Place(_preview, RectOf(_dragStart.Value, p));
+            else Place(_preview, _tool == "cut" ? CutBand(_dragStart.Value, p) : RectOf(_dragStart.Value, p));
         }
 
         private void OnBoardUp(object sender, MouseButtonEventArgs e)
         {
             if (_dragStart == null) return;
+            _cutSeam = !ShiftHeld;
             FinishDrag(Snap(Clamp(e.GetPosition(Board)), ShiftHeld));
         }
 
@@ -453,6 +454,7 @@ namespace Glut.Views
             {
                 "arrow" or "line" => (end - start).Length < 6,
                 "pen" => _penLine.Points.Count < 3,
+                "cut" => Math.Max(r.Width, r.Height) < 4,
                 _ => r.Width < 4 || r.Height < 4
             };
             if (tooSmall) return;
@@ -462,6 +464,10 @@ namespace Glut.Views
             {
                 case "crop":
                     CropTo(ir);
+                    break;
+
+                case "cut":
+                    if (!CutOut(start, end)) return;
                     break;
 
                 case "pixel":
@@ -488,6 +494,7 @@ namespace Glut.Views
             SelectTool(tool);
             StartShape(points[0]);
             foreach (var p in points.Skip(1)) UpdatePreview(Snap(p, shift));
+            _cutSeam = !shift;
             FinishDrag(Snap(points[^1], shift));
         }
 
@@ -1230,15 +1237,13 @@ namespace Glut.Views
             var dlg = new Microsoft.Win32.SaveFileDialog
             {
                 InitialDirectory = s.SaveFolder,
-                FileName = DefaultFileName(s.Format),
-                Filter = Lang.T("PNG-Bild|*.png|JPG-Bild|*.jpg", "PNG image|*.png|JPG image|*.jpg"),
-                FilterIndex = s.Format == "jpg" ? 2 : 1
+                FileName = FileNames.For(s, _created),
+                DefaultExt = s.Format,
+                Filter = Lang.T("PNG-Bild|*.png|JPG-Bild|*.jpg|WebP-Bild|*.webp|PDF-Dokument|*.pdf", "PNG image|*.png|JPG image|*.jpg|WebP image|*.webp|PDF document|*.pdf"),
+                FilterIndex = Array.IndexOf(ImageFiles.Formats, ImageFiles.Clean(s.Format)) + 1
             };
             if (dlg.ShowDialog(this) == true) Save(dlg.FileName);
         }
-
-        private string DefaultFileName(string format) => FileName(_created, format);
-        internal static string FileName(DateTime at, string format) => $"Glut_{at:yyyy-MM-dd_HH-mm-ss}.{format}";
 
         private string _savedPath; // automatisch vergebener Name; nochmal speichern aktualisiert dieselbe Datei
 
@@ -1259,9 +1264,9 @@ namespace Glut.Views
             if (path == null)
             {
                 Directory.CreateDirectory(s.SaveFolder);
-                path = _savedPath = FreePath(System.IO.Path.Combine(s.SaveFolder, DefaultFileName(s.Format)), _savedPath);
+                path = _savedPath = FreePath(System.IO.Path.Combine(s.SaveFolder, FileNames.For(s, _created)), _savedPath);
             }
-            var fmt = path.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase) ? "jpg" : "png";
+            var fmt = ImageFiles.FromPath(path);
             var flat = Flatten();
             App.Instance.SetLatest(flat, this);
             File.WriteAllBytes(path, Img.Encode(flat, fmt, s.JpegQuality));
@@ -1368,6 +1373,7 @@ namespace Glut.Views
                 case Key.L when Keyboard.Modifiers == ModifierKeys.None: SelectTool("line"); break;
                 case Key.F when Keyboard.Modifiers == ModifierKeys.None: SelectTool("pen"); break;
                 case Key.H when Keyboard.Modifiers == ModifierKeys.None: SelectTool("spot"); break;
+                case Key.X when Keyboard.Modifiers == ModifierKeys.None: SelectTool("cut"); break;
                 case Key.Escape: Close(); break;
                 case Key.D1: SelectTool("arrow"); break;
                 case Key.D2: SelectTool("rect"); break;

@@ -204,6 +204,47 @@ namespace Glut.Core
             return result;
         }
 
+        /// <summary>
+        /// Nimmt die Zeilen (oder Spalten) von <paramref name="from"/> bis vor <paramref name="to"/> heraus und schiebt den Rest zusammen.
+        /// null = es bliebe fast nichts übrig.
+        /// </summary>
+        /// <param name="seam">Gestrichelte Linie an der Schnittstelle, damit man sieht, dass etwas fehlt.</param>
+        public static BitmapSource CutOut(BitmapSource src, bool rows, int from, int to, bool seam)
+        {
+            var conv = new FormatConvertedBitmap(src, PixelFormats.Bgra32, null, 0);
+            int w = conv.PixelWidth, h = conv.PixelHeight, size = rows ? h : w;
+            from = Math.Max(0, from);
+            to = Math.Min(size, to);
+            int left = size - (to - from);
+            if (to <= from || left < 8) return null;
+            var px = Pixels(conv);
+            int nw = rows ? w : left, nh = rows ? left : h, stride = w * 4, newStride = nw * 4;
+            var joined = new byte[newStride * nh];
+            for (int y = 0; y < nh; y++)
+            {
+                if (rows) Buffer.BlockCopy(px, (y < from ? y : y + to - from) * stride, joined, y * newStride, stride);
+                else
+                {
+                    Buffer.BlockCopy(px, y * stride, joined, y * newStride, from * 4);
+                    Buffer.BlockCopy(px, y * stride + to * 4, joined, y * newStride + from * 4, (w - to) * 4);
+                }
+            }
+            if (seam && from > 0 && to < size) // ein Streifen am Rand ist nur zugeschnitten
+                for (int k = 0; k < (rows ? nw : nh); k++)
+                {
+                    if (k % 10 >= 6) continue;
+                    for (int across = from - 1; across <= from; across++)
+                    {
+                        int i = rows ? across * newStride + k * 4 : k * newStride + across * 4;
+                        joined[i] = joined[i + 1] = joined[i + 2] = 0x80;
+                        joined[i + 3] = 255;
+                    }
+                }
+            var result = BitmapSource.Create(nw, nh, 96, 96, PixelFormats.Bgra32, null, joined, newStride);
+            result.Freeze();
+            return result;
+        }
+
         public static byte[] Pixels(BitmapSource src)
         {
             var buf = new byte[src.PixelWidth * src.PixelHeight * 4];
@@ -213,6 +254,8 @@ namespace Glut.Core
 
         public static byte[] Encode(BitmapSource src, string format, int jpegQuality = 90)
         {
+            if (format == "webp") return ImageFiles.ToWebp(src);
+            if (format == "pdf") return ImageFiles.ToPdf(src);
             BitmapEncoder enc = format == "jpg"
                 ? new JpegBitmapEncoder { QualityLevel = jpegQuality }
                 : new PngBitmapEncoder();

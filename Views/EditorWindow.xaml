@@ -99,6 +99,7 @@
                     <ToggleButton Style="{StaticResource ToolButton}" Tag="pixel" Content="{c:Tr '▦ verpixeln', '▦ pixelate'}" ToolTip="{c:Tr 'Verpixeln (5)', 'Pixelate (5)'}"/>
                     <ToggleButton Style="{StaticResource ToolButton}" Tag="black" Content="{c:Tr '■ schwärzen', '■ redact'}" ToolTip="{c:Tr 'Schwärzen (6)', 'Redact (6)'}"/>
                     <ToggleButton Style="{StaticResource ToolButton}" Tag="crop" Content="{c:Tr '⌗ zuschneiden', '⌗ crop'}" ToolTip="{c:Tr 'Zuschneiden (7)', 'Crop (7)'}"/>
+                    <ToggleButton Style="{StaticResource ToolButton}" Tag="cut" Content="{c:Tr '✂ herausschneiden', '✂ cut out'}" ToolTip="{c:Tr 'Streifen herausschneiden und den Rest zusammenfügen (X). Nach unten ziehen entfernt Zeilen, zur Seite Spalten. Mit Umschalt ohne sichtbare Schnittlinie.', 'Cut out a strip and join the rest (X). Drag down to remove rows, sideways to remove columns. Hold Shift to hide the cut line.'}"/>
                     <ToggleButton Style="{StaticResource ToolButton}" Tag="step" Content="{c:Tr '① schritt', '① step'}" ToolTip="{c:Tr 'Schrittnummer setzen (8)', 'Add step number (8)'}"/>
                     <ToggleButton Style="{StaticResource ToolButton}" Tag="move" Content="{c:Tr '✥ verschieben', '✥ move'}" ToolTip="{c:Tr 'Markierung auswählen (9): verschieben, an den Griffen ziehen, Farbe und Strichstärke ändern, mit Strg+D verdoppeln, mit Entf löschen', 'Select an annotation (9): move it, drag its handles, change color and thickness, duplicate with Ctrl+D, delete with Del'}"/>
                     <Rectangle Width="1" Fill="{StaticResource Line}" Margin="6,6"/>
@@ -131,6 +132,8 @@
         <Border DockPanel.Dock="Bottom" Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="12,8">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="BtnDrag" Content="{c:Tr '⠿ Ziehen', '⠿ Drag'}" PreviewMouseLeftButtonDown="OnDragOutDown" PreviewMouseMove="OnDragOutMove" Click="OnDragOutClick"
+                            ToolTip="{c:Tr 'Von hier in eine E-Mail, einen Chat oder einen Ordner ziehen', 'Drag from here into an email, a chat or a folder'}" Margin="0,0,6,0"/>
                     <Button Content="{c:Tr 'Kopieren', 'Copy'}" Click="OnCopy" ToolTip="{c:Tr 'Strg+C', 'Ctrl+C'}" Margin="0,0,6,0"/>
                     <Button Content="{c:Tr 'Speichern', 'Save'}" Click="OnSave" ToolTip="{c:Tr 'Strg+S', 'Ctrl+S'}" Margin="0,0,6,0"/>
                     <Button Content="{c:Tr 'Speichern unter …', 'Save as …'}" Click="OnSaveAs" Margin="0,0,12,0"/>

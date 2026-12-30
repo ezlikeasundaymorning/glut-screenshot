@@ -48,13 +48,23 @@ namespace Glut.Views
             Delay5.IsChecked = _s.DelaySeconds == 5;
             Delay10.IsChecked = _s.DelaySeconds == 10;
             TxtFolder.Text = _s.SaveFolder;
-            FmtPng.IsChecked = _s.Format != "jpg";
-            FmtJpg.IsChecked = _s.Format == "jpg";
+            (_s.Format switch { "jpg" => FmtJpg, "webp" => FmtWebp, "pdf" => FmtPdf, _ => FmtPng }).IsChecked = true;
+            TxtFileName.Text = _s.FileNamePattern == "" ? FileNames.Default : _s.FileNamePattern;
 
             // Beim Öffnen: welche Kombinationen konnten nicht registriert werden?
             foreach (var row in _actionRows) _externallyTaken[row.Box] = App.Instance.FailedHotkeys.Contains(row.Id);
             for (int i = 0; i < _templateRows.Count; i++) _externallyTaken[_templateRows[i].Box] = App.Instance.FailedHotkeys.Contains("tpl:" + i);
             Validate();
+        }
+
+        private string ChosenFormat => FmtJpg.IsChecked == true ? "jpg" : FmtWebp.IsChecked == true ? "webp" : FmtPdf.IsChecked == true ? "pdf" : "png";
+
+        /// <summary>Zeigt, wie eine Datei mit dieser Vorlage heißen würde.</summary>
+        private void OnFileNameChanged(object sender, RoutedEventArgs e)
+        {
+            if (FileNameExample == null) return; // das Fenster entsteht gerade erst
+            FileNameExample.Text = Lang.T("Beispiel: ", "Example: ") + FileNames.Build(FileNames.ToSetting(TxtFileName.Text), DateTime.Now, ChosenFormat) + "\n"
+                + Lang.T("Glut ersetzt {datum}, {zeit} und {nr} (fortlaufende Nummer). Leer = Vorgabe.", "Glut replaces {date}, {time} and {no} (running number). Empty = default.");
         }
 
         // ================= Hotkeys =================
@@ -364,7 +374,8 @@ namespace Glut.Views
             _s.CheckForUpdates = ChkUpdates.IsChecked == true;
             _s.DelaySeconds = Delay10.IsChecked == true ? 10 : Delay5.IsChecked == true ? 5 : 3;
             _s.SaveFolder = string.IsNullOrWhiteSpace(TxtFolder.Text) ? new AppSettings().SaveFolder : TxtFolder.Text.Trim();
-            _s.Format = FmtJpg.IsChecked == true ? "jpg" : "png";
+            _s.Format = ChosenFormat;
+            _s.FileNamePattern = FileNames.ToSetting(TxtFileName.Text);
 
             _s.Language = LangDe.IsChecked == true ? Lang.De : LangEn.IsChecked == true ? Lang.En : Lang.Auto;
             if (Lang.Resolve(_s.Language) != Lang.IsEnglish) _s.TranslateTemplates(Lang.Resolve(_s.Language));

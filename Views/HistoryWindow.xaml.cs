@@ -76,7 +76,7 @@ namespace Glut.Views
             BtnCompare.IsEnabled = n >= 2 && n <= Collage.MaxImages;
             BtnClear.IsEnabled = History.Shots.Count > 0;
             Status.Text = n > 0 ? Lang.T($"{n} von {List.Items.Count} ausgewählt", $"{n} of {List.Items.Count} selected")
-                : List.Items.Count > 0 ? Lang.T("Anklicken = auswählen, auch mehrere", "Click to select, also several") : "";
+                : List.Items.Count > 0 ? Lang.T("Klicken = auswählen, ziehen = in andere Apps", "Click to select, drag into other apps") : "";
         }
 
         /// <summary>Für den Selbsttest: wählt Einträge aus.</summary>
@@ -165,7 +165,7 @@ namespace Glut.Views
             var paths = new List<string>();
             foreach (var shot in SelectedIds.Select(History.Find).Where(x => x != null).OrderBy(x => x.At).ThenBy(x => x.Id))
             {
-                var path = EditorWindow.FreePath(System.IO.Path.Combine(s.SaveFolder, EditorWindow.FileName(shot.At, s.Format)), null);
+                var path = EditorWindow.FreePath(System.IO.Path.Combine(s.SaveFolder, FileNames.For(s, shot.At)), null);
                 System.IO.File.WriteAllBytes(path, Img.Encode(shot.Image, s.Format, s.JpegQuality));
                 paths.Add(path);
             }
@@ -184,6 +184,36 @@ namespace Glut.Views
             catch (Exception ex)
             {
                 Log.Error("Speichern aus dem Verlauf", ex);
+                Toast.Show(Lang.T("Fehler", "Error"), ex.Message, ToastKind.Error, 6);
+            }
+        }
+
+        private Point? _dragFrom;
+        private int _dragId;
+
+        private void OnItemMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (sender is not ListBoxItem { DataContext: ShotView v }) return;
+            _dragFrom = e.GetPosition(this);
+            _dragId = v.Id;
+        }
+
+        /// <summary>Zieht den angefassten Screenshot heraus, zusammen mit allen ausgewählten.</summary>
+        private void OnListMouseMove(object sender, MouseEventArgs e)
+        {
+            if (e.LeftButton != MouseButtonState.Pressed) { _dragFrom = null; return; }
+            if (_dragFrom is not Point from || !DragOut.IsDrag(from, e.GetPosition(this))) return;
+            _dragFrom = null;
+            e.Handled = true;
+            Select(SelectedIds.Append(_dragId)); // das Anfassen hat ihn eventuell gerade abgewählt
+            try
+            {
+                var images = SelectedIds.Select(History.Find).Where(s => s != null).OrderBy(s => s.At).ThenBy(s => s.Id).Select(s => (s.Image, s.At)).ToList();
+                if (images.Count > 0) DragOut.Start(List, images, App.Instance.Settings);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Herausziehen aus dem Verlauf", ex);
                 Toast.Show(Lang.T("Fehler", "Error"), ex.Message, ToastKind.Error, 6);
             }
         }
@@ -217,7 +247,7 @@ namespace Glut.Views
             var known = new List<SensitiveHit>();
             foreach (var (at, image) in shots)
             {
-                var read = RecognizedText.From(await Ocr.RecognizeTableAsync(image), image);
+                var read = await RecognizedText.ReadAsync(image);
                 if (string.IsNullOrWhiteSpace(read.Text)) continue;
                 known.AddRange(read.Known);
                 anyTable |= read.Table != null;

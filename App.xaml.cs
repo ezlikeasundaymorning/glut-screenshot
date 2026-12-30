@@ -39,7 +39,7 @@ namespace Glut
                 Settings = AppSettings.Load();
                 Hotkeys = new HotkeyManager();
                 SuppressPrompts = true;
-                Dispatcher.InvokeAsync(async () => { int fails = await SelfTest.Run(e.Args[1]); Shutdown(fails == 0 ? 0 : 1); });
+                Dispatcher.InvokeAsync(async () => { int fails = await SelfTest.Run(e.Args[1], e.Args.ElementAtOrDefault(2)); Shutdown(fails == 0 ? 0 : 1); });
                 return;
             }
 
@@ -81,6 +81,7 @@ namespace Glut
             CreateTray();
             var failed = RegisterHotkeys();
 
+            DragOut.DeleteLeftovers();
             _windows = new WindowCapture();
             _mcp = new McpBridge(HandlePipeRequest);
             _mcp.Start();
@@ -193,6 +194,7 @@ namespace Glut
 
         protected override void OnExit(ExitEventArgs e)
         {
+            DragOut.DeleteAll();
             _mcp?.Dispose();
             _windows?.Dispose();
             Hotkeys?.Dispose();
@@ -688,15 +690,14 @@ namespace Glut
             var toast = Toast.Show(Lang.T("Texterkennung", "Text recognition"), Lang.T("Text wird erkannt …", "Recognizing text …"), ToastKind.Info, 0);
             try
             {
-                var lines = await Ocr.RecognizeTableAsync(img);
-                var read = RecognizedText.From(lines, img);
+                var read = await RecognizedText.ReadAsync(img);
                 var text = read.Text;
                 if (string.IsNullOrWhiteSpace(text))
                     toast.Update(Lang.T("Texterkennung", "Text recognition"), Lang.T("Kein Text gefunden.", "No text found."), ToastKind.Error);
                 else
                 {
                     PrivateClipboard.Retry(() => Clipboard.SetText(text));
-                    toast.Update(Lang.T("Text kopiert", "Text copied"),
+                    toast.Update(read.Codes > 0 ? Lang.T("QR-Code gelesen und kopiert", "QR code read and copied") : Lang.T("Text kopiert", "Text copied"),
                         (text.Length > 140 ? text[..140] + " …" : text) + "\n\n" + (read.Table != null
                             ? Lang.T("→ Tabelle erkannt. Hier klicken: als Tabelle senden oder nach Excel kopieren", "→ Table found. Click here: send it as a table or copy it for Excel")
                             : Lang.T("→ Hier klicken: bearbeiten oder als Text senden", "→ Click here: edit or send as text")),

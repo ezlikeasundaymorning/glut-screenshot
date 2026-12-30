@@ -126,7 +126,10 @@ namespace Glut.Core
         public bool HotkeyHintShown { get; set; }
         public string SaveFolder { get; set; } =
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Glut");
+        /// <summary>„png“, „jpg“, „webp“ oder „pdf“.</summary>
         public string Format { get; set; } = "png";
+        /// <summary>Vorlage für Dateinamen, z. B. „Kunde_{datum}_{nr}“; leer = Vorgabe.</summary>
+        public string FileNamePattern { get; set; } = "";
         public int JpegQuality { get; set; } = 90;
         public int DelaySeconds { get; set; } = 3;
         public bool CheckSensitiveBeforeSend { get; set; } = true;
@@ -207,6 +210,8 @@ namespace Glut.Core
                     Lang.Set(s.Language);
                     s.Templates ??= DefaultTemplates();
                     s.SensitiveTerms ??= new();
+                    s.Format = ImageFiles.Clean(s.Format);
+                    s.FileNamePattern ??= "";
                     if (string.IsNullOrWhiteSpace(s.AiTargetId)) s.AiTargetId = "claude";
                     foreach (var t in s.Templates) t.Hotkey ??= new HotkeyBinding();
                     s.AddMissingHotkeys();

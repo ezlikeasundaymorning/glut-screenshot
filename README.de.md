@@ -66,7 +66,7 @@ aufnehmen, gibt es bewusst nicht: Sonst könnte ein anderes Programm oder eine K
 
 ## Editor
 
-Tasten 1–9 = Pfeil, Rechteck, Text, Marker, Verpixeln, Schwärzen, Zuschneiden, Schrittnummer, Verschieben · E = Kreis, L = Linie, F = Freihand, H = Hervorheben ·
+Tasten 1–9 = Pfeil, Rechteck, Text, Marker, Verpixeln, Schwärzen, Zuschneiden, Schrittnummer, Verschieben · E = Kreis, L = Linie, F = Freihand, H = Hervorheben, X = Herausschneiden ·
 Strg+Z rückgängig · Strg+Y wiederholen · Entf löscht die mit „verschieben“ gewählte Markierung · Strg+C kopieren · Strg+S speichern · Strg+Eingabe an die KI · Strg+Mausrad Zoom.
 − / + ändert die Strichstärke (auch Text und Schrittnummern) in drei Stufen; Glut merkt sie sich.
 
@@ -79,6 +79,13 @@ und Strg+D verdoppelt sie. Schwärzungen bleiben immer schwarz, Verpixeltes blei
 **Hervorheben:** Zieh mit „hervorheben“ (H) über eine oder mehrere Stellen, und alles andere wird abgedunkelt. Abgedunkelter Text bleibt lesbar. Was niemand sehen soll, gehört geschwärzt.
 
 **Verkleinern:** „verkleinern“ macht das Bild kleiner, auf 75 oder 50 % oder auf eine feste Breite. Markierungen werden dabei Teil des Bildes, Strg+Z bringt alles zurück.
+
+**Herausschneiden:** „herausschneiden“ (X) entfernt einen unwichtigen Streifen und fügt den Rest zusammen. Nach unten ziehen entfernt Zeilen über die ganze Breite, zur Seite Spalten. Eine gestrichelte Linie zeigt die Schnittstelle, mit Umschalt fällt sie weg.
+
+**In andere Programme ziehen:** Halte den Knopf „Ziehen“ fest und lass das Bild in einer E-Mail, einem Chat oder einem Ordner los. Im Verlauf ziehst du einen Screenshot, alle ausgewählten kommen mit.
+Andere Programme erwarten eine Datei, deshalb legt Glut dafür eine im Temp-Ordner ab. Sie wird nach zehn Minuten, beim Beenden oder beim nächsten Start gelöscht. Wie beim Kopieren wird nicht auf sensible Daten geprüft.
+
+**Speichern:** als PNG, JPG, WebP (verlustfrei) oder PDF. In den Einstellungen unter „// Speichern“ legst du eigene Dateinamen fest, z. B. `Kunde_{datum}_{nr}`; `{datum}`, `{zeit}` und `{nr}` (fortlaufende Nummer) füllt Glut aus.
 
 **Vorhandene Bilder öffnen:** Rechtsklick auf das Tray-Symbol, dann „Bild aus Zwischenablage öffnen“ (ein Bild oder eine kopierte Bilddatei) oder „Bilddatei öffnen …“.
 Danach kannst du sie wie einen Screenshot schwärzen, beschriften und senden. Glut übernimmt nur die Bildpunkte, Metadaten wie der Aufnahmeort eines Handyfotos gehen also nicht mit.
@@ -96,6 +103,8 @@ ohne Bild an deine KI senden (Strg+Eingabe), auch mit Vorlage. „Text“ im Ver
 **Zellen korrigieren:** „als tabelle“ zeigt die Tabelle in Zellen. Ein Doppelklick ändert eine Zelle, darunter erscheint zum Vergleich die passende Stelle aus dem Screenshot. „zeile löschen“ und „spalte löschen“ entfernen Überflüssiges, Entf leert Zellen, Strg+Z macht es rückgängig. „als text“ zeigt, was die KI bekommt.
 
 **Lange Listen:** Mach beim Scrollen mehrere Screenshots, wähle sie im Verlauf aus und klick auf „Text“. Haben die Tabellen gleich viele Spalten, verbindet Glut sie vom ältesten zum neuesten und lässt wiederholte Kopfzeilen und doppelte Zeilen weg. Lass die Bilder um zwei bis drei Zeilen überlappen. Im Zweifel bleibt eine Zeile lieber doppelt stehen, als dass eine fehlt. Bei sehr langen Listen ist der Export aus dem ursprünglichen Programm zuverlässiger.
+
+**QR-Codes** im Bild werden ebenfalls gelesen, offline. Ihr Inhalt steht unter dem Text; ein einzelner Code ohne Text wird unverändert kopiert. Glut öffnet Links nie selbst, prüf also die Adresse, bevor du es tust.
 
 „Sensible daten ersetzen“ macht aus E-Mails, Passwörtern und deinen eigenen Begriffen Platzhalter wie `[E-Mail]`; Strg+Z macht es rückgängig.
 Vor dem Senden prüft Glut den Text wie ein Bild und fragt bei Funden nach. Beim Kopieren wird nicht geprüft.
@@ -207,8 +216,8 @@ Aufbau: `Core/` (Aufnahme, Hotkeys, Texterkennung, Claude-Anbindung, MCP-Brücke
 `Theme.xaml` (Farbschema „Glut“), `mcp/` (eigenständiger MCP-Server).
 
 Einstellungen liegen in `%APPDATA%\Glut\settings.json`. Ist die Datei beschädigt, startet Glut mit Standardwerten und hebt die alte
-daneben als `settings.defekt-….json` auf. Fehler stehen in `%APPDATA%\Glut\fehler.log` (nur lokal, ohne Bilder und erkannten Text). Screenshots bleiben im Arbeitsspeicher, solange sie nicht
-gespeichert werden.
+daneben als `settings.defekt-….json` auf. Fehler stehen in `%APPDATA%\Glut\fehler.log` (nur lokal, ohne Bilder und erkannten Text). Screenshots bleiben im Arbeitsspeicher, solange du sie nicht
+speicherst oder in ein anderes Programm ziehst.
 
 ## Fehler melden und Änderungen
 
@@ -222,3 +231,5 @@ Wenn dir Glut hilft, kannst du die Entwicklung unterstützen: [☕ Buy me a coff
 ## Lizenz
 
 [MIT](LICENSE) © 2026 Alexander Janetzke
+
+Glut nutzt [SkiaSharp](https://github.com/mono/SkiaSharp) (MIT) für WebP und [ZXing.Net](https://github.com/micjahn/ZXing.Net) (Apache 2.0) für QR-Codes. Die Lizenztexte liegen in [licenses](licenses).

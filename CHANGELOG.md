@@ -1,6 +1,20 @@
 # Changelog / Änderungen
 
-## 1.9.0
+## 1.10.0
+
+### New / Neu
+- **EN:** Drag out: hold the "Drag" button in the editor, or a screenshot in the history, and drop the image into an email, a chat or a folder. In the history all selected screenshots go along.
+- **EN:** Cut out (X) in the editor: remove an unimportant strip and join the rest. Drag down to remove rows, sideways to remove columns. A dashed line marks the cut; hold Shift to leave it out.
+- **EN:** Your own file names with date, time and a running number, e.g. `Customer_{date}_{no}`.
+- **EN:** Save as WebP (lossless, usually smaller than PNG) or PDF (one page).
+- **EN:** Read QR codes: text recognition now also reads QR codes, offline. The content is shown and copied, never opened.
+- **DE:** Herausziehen: Halte im Editor den Knopf „Ziehen“ oder im Verlauf einen Screenshot fest und lass das Bild in einer E-Mail, einem Chat oder einem Ordner los. Im Verlauf kommen alle ausgewählten Screenshots mit.
+- **DE:** Herausschneiden (X) im Editor: einen unwichtigen Streifen entfernen und den Rest zusammenfügen. Nach unten ziehen entfernt Zeilen, zur Seite Spalten. Eine gestrichelte Linie zeigt die Schnittstelle, mit Umschalt fällt sie weg.
+- **DE:** Eigene Dateinamen mit Datum, Uhrzeit und fortlaufender Nummer, z. B. `Kunde_{datum}_{nr}`.
+- **DE:** Speichern als WebP (verlustfrei, meist kleiner als PNG) oder PDF (eine Seite).
+- **DE:** QR-Codes lesen: Die Texterkennung liest jetzt auch QR-Codes, offline. Der Inhalt wird gezeigt und kopiert, nie geöffnet.
+
+## 1.9.0 (2026-12-28)
 
 ### New / Neu
 - **EN:** Spotlight (H) in the editor: drag over what matters, and everything else is dimmed. Several areas are possible, and you can move and resize them later. Dimmed text stays readable, so redact what nobody should see.

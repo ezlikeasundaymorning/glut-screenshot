@@ -24,4 +24,17 @@
     <Page Remove="mcp\**" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- WebP schreiben (Windows kann es nur lesen) und QR-Codes lesen; Lizenzen in licenses\ -->
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="ZXing.Net" Version="0.16.11" />
+  </ItemGroup>
+
+  <!-- Die Debug-Datei von SkiaSharp ist 80 MB groß und gehört nicht in den Download -->
+  <Target Name="DropNativePdb" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'libSkiaSharp.pdb'" />
+    </ItemGroup>
+  </Target>
+
 </Project>

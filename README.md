@@ -67,7 +67,7 @@ a selection are left out on purpose: otherwise another program, or an AI with te
 
 ## Editor
 
-Keys 1–9 = arrow, rectangle, text, highlighter, pixelate, redact, crop, step number, move · E = ellipse, L = line, F = freehand pen, H = spotlight ·
+Keys 1–9 = arrow, rectangle, text, highlighter, pixelate, redact, crop, step number, move · E = ellipse, L = line, F = freehand pen, H = spotlight, X = cut out ·
 Ctrl+Z undo · Ctrl+Y redo · Del deletes the annotation selected with "move" · Ctrl+C copy · Ctrl+S save · Ctrl+Enter send to your AI · Ctrl+mouse wheel zoom.
 − / + changes the line thickness (also text and step numbers) in three steps; Glut remembers it.
 
@@ -80,6 +80,13 @@ and Ctrl+D duplicates it. Redaction bars always stay black, pixelated areas stay
 **Spotlight:** drag over one or more areas with "spotlight" (H), and everything else is dimmed. Dimmed text stays readable, so use "redact" for anything nobody should see.
 
 **Resize:** "resize" makes the image smaller, to 75 or 50 % or to a fixed width. Annotations become part of the image; Ctrl+Z brings everything back.
+
+**Cut out:** "cut out" (X) removes an unimportant strip and joins the rest. Drag down to remove rows across the full width, sideways to remove columns. A dashed line marks the cut; hold Shift to leave it out.
+
+**Drag into other apps:** hold the "Drag" button and drop the image into an email, a chat or a folder. In the history, drag a screenshot; all selected ones go along.
+Other apps expect a file, so Glut puts one in your temp folder for this. It is deleted after ten minutes, when you quit Glut or at the next start. Dragging, like copying, does not check for sensitive data.
+
+**Saving:** PNG, JPG, WebP (lossless) or PDF. In the settings under "// Saving" you can set your own file names, e.g. `Customer_{date}_{no}`; Glut fills in `{date}`, `{time}` and `{no}` (running number).
 
 **Open existing images:** right-click the tray icon and choose "Open image from clipboard" (an image or a copied image file) or "Open image file …".
 You can then redact, annotate and send them like a screenshot. Glut only takes the pixels, so metadata such as the location of a phone photo is not passed on.
@@ -97,6 +104,8 @@ without the image (Ctrl+Enter), also with a template. "Text" in the history read
 **Correcting cells:** "as table" shows the table in cells. Double-click changes a cell, and the matching part of the screenshot appears below for comparison. "delete row" and "delete column" remove what you don't need, Del empties cells, Ctrl+Z undoes it. "as text" shows what your AI receives.
 
 **Long lists:** take several screenshots while scrolling, select them in the history and choose "Text". If the tables have the same number of columns, Glut joins them from oldest to newest and leaves out repeated headers and duplicate rows. Let the images overlap by two or three rows. If in doubt, Glut keeps a row twice rather than losing one. For very long lists, the export of the original program is more reliable.
+
+**QR codes** in the image are read as well, offline. Their content appears below the text; a single code without any text is copied as it is. Glut never opens links itself, so check the address before you do.
 
 "Replace sensitive data" turns emails, passwords and your own terms into placeholders such as `[email]`; Ctrl+Z undoes it.
 Before sending, Glut checks the text just like an image and asks you if it finds something. Copying is not checked.
@@ -207,7 +216,7 @@ Structure: `Core/` (capture, hotkeys, OCR, Claude integration, MCP bridge), `Vie
 `Theme.xaml` ("Glut" color scheme), `mcp/` (standalone MCP server).
 
 Settings are stored in `%APPDATA%\Glut\settings.json`. If the file is damaged, Glut starts with the defaults and keeps the old one
-next to it as `settings.defekt-….json`. Errors are logged in `%APPDATA%\Glut\fehler.log` (local only, no images or recognized text). Screenshots stay in memory unless you save them.
+next to it as `settings.defekt-….json`. Errors are logged in `%APPDATA%\Glut\fehler.log` (local only, no images or recognized text). Screenshots stay in memory unless you save them or drag them into another app.
 
 ## Report a bug, see what changed
 
@@ -221,3 +230,5 @@ If Glut is useful to you, you can support its development: [☕ Buy me a coffee]
 ## License
 
 [MIT](LICENSE) © 2026 Alexander Janetzke
+
+Glut uses [SkiaSharp](https://github.com/mono/SkiaSharp) (MIT) for WebP and [ZXing.Net](https://github.com/micjahn/ZXing.Net) (Apache 2.0) for QR codes. Their license texts are in [licenses](licenses).

@@ -18,6 +18,7 @@ New-Item -ItemType Directory $app | Out-Null
     if ($LASTEXITCODE) { $log | Out-Host; throw "Build failed: $_" }
 }
 Copy-Item "$PSScriptRoot/LICENSE", "$PSScriptRoot/README.md", "$PSScriptRoot/README.de.md", "$PSScriptRoot/CHANGELOG.md" $app
+Copy-Item "$PSScriptRoot/licenses" $app -Recurse
 foreach ($exe in 'Glut.exe', 'GlutMcp.exe') {
     if (-not (Test-Path "$app/$exe")) { throw "$exe was not built" }
     $v = (Get-Item "$app/$exe").VersionInfo.ProductVersion

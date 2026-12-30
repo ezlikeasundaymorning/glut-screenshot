@@ -16,6 +16,22 @@ namespace Glut.Core
         /// <summary>Beim Zusammenfügen mehrerer Screenshots weggelassene doppelte Zeilen, null = nichts zusammengefügt.</summary>
         public int? Dropped { get; init; }
 
+        /// <summary>So viele QR-Codes wurden gelesen.</summary>
+        public int Codes { get; init; }
+
+        /// <summary>Liest Text, Tabellen und QR-Codes. Der Inhalt der Codes steht unter dem übrigen Text.</summary>
+        public static async System.Threading.Tasks.Task<RecognizedText> ReadAsync(BitmapSource image)
+        {
+            var codes = await QrReader.ReadAsync(image);
+            var read = From(QrReader.WithoutCodes(await Ocr.RecognizeTableAsync(image), codes), image);
+            if (codes.Count == 0) return read;
+            // Ist sonst nichts im Bild, soll der Inhalt ohne Zusatz in die Zwischenablage, z. B. als Link
+            bool alone = codes.Count == 1 && string.IsNullOrWhiteSpace(read.Text);
+            var found = alone ? codes[0].Text : string.Join("\r\n", codes.Select(c => Lang.T("QR-Code: ", "QR code: ") + c.Text));
+            string With(string text) => string.IsNullOrWhiteSpace(text) ? found : text + "\r\n\r\n" + found;
+            return read with { Text = With(read.Text), Table = read.Table == null ? null : With(read.Table), Codes = codes.Count };
+        }
+
         /// <param name="image">Das gelesene Bild; darin sucht Glut nach Gitterlinien.</param>
         public static RecognizedText From(List<OcrLine> lines, BitmapSource image = null)
         {

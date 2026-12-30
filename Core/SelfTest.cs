@@ -18,7 +18,8 @@ namespace Glut.Core
     /// </summary>
     public static class SelfTest
     {
-        public static async Task<int> Run(string outDir)
+        /// <param name="part">„export“ = nur Herausschneiden, Dateien, Herausziehen und QR-Codes; null = alles.</param>
+        public static async Task<int> Run(string outDir, string part = null)
         {
             Directory.CreateDirectory(outDir);
             Log.FolderOverride = outDir; // das echte Fehlerprotokoll bleibt unberührt
@@ -31,6 +32,16 @@ namespace Glut.Core
             {
                 log.AppendLine($"{(ok ? "OK  " : "FAIL")}  {name}{(detail.Length > 0 ? "  –  " + detail : "")}");
                 if (!ok) fails++;
+                File.WriteAllText(Path.Combine(outDir, "bericht.txt"), log.ToString(), Encoding.UTF8); // bei einem Abbruch sieht man, wie weit er kam
+            }
+
+            if (part == "export")
+            {
+                try { await TestExport(outDir, RenderSample(), Ocr.IsAvailable, (name, ok, detail) => Check(name, ok, detail)); }
+                catch (Exception ex) { Check("Ausnahme", false, ex.ToString()); }
+                log.AppendLine($"== {fails} Fehler ==");
+                File.WriteAllText(Path.Combine(outDir, "bericht.txt"), log.ToString(), Encoding.UTF8);
+                return fails;
             }
 
             try
@@ -1116,6 +1127,9 @@ namespace Glut.Core
                 Check("Fehlerprotokoll: Eintrag geschrieben", File.Exists(Log.FilePath) && File.ReadAllText(Log.FilePath).Contains("Einstellungen lesen"));
                 Lang.Set(Lang.De);
 
+                // 5p–5t) Herausschneiden, Dateien, Herausziehen, QR-Codes
+                await TestExport(outDir, sample, ocr, (name, ok, detail) => Check(name, ok, detail));
+
                 // 5z) Einstellungen mit störenden Hotkeys, wie nach einem Update von 0.1
                 var beforeClash = App.Instance.Settings;
                 var clash = beforeClash.Clone();
@@ -1144,6 +1158,12 @@ namespace Glut.Core
                 settings.Show();
                 await Task.Delay(800);
                 SaveWindow(settings, Path.Combine(outDir, "einstellungen.png"));
+                if (settings.FindName("FileNameExample") is FrameworkElement example)
+                {
+                    example.BringIntoView();
+                    await Task.Delay(200);
+                    SaveWindow(settings, Path.Combine(outDir, "einstellungen_speichern.png"));
+                }
                 if (settings.FindName("BtnUpdate") is FrameworkElement updateButton)
                 {
                     updateButton.BringIntoView(new Rect(0, -160, 10, 320));
@@ -1260,6 +1280,123 @@ namespace Glut.Core
             return fails;
         }
 
+        private static async Task TestExport(string outDir, BitmapSource sample, bool ocr, Action<string, bool, string> report)
+        {
+            void Check(string name, bool ok, string detail = "") => report(name, ok, detail);
+
+            // 5p) Streifen herausschneiden
+            var cut = new EditorWindow(sample) { ShowActivated = false };
+            cut.Show();
+            await Task.Delay(300);
+            cut.Draw("cut", true, new Point(300, 70), new Point(320, 110)); // eher nach unten = Zeilen
+            var shorter = cut.Flatten();
+            Check("Herausschneiden: Zeilen über die ganze Breite", shorter.PixelWidth == 760 && shorter.PixelHeight == 240
+                && SamePixels(Img.Crop(shorter, new Int32Rect(0, 0, 760, 70)), Img.Crop(sample, new Int32Rect(0, 0, 760, 70)))
+                && SamePixels(Img.Crop(shorter, new Int32Rect(0, 70, 760, 170)), Img.Crop(sample, new Int32Rect(0, 110, 760, 170))), $"{shorter.PixelWidth}×{shorter.PixelHeight}");
+            cut.Undo();
+            Check("Herausschneiden: Rückgängig", SamePixels(cut.Flatten(), sample));
+            cut.Draw("cut", false, new Point(600, 100), new Point(500, 130)); // auch rückwärts gezogen
+            var narrower = cut.Flatten();
+            Check("Herausschneiden: Spalten mit sichtbarer Schnittlinie", narrower.PixelWidth == 660 && narrower.PixelHeight == 280
+                && PixelAt(narrower, 500, 2) == Color.FromRgb(0x80, 0x80, 0x80) && PixelAt(narrower, 499, 2) == Color.FromRgb(0x80, 0x80, 0x80) && PixelAt(narrower, 500, 7) == Colors.White
+                && SamePixels(Img.Crop(narrower, new Int32Rect(501, 0, 159, 280)), Img.Crop(sample, new Int32Rect(601, 0, 159, 280))));
+            SaveWindow(cut, Path.Combine(outDir, "editor_herausschneiden.png"));
+            cut.Undo();
+            cut.Draw("cut", false, new Point(300, 0), new Point(300, 280));
+            Check("Herausschneiden: nie das ganze Bild", SamePixels(cut.Flatten(), sample));
+            cut.AddRedaction(new Rect(30, 30, 200, 30));
+            cut.Draw("cut", false, new Point(10, 200), new Point(12, 280));
+            Check("Herausschneiden: am Rand ohne Linie, Schwärzungen bleiben", cut.Flatten().PixelHeight == 200 && PixelAt(cut.Flatten(), 100, 40) == Colors.Black && PixelAt(cut.Flatten(), 2, 199) == Colors.White);
+            cut.Close();
+
+            // 5q) WebP und PDF
+            // WPF zeichnet Schriftkanten teils mit 254 statt 255 Deckkraft; für den genauen Vergleich ganz deckend
+            var solid = Img.Pixels(sample);
+            int faint = Enumerable.Range(0, solid.Length / 4).Count(i => solid[i * 4 + 3] != 255);
+            for (int i = 3; i < solid.Length; i += 4) solid[i] = 255;
+            sample = FromBgra(760, 280, solid);
+            var webp = Img.Encode(sample, "webp");
+            using (var decoded = SkiaSharp.SKBitmap.Decode(webp))
+            {
+                int png = Img.Encode(sample, "png").Length;
+                var back = new byte[sample.PixelWidth * sample.PixelHeight * 4];
+                using (var pixels = decoded.Copy(SkiaSharp.SKColorType.Bgra8888)) System.Runtime.InteropServices.Marshal.Copy(pixels.GetPixels(), back, 0, back.Length);
+                var original = Img.Pixels(sample);
+                Check("WebP: verlustfrei", decoded.Width == 760 && decoded.Height == 280 && back.SequenceEqual(original), $"{decoded.Width}×{decoded.Height}, {back.Zip(original).Count(p => p.First != p.Second)} Bytes anders, höchstens um {back.Zip(original).Max(p => Math.Abs(p.First - p.Second))}, {Encoding.ASCII.GetString(webp, 12, 4)}");
+                Check("WebP: kleiner als PNG", webp.Length < png, $"{webp.Length} statt {png} Bytes, {faint} Pixel im Testbild nicht ganz deckend");
+            }
+            bool refused = false;
+            try { Img.Encode(FromBgra(1, 16384, new byte[16384 * 4]), "webp"); } catch (InvalidOperationException) { refused = true; }
+            Check("WebP: zu große Bilder werden abgelehnt, nicht beschädigt", refused);
+            var pdf = Img.Encode(sample, "pdf");
+            File.WriteAllBytes(Path.Combine(outDir, "bild.pdf"), pdf);
+            var raw = Encoding.Latin1.GetString(pdf);
+            // Das Verzeichnis am Ende muss auf die fünf Objekte zeigen, sonst halten manche Programme die Datei für beschädigt
+            var starts = System.Text.RegularExpressions.Regex.Matches(raw, @"(\d{10}) 00000 n ").Select(m => int.Parse(m.Groups[1].Value)).ToList();
+            int table = int.Parse(System.Text.RegularExpressions.Regex.Match(raw, @"startxref\n(\d+)\n%%EOF\n$").Groups[1].Value);
+            Check("PDF: Aufbau und Seitengröße", raw.StartsWith("%PDF-1.4\n") && starts.Count == 5 && starts.Select((from, i) => raw[from..].StartsWith($"{i + 1} 0 obj\n")).All(x => x)
+                && raw[table..].StartsWith("xref\n") && raw.Contains("/MediaBox [0 0 570 210]"));
+            int begin = raw.IndexOf("stream\n", raw.IndexOf("/Subtype /Image")) + 7;
+            using (var zip = new System.IO.Compression.ZLibStream(new MemoryStream(pdf, begin, pdf.Length - begin), System.IO.Compression.CompressionMode.Decompress))
+            {
+                var original = Img.Pixels(sample);
+                byte[] line = new byte[760 * 3 + 1], row = new byte[760 * 3];
+                bool same = true;
+                for (int y = 0; y < 280; y++)
+                {
+                    zip.ReadExactly(line);
+                    for (int i = 0; i < row.Length; i++)
+                    {
+                        row[i] += line[i + 1];
+                        same &= row[i] == original[(y * 760 + i / 3) * 4 + 2 - i % 3];
+                    }
+                }
+                Check("PDF: Bild ist verlustfrei enthalten", same, $"{pdf.Length} Bytes");
+            }
+            Check("Format: nach der Dateiendung", ImageFiles.FromPath("a.JPEG") == "jpg" && ImageFiles.FromPath("a.WebP") == "webp" && ImageFiles.FromPath("a.pdf") == "pdf" && ImageFiles.FromPath("a.bmp") == "png" && ImageFiles.Clean(null) == "png");
+
+            // 5r) Eigene Dateinamen
+            var at = new DateTime(2026, 12, 30, 9, 5, 7);
+            Check("Dateiname: Vorgabe wie bisher", FileNames.Build("", at, "png") == "Glut_2026-12-30_09-05-07.png" && FileNames.Build("Glut_{date}_{time}", at, "jpg") == "Glut_2026-12-30_09-05-07.jpg");
+            Check("Dateiname: eigene Vorlage mit Nummer", FileNames.Build("Kunde {DATUM} {nr}", at, "webp", n => n.Contains("001") || n.Contains("002")) == "Kunde 2026-12-30 003.webp");
+            Check("Dateiname: verbotene Zeichen und Ordner", FileNames.Build(@"..\a/b:c?{zeit}. ", at, "png") == "..-a-b-c-09-05-07.png" && FileNames.Build("con", at, "png") == "_con.png" && FileNames.Build("...", at, "png") == "Glut.png" && FileNames.Build(new string('x', 500), at, "png").Length == 124,
+                FileNames.Build(@"..\a/b:c?{zeit}. ", at, "png"));
+            Check("Dateiname: Vorgabe wird nicht festgeschrieben", FileNames.ToSetting(" Glut_{datum}_{zeit} ") == "" && FileNames.ToSetting("Glut_{date}_{time}") == "" && FileNames.ToSetting("x{nr}") == "x{nr}");
+
+            // 5s) Herausziehen: die Datei, die andere Programme bekommen (ohne echtes Ziehen)
+            var dragSettings = new AppSettings { SaveFolder = outDir, FileNamePattern = "Zug", Format = "webp" };
+            var (dragFolder, dragged) = DragOut.Write(new[] { (sample, at), (shorter, at) }, dragSettings);
+            Check("Herausziehen: eigene Namen und eingestelltes Format", dragged.Select(Path.GetFileName).SequenceEqual(new[] { "Zug.webp", "Zug_2.webp" }) && dragged.All(File.Exists) && File.ReadAllBytes(dragged[0]).SequenceEqual(webp));
+            Check("Herausziehen: wird als Dateien übergeben", DragOut.Data(dragged).GetFileDropList().Cast<string>().SequenceEqual(dragged));
+            DragOut.DeleteLeftovers();
+            bool keptFresh = Directory.Exists(dragFolder);
+            Directory.SetCreationTimeUtc(dragFolder, DateTime.UtcNow.AddHours(-1));
+            DragOut.DeleteLeftovers();
+            Check("Herausziehen: Dateien verschwinden wieder", keptFresh && !Directory.Exists(dragFolder));
+
+            // 5t) QR-Codes
+            const string link = "https://example.com/glut?id=42", wifi = "WIFI:T:WPA;S:Büro;P:geheim;;";
+            var withCodes = PasteAt(PasteAt(FromBgra(900, 520, Enumerable.Repeat((byte)255, 900 * 520 * 4).ToArray()), sample, 0, 0), RenderQr(link, 5), 60, 300);
+            withCodes = PasteAt(withCodes, RenderQr(wifi, 4), 600, 310);
+            Save(withCodes, Path.Combine(outDir, "qr.png"));
+            var codes = await QrReader.ReadAsync(withCodes);
+            Check("QR: zwei Codes samt Umlaut", codes.Select(c => c.Text).OrderBy(t => t).SequenceEqual(new[] { wifi, link }.OrderBy(t => t)), string.Join(" | ", codes.Select(c => c.Text)));
+            var inverted = Img.Pixels(withCodes);
+            for (int i = 0; i < inverted.Length; i++) if (i % 4 != 3) inverted[i] = (byte)(255 - inverted[i]);
+            Check("QR: hell auf dunkel", (await QrReader.ReadAsync(FromBgra(900, 520, inverted))).Count == 2);
+            Check("QR: nichts erfunden", (await QrReader.ReadAsync(sample)).Count == 0 && (await QrReader.ReadAsync(FromBgra(1, 1, new byte[4]))).Count == 0);
+            var big = PasteAt(FromBgra(3840, 2160, Enumerable.Repeat((byte)240, 3840 * 2160 * 4).ToArray()), RenderQr(link, 3), 3000, 1700);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var inBig = await QrReader.ReadAsync(big);
+            Check("QR: kleiner Code auf einem 4K-Bildschirm, unter 4 Sekunden", inBig.Count == 1 && inBig[0].Text == link && clock.ElapsedMilliseconds < 4000, $"{inBig.Count} Codes, {clock.ElapsedMilliseconds} ms");
+            if (ocr)
+            {
+                var readCodes = await RecognizedText.ReadAsync(withCodes);
+                Check("QR: Inhalt steht unter dem Text", readCodes.Codes == 2 && readCodes.Text.Contains("Normaler Text") && readCodes.Text.Contains("QR-Code: " + link) && readCodes.Text.IndexOf("Normaler Text") < readCodes.Text.IndexOf(link), Flat(readCodes.Text));
+                Check("QR: einzelner Code ohne Zusatz", (await RecognizedText.ReadAsync(RenderQr(link, 6))).Text == link);
+            }
+        }
+
         /// <summary>Alle Texte und Tooltips eines Fensters.</summary>
         private static IEnumerable<string> Texts(DependencyObject o)
         {
@@ -1289,6 +1426,32 @@ namespace Glut.Core
             var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
             rtb.Render(dv);
             return FromBgra(w, h, Img.Pixels(new FormatConvertedBitmap(rtb, PixelFormats.Bgra32, null, 0)));
+        }
+
+        private static string Flat(string text) => text?.Replace("\r\n", " ⏎ ");
+
+        /// <summary>QR-Code mit weißem Rand; jedes Feld ist <paramref name="scale"/> Pixel groß.</summary>
+        private static BitmapSource RenderQr(string text, int scale)
+        {
+            var hints = new Dictionary<ZXing.EncodeHintType, object> { [ZXing.EncodeHintType.CHARACTER_SET] = "UTF-8", [ZXing.EncodeHintType.MARGIN] = 4 };
+            var bits = new ZXing.QrCode.QRCodeWriter().encode(text, ZXing.BarcodeFormat.QR_CODE, 0, 0, hints);
+            int w = bits.Width * scale, h = bits.Height * scale;
+            var px = new byte[w * h * 4];
+            for (int i = 0; i < w * h; i++)
+            {
+                byte v = bits[i % w / scale, i / w / scale] ? (byte)0 : (byte)255;
+                px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = v;
+                px[i * 4 + 3] = 255;
+            }
+            return FromBgra(w, h, px);
+        }
+
+        private static BitmapSource PasteAt(BitmapSource target, BitmapSource insert, int left, int top)
+        {
+            byte[] px = Img.Pixels(target), add = Img.Pixels(insert);
+            for (int y = 0; y < insert.PixelHeight; y++)
+                Buffer.BlockCopy(add, y * insert.PixelWidth * 4, px, ((top + y) * target.PixelWidth + left) * 4, insert.PixelWidth * 4);
+            return FromBgra(target.PixelWidth, target.PixelHeight, px);
         }
 
         private static BitmapSource FromBgra(int w, int h, byte[] px)
