@@ -1,6 +1,6 @@
 # Changelog / Änderungen
 
-## 2.0.0
+## 2.0.0 (2026-12-30)
 
 ### New / Neu
 - **EN:** Step recorder: work as usual, and every click becomes an image with the spot circled and a suggested description such as "Click “Save” (Paint)". Start it from the tray menu or set your own hotkey. Glut records mouse clicks only, never keys.
