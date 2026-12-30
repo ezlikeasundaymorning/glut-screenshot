@@ -1,6 +1,6 @@
 # Changelog / Änderungen
 
-## 2.0.2
+## 2.0.2 (2026-12-30)
 
 ### Improved / Verbessert
 - **EN:** Every guide now gets its own title with the recorded apps and the time, e.g. "Guide Paint 2026-12-30, 15:51". When saving, Glut always suggests a file name that does not exist yet, so an older guide is not overwritten by accident.
