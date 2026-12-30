@@ -83,7 +83,7 @@ and Ctrl+D duplicates it. Redaction bars always stay black, pixelated areas stay
 
 **Cut out:** "cut out" (X) removes an unimportant strip and joins the rest. Drag down to remove rows across the full width, sideways to remove columns. A dashed line marks the cut; hold Shift to leave it out.
 
-**Drag into other apps:** hold the "Drag" button and drop the image into an email, a chat or a folder. In the history, drag a screenshot; all selected ones go along.
+**Drag into other apps:** click "Drag". A symbol on the image shows that it is ready. Then grab the image, drag it into an email, a chat or a folder and let go; a small preview follows the mouse. Esc cancels. In the history, drag a screenshot; all selected ones go along.
 Other apps expect a file, so Glut puts one in your temp folder for this. It is deleted after ten minutes, when you quit Glut or at the next start. Dragging, like copying, does not check for sensitive data.
 
 **Saving:** PNG, JPG, WebP (lossless) or PDF. In the settings under "// Saving" you can set your own file names, e.g. `Customer_{date}_{no}`; Glut fills in `{date}`, `{time}` and `{no}` (running number).

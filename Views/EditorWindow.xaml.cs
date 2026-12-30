@@ -60,7 +60,7 @@ namespace Glut.Views
         {
             ["arrow"] = Lang.T("pfeil", "arrow"), ["rect"] = Lang.T("rechteck", "rectangle"), ["ellipse"] = Lang.T("kreis", "ellipse"), ["line"] = Lang.T("linie", "line"), ["pen"] = Lang.T("freihand", "pen"), ["text"] = "text", ["marker"] = Lang.T("marker", "highlight"), ["spot"] = Lang.T("hervorheben", "spotlight"),
             ["pixel"] = Lang.T("verpixeln", "pixelate"), ["black"] = Lang.T("schwärzen", "redact"), ["crop"] = Lang.T("zuschneiden", "crop"), ["cut"] = Lang.T("herausschneiden", "cut out"),
-            ["step"] = Lang.T("schritt", "step"), ["move"] = Lang.T("verschieben", "move")
+            ["step"] = Lang.T("schritt", "step"), ["move"] = Lang.T("verschieben", "move"), ["drag"] = Lang.T("bereit zum ziehen", "ready to drag")
         };
 
         public EditorWindow(BitmapSource image, List<SensitiveHit> sensitive = null, int? reviewTemplateIndex = null)
@@ -162,8 +162,8 @@ namespace Glut.Views
 
         private void ApplyZoom()
         {
-            Zoom.ScaleX = Zoom.ScaleY = _zoom / _dpi;
-            Zoomer.InvalidateMeasure(); // sonst rechnet das Layout mit der alten Größe weiter
+            // Immer ein neues Objekt: Ändert man nur die Werte, bleibt das Bild beim Öffnen manchmal in der alten Größe stehen
+            Zoomer.LayoutTransform = new ScaleTransform(_zoom / _dpi, _zoom / _dpi);
             UpdateStatus();
             if (_selected == null) return;
             ShowSelectionHint();
@@ -217,10 +217,12 @@ namespace Glut.Views
         {
             CommitText();
             Deselect();
+            if (tool == "drag" && _tool != "drag") _toolBefore = _tool;
             _tool = tool;
             foreach (var tb in ToolPanel.Children.OfType<ToggleButton>())
                 tb.IsChecked = (string)tb.Tag == tool;
-            Board.Cursor = tool switch { "text" => Cursors.IBeam, "move" => Cursors.SizeAll, _ => Cursors.Cross };
+            Board.Cursor = tool switch { "text" => Cursors.IBeam, "move" => Cursors.SizeAll, "drag" => Cursors.Hand, _ => Cursors.Cross };
+            ShowDragReady();
             UpdateStatus();
         }
 
@@ -318,6 +320,7 @@ namespace Glut.Views
 
         private void OnBoardDown(object sender, MouseButtonEventArgs e)
         {
+            if (DragReady) { OnDragOutDown(sender, e); return; }
             var p = Clamp(e.GetPosition(Board));
 
             if (_tool == "text")
@@ -405,6 +408,7 @@ namespace Glut.Views
 
         private void OnBoardMove(object sender, MouseEventArgs e)
         {
+            if (DragReady) { OnDragOutMove(sender, e); return; }
             var p = Clamp(e.GetPosition(Board));
             if (_dragStart == null)
             {
@@ -433,6 +437,7 @@ namespace Glut.Views
 
         private void OnBoardUp(object sender, MouseButtonEventArgs e)
         {
+            if (DragReady) _dragOutFrom = null;
             if (_dragStart == null) return;
             _cutSeam = !ShiftHeld;
             FinishDrag(Snap(Clamp(e.GetPosition(Board)), ShiftHeld));
@@ -1374,6 +1379,7 @@ namespace Glut.Views
                 case Key.F when Keyboard.Modifiers == ModifierKeys.None: SelectTool("pen"); break;
                 case Key.H when Keyboard.Modifiers == ModifierKeys.None: SelectTool("spot"); break;
                 case Key.X when Keyboard.Modifiers == ModifierKeys.None: SelectTool("cut"); break;
+                case Key.Escape when DragReady: SelectTool(_toolBefore); break;
                 case Key.Escape: Close(); break;
                 case Key.D1: SelectTool("arrow"); break;
                 case Key.D2: SelectTool("rect"); break;

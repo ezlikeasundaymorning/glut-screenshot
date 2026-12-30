@@ -133,7 +133,7 @@
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button x:Name="BtnDrag" Content="{c:Tr '⠿ Ziehen', '⠿ Drag'}" PreviewMouseLeftButtonDown="OnDragOutDown" PreviewMouseMove="OnDragOutMove" Click="OnDragOutClick"
-                            ToolTip="{c:Tr 'Von hier in eine E-Mail, einen Chat oder einen Ordner ziehen', 'Drag from here into an email, a chat or a folder'}" Margin="0,0,6,0"/>
+                            ToolTip="{c:Tr 'Anklicken, dann das Bild greifen und in eine E-Mail, einen Chat oder einen Ordner ziehen', 'Click, then grab the image and drag it into an email, a chat or a folder'}" Margin="0,0,6,0"/>
                     <Button Content="{c:Tr 'Kopieren', 'Copy'}" Click="OnCopy" ToolTip="{c:Tr 'Strg+C', 'Ctrl+C'}" Margin="0,0,6,0"/>
                     <Button Content="{c:Tr 'Speichern', 'Save'}" Click="OnSave" ToolTip="{c:Tr 'Strg+S', 'Ctrl+S'}" Margin="0,0,6,0"/>
                     <Button Content="{c:Tr 'Speichern unter …', 'Save as …'}" Click="OnSaveAs" Margin="0,0,12,0"/>
@@ -154,14 +154,20 @@
             <ScrollViewer x:Name="Scroller" Grid.Column="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="{StaticResource Bg}">
                 <Border x:Name="Zoomer" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24"
                         BorderBrush="{StaticResource Line}" BorderThickness="1">
-                    <Border.LayoutTransform>
-                        <ScaleTransform x:Name="Zoom" ScaleX="1" ScaleY="1"/>
-                    </Border.LayoutTransform>
                     <Canvas x:Name="Board" ClipToBounds="True" Background="Transparent" Cursor="Cross">
                         <Image x:Name="BaseImage" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
                     </Canvas>
                 </Border>
             </ScrollViewer>
+            <!-- Symbol: Das Bild ist zum Greifen bereit. Klicks gehen hindurch. -->
+            <Border x:Name="DragBadge" Grid.Column="1" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="{StaticResource Bg}" BorderBrush="{StaticResource Accent}" BorderThickness="2" CornerRadius="4" Padding="18,10" Opacity="0.94">
+                <StackPanel>
+                    <TextBlock Text="⠿" FontSize="30" Foreground="{StaticResource Accent}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{c:Tr 'Bereit: Bild greifen und ziehen', 'Ready: grab the image and drag'}" FontSize="13" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                    <TextBlock Text="{c:Tr 'Esc = abbrechen', 'Esc = cancel'}" Style="{StaticResource MutedText}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                </StackPanel>
+            </Border>
         </Grid>
     </DockPanel>
 </Window>

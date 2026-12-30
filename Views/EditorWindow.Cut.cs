@@ -36,19 +36,43 @@ namespace Glut.Views
         }
 
         private Point? _dragOutFrom;
+        private string _toolBefore = "arrow"; // Werkzeug vor „Ziehen“, kommt danach zurück
 
-        private void OnDragOutDown(object sender, MouseButtonEventArgs e) => _dragOutFrom = e.GetPosition(this);
+        /// <summary>„Ziehen“ ist eingeschaltet: Das Bild lässt sich greifen und in ein anderes Programm ziehen.</summary>
+        internal bool DragReady => _tool == "drag";
 
+        /// <summary>Zeigt am Bild und am Knopf, ob das Bild zum Greifen bereit ist.</summary>
+        private void ShowDragReady()
+        {
+            DragBadge.Visibility = DragReady ? Visibility.Visible : Visibility.Collapsed;
+            Zoomer.BorderBrush = (System.Windows.Media.Brush)FindResource(DragReady ? "Accent" : "Line");
+            if (DragReady) BtnDrag.Style = (Style)FindResource("AccentButton");
+            else BtnDrag.ClearValue(StyleProperty);
+        }
+
+        private bool _draggedFromButton; // der Klick nach dem Loslassen gehört noch zum Ziehen
+
+        private void OnDragOutDown(object sender, MouseButtonEventArgs e)
+        {
+            _dragOutFrom = e.GetPosition(this);
+            _draggedFromButton = false;
+        }
+
+        /// <summary>Gilt für den Knopf (gedrückt halten) und im Bereit-Modus für das Bild.</summary>
         private void OnDragOutMove(object sender, MouseEventArgs e)
         {
             if (_dragOutFrom is not Point from || e.LeftButton != MouseButtonState.Pressed || !DragOut.IsDrag(from, e.GetPosition(this))) return;
             _dragOutFrom = null;
+            _draggedFromButton = sender == BtnDrag;
             e.Handled = true;
             try
             {
+                CommitText();
                 var flat = Flatten();
                 App.Instance.SetLatest(flat, this);
-                if (DragOut.Start(BtnDrag, new[] { (flat, _created) }, App.Instance.Settings)) _unsaved = false;
+                if (!DragOut.Start((DependencyObject)sender, new[] { (flat, _created) }, App.Instance.Settings)) return; // nicht angenommen → bleibt bereit
+                _unsaved = false;
+                if (DragReady) SelectTool(_toolBefore);
             }
             catch (Exception ex)
             {
@@ -57,12 +81,13 @@ namespace Glut.Views
             }
         }
 
-        /// <summary>Nur geklickt statt gezogen: erklären, wie es geht.</summary>
-        private void OnDragOutClick(object sender, RoutedEventArgs e)
+        /// <summary>Klick auf „Ziehen“: Bereit-Modus ein oder aus.</summary>
+        internal void OnDragOutClick(object sender, RoutedEventArgs e)
         {
-            if (_dragOutFrom == null) return; // das war das Ende eines Ziehens
+            bool dragged = _draggedFromButton;
+            _draggedFromButton = false;
             _dragOutFrom = null;
-            Toast.Show(Lang.T("Herausziehen", "Drag out"), Lang.T("Halte die Maustaste auf diesem Knopf gedrückt und zieh das Bild in eine E-Mail, einen Chat oder einen Ordner.", "Hold the mouse button down on this button and drag the image into an email, a chat or a folder."), ToastKind.Info, 6);
+            if (!dragged) SelectTool(DragReady ? _toolBefore : "drag");
         }
     }
 }

@@ -28,12 +28,25 @@ namespace Glut.Core
         {
             var (folder, files) = Write(images, settings);
             var effect = DragDropEffects.None;
+            var preview = new Views.DragPreview(images[0].Image, images.Count);
+            void Follow(object s, RoutedEventArgs e) => preview.Follow();
+            QueryContinueDragEventHandler onContinue = Follow;
+            GiveFeedbackEventHandler onFeedback = Follow;
             try
             {
                 Mouse.Capture(null);
+                preview.Show();
+                DragDrop.AddQueryContinueDragHandler(source, onContinue);
+                DragDrop.AddGiveFeedbackHandler(source, onFeedback);
                 effect = DragDrop.DoDragDrop(source, Data(files), DragDropEffects.Copy);
             }
-            finally { _ = DeleteLater(folder, effect == DragDropEffects.None ? KeepUnused : Keep); }
+            finally
+            {
+                DragDrop.RemoveQueryContinueDragHandler(source, onContinue);
+                DragDrop.RemoveGiveFeedbackHandler(source, onFeedback);
+                preview.Close();
+                _ = DeleteLater(folder, effect == DragDropEffects.None ? KeepUnused : Keep);
+            }
             return effect != DragDropEffects.None;
         }
 

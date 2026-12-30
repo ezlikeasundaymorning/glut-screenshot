@@ -82,7 +82,7 @@ und Strg+D verdoppelt sie. Schwärzungen bleiben immer schwarz, Verpixeltes blei
 
 **Herausschneiden:** „herausschneiden“ (X) entfernt einen unwichtigen Streifen und fügt den Rest zusammen. Nach unten ziehen entfernt Zeilen über die ganze Breite, zur Seite Spalten. Eine gestrichelte Linie zeigt die Schnittstelle, mit Umschalt fällt sie weg.
 
-**In andere Programme ziehen:** Halte den Knopf „Ziehen“ fest und lass das Bild in einer E-Mail, einem Chat oder einem Ordner los. Im Verlauf ziehst du einen Screenshot, alle ausgewählten kommen mit.
+**In andere Programme ziehen:** Klick auf „Ziehen“. Ein Symbol am Bild zeigt, dass es bereit ist. Dann greifst du das Bild, ziehst es in eine E-Mail, einen Chat oder einen Ordner und lässt es dort los; eine kleine Vorschau läuft mit der Maus mit. Esc bricht ab. Im Verlauf ziehst du einen Screenshot, alle ausgewählten kommen mit.
 Andere Programme erwarten eine Datei, deshalb legt Glut dafür eine im Temp-Ordner ab. Sie wird nach zehn Minuten, beim Beenden oder beim nächsten Start gelöscht. Wie beim Kopieren wird nicht auf sensible Daten geprüft.
 
 **Speichern:** als PNG, JPG, WebP (verlustfrei) oder PDF. In den Einstellungen unter „// Speichern“ legst du eigene Dateinamen fest, z. B. `Kunde_{datum}_{nr}`; `{datum}`, `{zeit}` und `{nr}` (fortlaufende Nummer) füllt Glut aus.

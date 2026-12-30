@@ -1374,6 +1374,40 @@ namespace Glut.Core
             DragOut.DeleteLeftovers();
             Check("Herausziehen: Dateien verschwinden wieder", keptFresh && !Directory.Exists(dragFolder));
 
+            // 5s2) „Ziehen“ anklicken: Das Bild ist zum Greifen bereit
+            var grab = new EditorWindow(sample) { ShowActivated = false };
+            grab.Show();
+            await Task.Delay(300);
+            var badge = (FrameworkElement)grab.FindName("DragBadge");
+            var board = (FrameworkElement)grab.FindName("Board");
+            grab.SelectTool("rect");
+            bool hiddenBefore = !badge.IsVisible;
+            string Place() { var o = board.PointToScreen(new Point(0, 0)); var u = board.PointToScreen(new Point(760, 280)); return $"{o.X - grab.PointToScreen(new Point(0, 0)).X:0},{o.Y - grab.PointToScreen(new Point(0, 0)).Y:0} {u.X - o.X:0}×{u.Y - o.Y:0}"; }
+            var placeBefore = Place();
+            grab.OnDragOutClick(grab, new RoutedEventArgs());
+            await Task.Delay(100);
+            Check("Ziehen: nach dem Klick bereit, mit Symbol und Hand", hiddenBefore && grab.DragReady && badge.IsVisible && board.Cursor == System.Windows.Input.Cursors.Hand);
+            var shownPixels = board.PointToScreen(new Point(760, 0)).X - board.PointToScreen(new Point(0, 0)).X;
+            Check("Editor: Bild ist nach dem Öffnen in Originalgröße zu sehen", Math.Abs(shownPixels - 760) < 2, $"{shownPixels:0} statt 760 Pixel");
+            Check("Ziehen: Bild behält Größe und Platz", Place() == placeBefore, $"vorher {placeBefore}, nachher {Place()}, Skalierung {VisualTreeHelper.GetDpi(grab).DpiScaleX}");
+            Check("Ziehen: Symbol gehört nicht zum Bild und fängt keine Klicks ab", SamePixels(grab.Flatten(), sample) && !badge.IsHitTestVisible);
+            SaveWindow(grab, Path.Combine(outDir, "editor_ziehen.png"));
+            board.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonDownEvent });
+            board.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonUpEvent });
+            Check("Ziehen: Klick aufs Bild zeichnet nichts", grab.DragReady && SamePixels(grab.Flatten(), sample));
+            grab.OnDragOutClick(grab, new RoutedEventArgs());
+            await Task.Delay(50);
+            Check("Ziehen: zweiter Klick schaltet aus, voriges Werkzeug kommt zurück", !grab.DragReady && !badge.IsVisible && ((System.Windows.Controls.Panel)grab.FindName("ToolPanel")).Children.OfType<System.Windows.Controls.Primitives.ToggleButton>().Single(b => b.IsChecked == true).Tag.Equals("rect"));
+            grab.Close();
+            var carried = new DragPreview(sample, 3);
+            carried.Show();
+            await Task.Delay(100);
+            Native.GetCursorPos(out var mouse);
+            carried.Follow();
+            var corner = carried.PointToScreen(new Point(0, 0));
+            Check("Ziehen: kleines Bild läuft neben der Maus mit", Math.Abs(corner.X - mouse.X - 18) < 60 && Math.Abs(corner.Y - mouse.Y - 18) < 60 && carried.ActualWidth <= 184 && carried.ActualHeight <= 124, $"{carried.ActualWidth:0}×{carried.ActualHeight:0}");
+            carried.Close();
+
             // 5t) QR-Codes
             const string link = "https://example.com/glut?id=42", wifi = "WIFI:T:WPA;S:Büro;P:geheim;;";
             var withCodes = PasteAt(PasteAt(FromBgra(900, 520, Enumerable.Repeat((byte)255, 900 * 520 * 4).ToArray()), sample, 0, 0), RenderQr(link, 5), 60, 300);

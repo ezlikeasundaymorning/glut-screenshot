@@ -1,5 +1,15 @@
 # Changelog / Änderungen
 
+## 1.10.1
+
+### Improved / Verbessert
+- **EN:** Dragging out is easier: click "Drag", and a symbol on the image shows that it is ready. Then grab the image itself and drag it into another app. A small preview follows the mouse. Holding the button down and dragging still works.
+- **DE:** Herausziehen ist einfacher: Klick auf „Ziehen“, und ein Symbol am Bild zeigt, dass es bereit ist. Dann greifst du das Bild selbst und ziehst es in ein anderes Programm. Eine kleine Vorschau läuft mit der Maus mit. Den Knopf gedrückt halten und ziehen geht weiterhin.
+
+### Fixed / Behoben
+- **EN:** With Windows display scaling (e.g. 125 %), the editor could show an image too large and cut off after opening. Saved and sent images were not affected.
+- **DE:** Bei vergrößerter Windows-Anzeige (z. B. 125 %) konnte der Editor ein Bild nach dem Öffnen zu groß und abgeschnitten zeigen. Gespeicherte und gesendete Bilder waren nicht betroffen.
+
 ## 1.10.0 (2026-12-30)
 
 ### New / Neu
